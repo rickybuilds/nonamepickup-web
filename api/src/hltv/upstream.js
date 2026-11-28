@@ -81,7 +81,7 @@ function cleanupScratch(registry, runId) {
   const cache = path.join(registry.storage.root, "cache"), directory = path.join(cache, "ghosty-" + runId);
   if (!fs.existsSync(directory)) return;
   if (fs.realpathSync(cache) !== cache || fs.realpathSync(directory) !== directory || fs.lstatSync(directory).isSymbolicLink()) throw new Error("Unsafe scratch directory");
-  const allowed = new Set(["meta.json.gz", "data.bin.gz", "matched-log.json", "assets.bin", "statistics.json", "accepted-log.bin", "source-manifest.json", "preserved-source.log"]);
+  const allowed = new Set(["meta.json.gz", "data.bin.gz", "matched-log.json", "assets.bin", "statistics.json", "pipe-timings.json", "accepted-log.bin", "source-manifest.json", "preserved-source.log"]);
   for (const name of fs.readdirSync(directory)) {
     if (!allowed.has(name)) continue;
     const target = path.join(directory, name), stat = fs.lstatSync(target);
@@ -202,6 +202,41 @@ async function runPending(registry, options) {
     fs.mkdirSync(cache, { recursive: true, mode: 0o700 });
     if (fs.realpathSync(cache) !== cache) throw new Error("unsafe_cache_root");
     directory = path.join(cache, "ghosty-" + run.id); fs.mkdirSync(directory, { mode: 0o700 });
+    registry.db.prepare("UPDATE hltv_upstream_runs SET upstream_sha=? WHERE id=?").run(release.sha, run.id);
+    const timeoutSeconds = options.timeoutSeconds ?? 3600;
+    const runStage = (stage, bin, args, input, stageSeconds=timeoutSeconds) => {
+      const command = sandboxCommand(bin, args, directory, options.memoryBytes, stageSeconds + 5);
+      const unit = "noname-hltv-" + run.id + "-" + stage + ".service";
+      return child(command.bin, ["--unit=" + unit, ...command.args], input, stageSeconds * 1000, stage, unit);
+    };
+    const decodeInput = {
+      upstream_root: release.root, demo_path: source.path, demo_sha256: demo.sha256,
+      max_demo_bytes: registry.storage.maxBytes, match_id: demo.match_id, map: demo.map, output_dir: directory,
+      memory_bytes: options.memoryBytes || 2147483648, cpu_seconds: timeoutSeconds + 5,
+    };
+    const bridge = ["-I", path.join(__dirname,"upstream_bridge.py")];
+    const heapMiB = Math.floor((options.memoryBytes || 2147483648) / 2097152);
+    const collectPipes = options.statisticsEnabled && release.hasPipeTiming;
+    if (collectPipes) {
+      const decoded=await runStage("demo_decode",options.python,bridge,{...decodeInput,decode_only:true});
+      if(decoded.status!=="decoded")throw new Error("invalid_upstream_output");
+      if(decoded.export_version===18){
+        let timings;
+        try {
+          const result=await runStage("pipe_timings",process.execPath,["--max-old-space-size="+heapMiB,
+            path.join(__dirname,"upstream_statistics.js"),release.root,directory,"--pipes"],undefined,Math.min(90,timeoutSeconds));
+          const file=path.join(directory,"pipe-timings.json");
+          if(result.written!==true||fs.statSync(file).size>16777216)throw new Error("invalid_pipe_timing_output");
+          timings=JSON.parse(fs.readFileSync(file,"utf8"));
+          require("./playerStatistics").validatePipeTimings(timings);
+        }catch(error){
+          console.error("[HLTV pipe timings]",run.id,error.message);
+          timings={source:"web/pipe_timing.js:PipeTiming.build",status:"failed"};
+        }
+        registry.storage.verify(demo);
+        require("./playerStatistics").storePipeTimings(registry,{runId:run.id,demo,upstreamSha:release.sha},timings);
+      }
+    }
     let logDir, logManifest, logResult, logCount, sourceSnapshotInput;
     if (previous) {
       const preserved = registry.sourceLogSnapshot(previous.sha256);
@@ -210,25 +245,15 @@ async function runPending(registry, options) {
       sourceSnapshotInput = { log_path: snapshotPath, log_filename: previous.log_filename, log_round: previous.log_round,
         sha256: previous.sha256, source_hash: previous.source_hash, manifest_sha256: previous.manifest_sha256 };
     } else ({ logDir, logManifest, logResult, logCount } = resolveParserLogs(options.logsRoot, demo.match_id));
-    registry.db.prepare("UPDATE hltv_upstream_runs SET upstream_sha=? WHERE id=?").run(release.sha, run.id);
-    const timeoutSeconds = options.timeoutSeconds ?? 3600;
-    const runStage = (stage, bin, args, input) => {
-      const command = sandboxCommand(bin, args, directory, options.memoryBytes, timeoutSeconds + 5);
-      const unit = "noname-hltv-" + run.id + "-" + stage + ".service";
-      return child(command.bin, ["--unit=" + unit, ...command.args], input, timeoutSeconds * 1000, stage, unit);
-    };
-    const matched = await runStage("demo_log_pairing", options.python, ["-I", path.join(__dirname, "upstream_bridge.py")], {
-      upstream_root: release.root, demo_path: source.path, demo_sha256: demo.sha256,
-      max_demo_bytes: registry.storage.maxBytes, match_id: demo.match_id, map: demo.map,
-      ...(sourceSnapshotInput ? { source_snapshot: sourceSnapshotInput } : { log_dir: logDir, log_manifest: logManifest, log_result: logResult }), output_dir: directory,
-      memory_bytes: options.memoryBytes || 2147483648, cpu_seconds: timeoutSeconds + 5,
+    const matched = await runStage("demo_log_pairing", options.python, bridge, {
+      ...decodeInput, pair_decoded:collectPipes,
+      ...(sourceSnapshotInput ? { source_snapshot: sourceSnapshotInput } : { log_dir: logDir, log_manifest: logManifest, log_result: logResult }),
     });
     if (matched.status !== "matched") {
       const error = new Error(matched.status === "ambiguous" ? "ambiguous_log_pairing" : "no_verified_log_pairing");
       error.diagnostics = { upstream_sha: release.sha, candidates: matched.candidates, accepted_rounds: matched.accepted_rounds, log_count: logCount };
       throw error;
     }
-    const heapMiB = Math.floor((options.memoryBytes || 2147483648) / 2097152);
     const estimate = await runStage("concussion_estimation", process.execPath, ["--max-old-space-size=" + heapMiB, path.join(__dirname, "upstream_conc.js"), release.root, directory]);
     JSON.parse(fs.readFileSync(path.join(directory,"source-manifest.json"),"utf8"));
     const sourceSnapshot=registry.preserveSourceLog({demoId:demo.id,runId:run.id,logFilename:matched.log_filename,logRound:matched.log_round,

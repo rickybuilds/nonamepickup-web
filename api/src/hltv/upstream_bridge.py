@@ -61,6 +61,41 @@ def check_export(goldsrc_demo, demo_viewer):
     return version
 
 
+def decode_demo(request, goldsrc_demo, demo_viewer):
+    raw = read_source(request['demo_path'], request['max_demo_bytes'])
+    if hashlib.sha256(raw).hexdigest() != request['demo_sha256']:
+        raise ValueError("demo_checksum_mismatch")
+    del raw
+    before = os.stat(request['demo_path'])
+    with contextlib.redirect_stdout(sys.stderr):
+        dm = goldsrc_demo.Demo(request['demo_path']).parse()
+        meta, binary = demo_viewer.export_demo(dm)
+    after = os.stat(request['demo_path'])
+    if (before.st_ino, before.st_size, before.st_mtime_ns) != (after.st_ino, after.st_size, after.st_mtime_ns):
+        raise ValueError("demo_changed")
+    if not meta.get('complete'):
+        raise ValueError("demo_unfinalized_missing_directory")
+    if not meta.get('hltv'):
+        raise ValueError("demo_is_not_hltv")
+    if meta.get('map', '').lower() != request['map'].lower():
+        raise ValueError("demo_wrong_map")
+    if not meta.get('game', '').lower().startswith('tfc') or not meta.get('frames'):
+        raise ValueError("unsupported_demo")
+
+    if len(binary) > 536870912:
+        raise ValueError("decoded_data_too_large")
+    return meta, binary
+
+
+def write_export(output, meta, binary):
+    metadata = json.dumps(meta, separators=(',', ':')).encode()
+    if len(metadata) > 67108864:
+        raise ValueError("decoded_metadata_too_large")
+    for name, data in [('meta.json.gz', metadata), ('data.bin.gz', binary)]:
+        with gzip.open(os.path.join(output, name), 'xb', compresslevel=4) as target:
+            target.write(data)
+
+
 def main(request):
     if os.name != 'nt':
         import resource
@@ -95,25 +130,18 @@ def main(request):
             raise ValueError("incompatible_upstream_matcher")
         return {'ok': True, 'export_version': version}
 
-    raw = read_source(request['demo_path'], request['max_demo_bytes'])
-    if hashlib.sha256(raw).hexdigest() != request['demo_sha256']:
-        raise ValueError("demo_checksum_mismatch")
-    del raw
-    before = os.stat(request['demo_path'])
-    with contextlib.redirect_stdout(sys.stderr):
-        dm = goldsrc_demo.Demo(request['demo_path']).parse()
-        meta, binary = demo_viewer.export_demo(dm)
-    after = os.stat(request['demo_path'])
-    if (before.st_ino, before.st_size, before.st_mtime_ns) != (after.st_ino, after.st_size, after.st_mtime_ns):
-        raise ValueError("demo_changed")
-    if not meta.get('complete'):
-        raise ValueError("demo_unfinalized_missing_directory")
-    if not meta.get('hltv'):
-        raise ValueError("demo_is_not_hltv")
-    if meta.get('map', '').lower() != request['map'].lower():
-        raise ValueError("demo_wrong_map")
-    if not meta.get('game', '').lower().startswith('tfc') or not meta.get('frames'):
-        raise ValueError("unsupported_demo")
+    output = request['output_dir']
+    if request.get('pair_decoded'):
+        with gzip.open(os.path.join(output, 'meta.json.gz'), 'rb') as source:
+            raw_meta = source.read(67108865)
+        if len(raw_meta) > 67108864:
+            raise ValueError("decoded_metadata_too_large")
+        meta = json.loads(raw_meta)
+    else:
+        meta, binary = decode_demo(request, goldsrc_demo, demo_viewer)
+        if request.get('decode_only'):
+            write_export(output, meta, binary)
+            return {'status': 'decoded', 'export_version': meta['version']}
 
     snapshot = request.get('source_snapshot')
     if snapshot:
@@ -157,8 +185,6 @@ def main(request):
     if len(accepted) != 1:
         return {'status': 'unmatched' if not accepted else 'ambiguous', 'candidates': rejected,
                 'accepted_rounds': [row[0] for row in accepted]}
-    if len(binary) > 536870912:
-        raise ValueError("decoded_data_too_large")
     round_number, log_name, log_sha, aligned = accepted[0]
     output = request['output_dir']
     with open(os.path.join(output, 'accepted-log.bin'), 'xb') as target:
@@ -168,11 +194,10 @@ def main(request):
                                  'accepted_round': round_number, 'accepted_filename': log_name,
                                  'source_hash': source_hash,
                                  'manifest_sha256': manifest_sha256}, separators=(',', ':')).encode())
-    for name, data in [('meta.json.gz', gzip.compress(json.dumps(meta, separators=(',', ':')).encode(), 4)),
-                       ('data.bin.gz', gzip.compress(binary, 4)),
-                       ('matched-log.json', json.dumps(aligned, separators=(',', ':')).encode())]:
-        with open(os.path.join(output, name), 'xb') as target:
-            target.write(data)
+    if not request.get('pair_decoded'):
+        write_export(output, meta, binary)
+    with open(os.path.join(output, 'matched-log.json'), 'xb') as target:
+        target.write(json.dumps(aligned, separators=(',', ':')).encode())
     return {'status': 'matched', 'log_round': round_number, 'log_filename': log_name,
             'log_sha256': log_sha, 'source_hash': source_hash, 'alignment': aligned['alignment'],
             'export_version': demo_viewer.EXPORT_VERSION, 'rejected_candidates': rejected,

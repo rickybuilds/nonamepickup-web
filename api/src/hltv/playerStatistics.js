@@ -94,11 +94,33 @@ function statisticsPayload(registry,observationId){
   if(!row)throw new Error("statistics_not_found");
   return JSON.parse(zlib.gunzipSync(row.result_gzip,{maxOutputLength:16777216}));
 }
-function demoPipeTimings(registry, demoId, offset) {
-  registry.get(demoId);
-  const observation = registry.db.prepare("SELECT id,run_id,upstream_sha FROM hltv_statistics_observations WHERE demo_id=? ORDER BY created_at DESC,id DESC LIMIT 1").get(demoId);
-  const timings = observation && statisticsPayload(registry, observation.id).pipe_timings;
-  const rows = timings?.rows || [];
-  return { status:timings?.status || "not_collected", source:timings?.source || null, observation, rows:rows.slice(offset,offset+100), total:rows.length, offset };
+function storePipeTimings(registry, {runId,demo,upstreamSha}, timings) {
+  validatePipeTimings(timings);
+  if (!sha(demo.sha256) || !/^[a-f0-9]{40}$/.test(upstreamSha)) throw new Error("invalid_pipe_timing_source");
+  const serialized=JSON.stringify(timings);
+  if(Buffer.byteLength(serialized)>16777216)throw new Error("pipe_timing_result_too_large");
+  const digest=hash(timings);
+  registry.db.transaction(()=>{
+    if(!registry.db.prepare("SELECT 1 FROM hltv_upstream_runs WHERE id=? AND demo_id=? AND upstream_sha=? AND status='processing'").get(runId,demo.id,upstreamSha)) throw new Error("upstream_run_lease_lost");
+    registry.db.prepare("INSERT OR IGNORE INTO hltv_statistics_payloads(sha256,result_gzip) VALUES(?,?)").run(digest,zlib.gzipSync(serialized,{level:1}));
+    registry.db.prepare("INSERT INTO hltv_pipe_timing_results(run_id,demo_id,demo_sha256,upstream_sha,status,payload_sha256,created_at) VALUES(?,?,?,?,?,?,?)")
+      .run(runId,demo.id,demo.sha256,upstreamSha,timings.status,digest,Date.now());
+    registry.audit(demo.id,"statistics-worker","pipe_timings_stored",{run_id:runId,upstream_sha:upstreamSha,demo_sha256:demo.sha256,status:timings.status,payload_sha256:digest});
+  }).immediate();
 }
-module.exports={storeStatistics,playerHistory,demoStatistics,statisticsPayload,demoPipeTimings,validatePipeTimings};
+function demoPipeTimings(registry, demoId, offset) {
+  const demo=registry.get(demoId);
+  const standalone=registry.db.prepare(`SELECT t.run_id,t.upstream_sha,t.demo_sha256,t.status,p.result_gzip FROM hltv_pipe_timing_results t
+    JOIN hltv_statistics_payloads p ON p.sha256=t.payload_sha256 WHERE t.demo_id=? AND t.demo_sha256=?
+    ORDER BY (t.status='complete') DESC,t.created_at DESC,t.run_id DESC LIMIT 1`).get(demoId,demo.sha256);
+  const legacy = standalone?.status!=="complete" && registry.db.prepare("SELECT id,run_id,upstream_sha,demo_sha256 FROM hltv_statistics_observations WHERE demo_id=? AND demo_sha256=? ORDER BY created_at DESC,id DESC LIMIT 1").get(demoId,demo.sha256);
+  const legacyTimings = legacy && statisticsPayload(registry,legacy.id).pipe_timings;
+  const useStandalone = standalone && legacyTimings?.status!=="complete";
+  const observation = useStandalone ? standalone : legacy;
+  const timings = useStandalone ? JSON.parse(zlib.gunzipSync(standalone.result_gzip,{maxOutputLength:16777216})) : legacyTimings;
+  const rows = timings?.rows || [];
+  return { status:timings?.status || "not_collected", source:timings?.source || null,
+    observation:observation ? {run_id:observation.run_id,upstream_sha:observation.upstream_sha,demo_sha256:observation.demo_sha256} : null,
+    rows:rows.slice(offset,offset+100), total:rows.length, offset };
+}
+module.exports={storeStatistics,playerHistory,demoStatistics,statisticsPayload,demoPipeTimings,validatePipeTimings,storePipeTimings};

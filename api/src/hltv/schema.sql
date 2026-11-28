@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS hltv_statistics_observations(
  log_round INTEGER NOT NULL, payload_sha256 TEXT NOT NULL REFERENCES hltv_statistics_payloads(sha256), UNIQUE(input_key,config_hash)
 );
 CREATE TABLE IF NOT EXISTS hltv_statistics_payloads(sha256 TEXT PRIMARY KEY,result_gzip BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS hltv_pipe_timing_results(
+ run_id TEXT PRIMARY KEY REFERENCES hltv_upstream_runs(id), demo_id TEXT NOT NULL REFERENCES hltv_demos(id),
+ demo_sha256 TEXT NOT NULL, upstream_sha TEXT NOT NULL, status TEXT NOT NULL,
+ payload_sha256 TEXT NOT NULL REFERENCES hltv_statistics_payloads(sha256), created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hltv_pipe_timing_demo ON hltv_pipe_timing_results(demo_id,demo_sha256,created_at);
 CREATE TABLE IF NOT EXISTS hltv_statistics_results(run_id TEXT PRIMARY KEY,observation_id TEXT NOT NULL REFERENCES hltv_statistics_observations(id),payload_sha256 TEXT NOT NULL REFERENCES hltv_statistics_payloads(sha256),created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS hltv_statistics_history ON hltv_statistics_observations(config_hash,recorded_at);
 CREATE TABLE IF NOT EXISTS hltv_player_statistics(

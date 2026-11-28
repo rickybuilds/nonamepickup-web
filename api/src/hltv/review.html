@@ -402,7 +402,7 @@ async function loadPipeTimings(){
       output_limit:'Pipe timings exceeded the result size limit for this recording.',
       failed:'Ghosty could not analyze pipe timings for this recording.',
     })[data.status]||'Pipe timings are unavailable.';
-    if(data.status==='not_collected'&&scan?.can_run){
+    if(['not_collected','failed','timed_out'].includes(data.status)&&scan?.can_run){
       const button=document.createElement('button');button.type='button';button.textContent='Run Ghosty analysis';
       button.onclick=()=>run(queueGhostyAnalysis,button);out.append(button);
     }
@@ -436,7 +436,7 @@ async function loadPipeTimings(){
   }
   scroll.append(table);out.append(scroll);
   const provenance=document.createElement('p');provenance.className='muted';
-  provenance.textContent=`Ghosty revision ${data.observation.upstream_sha.slice(0,12)}`;out.append(provenance);
+  provenance.textContent=`Ghosty revision ${data.observation.upstream_sha.slice(0,12)} · Verified demo source`;out.append(provenance);
   $('pipeCount').textContent=`${data.offset+1}–${data.offset+data.rows.length} of ${data.total}`;
   $('pipePrevious').disabled=data.offset===0;$('pipeNext').disabled=data.offset+data.rows.length>=data.total;
   pager.hidden=data.total<=100;
