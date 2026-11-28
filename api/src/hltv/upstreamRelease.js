@@ -27,7 +27,13 @@ function verifyRelease(root, sha) {
     const target = path.join(dir, file);
     if (!fs.lstatSync(target).isFile() || fs.realpathSync(target) !== target) throw new Error("Unsafe/missing upstream API file");
   }
-  return { root: dir, sha, repository: OFFICIAL };
+  const pipeTiming = path.join(dir, "web", "pipe_timing.js");
+  const hasPipeTiming = fs.existsSync(pipeTiming);
+  if (hasPipeTiming && (!fs.lstatSync(pipeTiming).isFile() || fs.realpathSync(pipeTiming) !== pipeTiming ||
+      !command("git", ["-C", dir, "ls-files", "--error-unmatch", "--", "web/pipe_timing.js"]))) {
+    throw new Error("Unsafe upstream pipe timing script");
+  }
+  return { root: dir, sha, repository: OFFICIAL, hasPipeTiming };
 }
 function activeRelease(root) {
   root = releaseRoot(root);

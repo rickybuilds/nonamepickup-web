@@ -49,7 +49,7 @@ node /var/www/tfcbot/api/scripts/updateHltvUpstream.js --check
 node /var/www/tfcbot/api/scripts/updateHltvUpstream.js --apply
 ```
 
-`--check` is the default and reports the current pin and official remote HEAD without changing anything. `--apply` installs an untouched checkout under `/opt/noname-hltv-tools/releases/<commit>`, verifies official origin/commit/clean files, imports the Python APIs, exercises the real matcher and conc transport with labelled synthetic compatibility fixtures, and runs upstream's three regression scripts. On Linux it also checks a transient service's actual memory cgroup limit. Compatibility failure leaves the previous active pin unchanged. Full decode of the user's actual recording still needs the live test below; synthetic compatibility is not real-demo validation.
+`--check` reports the current pin and official remote HEAD. Add `--compatibility` to check the Python export layout, log matcher, concussion transport and headless viewer APIs in a temporary checkout without changing the installed releases or pin. `--apply` installs an untouched checkout under `/opt/noname-hltv-tools/releases/<commit>`, verifies its origin, revision and clean files, runs the API probes and upstream's three existing regression scripts, and checks a Linux transient service's actual memory cgroup limit. Compatibility failure leaves the active pin in place.
 
 After installation succeeds, set `HLTV_UPSTREAM_ENABLED=true` and restart **only the website API**:
 
@@ -92,25 +92,40 @@ If upstream or sources are missing, disabled, changed, corrupt, unmatched, timed
 
 ## Updates and rollback
 
-When Ghosty publishes an update:
+The adapter supports Ghosty revision `4228039ce17817e6e77a4b0603b43c872cd2a861` (export 18) and the previous pin `98c841d0592dae4eb7cb2d20482d1ffeedd5ea8d` (export 16). Export 18 carries a separate client-event buffer and uses Ghosty's updated demo clock, event precision and pipe snapshots. The hosted viewer uses Ghosty's Pipes and Timer controls. Wall-track and snap analysis still use the pinned viewer's `runAnalysis()` and the same normalized findings contract in demo-relative seconds.
+
+Pull the adapter and inspect the candidate before switching:
 
 ```sh
-node /var/www/tfcbot/api/scripts/updateHltvUpstream.js --check
-node /var/www/tfcbot/api/scripts/updateHltvUpstream.js --apply
+cd /var/www/tfcbot
+git pull --ff-only origin main
+cd api
+node scripts/updateHltvUpstream.js --check
+node scripts/updateHltvUpstream.js --check --compatibility --revision 4228039ce17817e6e77a4b0603b43c872cd2a861
+node scripts/updateHltvUpstream.js --apply
+systemctl restart noname-hltv-worker.service
 ```
 
-No edits to your bot, no fork and no upstream merge are required for compatible revisions. The pin switches atomically only after checks. Running jobs retain their immutable old release directory; new jobs use the new pin. Unsupported upstream export/API changes intentionally block activation until our adapter is updated. The initially verified contract is upstream export version 16 at `fdc1d372ead25b63dc19ebd176f949503e86cdd9`.
+Apply official HEAD when `--check` reports the intended SHA. If HEAD has moved, add `--revision 4228039ce17817e6e77a4b0603b43c872cd2a861` to the apply command to activate the reviewed revision. Let any in-flight job finish before restarting the worker. If hosted playback is enabled, also run `pm2 restart tfcapi --update-env` to load the updated viewer routes, then reopen the viewer. On open, cached playback is prepared again when the cache's recorded revision differs from the pin.
 
-To roll back, use an installed known-good full commit SHA:
+The pin switches atomically after the checks pass. Running jobs retain their immutable release directory and new jobs use the new pin. To roll back this update, reapply the previous revision and restart the worker:
 
 ```sh
-node /var/www/tfcbot/api/scripts/updateHltvUpstream.js --apply --revision FULL_40_CHARACTER_SHA
+cd /var/www/tfcbot/api
+node scripts/updateHltvUpstream.js --apply --revision 98c841d0592dae4eb7cb2d20482d1ffeedd5ea8d
+systemctl restart noname-hltv-worker.service
 ```
 
-The output/`active.json` includes `previous`. Reanalysis is explicit; updates do not silently overwrite old results or rerun all demos. Keep old releases while jobs/results depend on them. Do not `git pull` inside a pinned release or edit it; dirty releases are rejected. An interrupted updater may leave `update.lock` and `.staging-*`; inspect that no updater is running before manually removing its lock. Never clear a live job's source holds merely to repair an update.
+The updater output and `active.json` record `previous`. Keep old releases while jobs and results depend on them. Reanalysis requires explicitly queueing another run. Dirty release directories fail verification. An interrupted updater may leave `update.lock` and `.staging-*`. Check that no updater is running before manually removing its lock.
+
+### Validate one real demo
+
+1. With statistics enabled and the private assets installed, open the finalized first `78ZA59` demo (`8bc2702c-94b9-492c-a29b-7c4a9355cb00`) in the review console and queue that recording through its Ghosty analysis button. Record the run ID and let the worker process it. To select that exact run manually, use the locked `--run RUN_UUID` procedure above.
+2. Verify that the chosen run completed on `4228039ce17817e6e77a4b0603b43c872cd2a861` and records the verified demo hash, matched log round/hash and alignment. Verify that the scanner completed and the findings payload contains wall-track or snap entries in demo-relative seconds, or an explicit empty findings array when no candidates qualify.
+3. If hosted playback is enabled, open the same demo, check that Timer can save and revisit its endpoints, and select a Demoman with recorded pipe events. Verify that resolved timings sort shortest first and their timestamp buttons seek to the corresponding launch or explosion. Compare with the same demo and upstream revision in Ghosty's standalone viewer if investigating any discrepancy.
 
 ## Licensing and validation limits
 
 Upstream's MIT license and credits remain in every untouched checkout. Optional GPL server plugins are not installed by this adapter. No Valve/Steam content is bundled. Rights to hosted game assets must be resolved before publishing any viewer asset bundle.
 
-Local verification covers upstream Python import/export contract, real upstream matching/conc regression probes, its three JS regression scripts, authenticated queue controls, source-hold races, timeout/output guards, orphan cache cleanup and UI behavior. The source demos and `/var/lib/noname-parser` logs exist only on the user's server; a live run and Linux transient-service validation are the remaining rollout checks, not claimed completed by local fixture tests.
+The temporary compatibility check requires only Git, Node and Python. Activation on Linux verifies the transient-service memory limit. Use the one-demo procedure above to verify the pipeline with the server's private demo, parser log and game assets.

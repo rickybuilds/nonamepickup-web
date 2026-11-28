@@ -5,7 +5,9 @@ import hashlib
 import json
 import os
 import stat
+import struct
 import sys
+import tempfile
 
 
 def read_source(filename, limit):
@@ -20,6 +22,43 @@ def read_source(filename, limit):
     if len(data) != before.st_size or (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (after.st_size, after.st_mtime_ns, after.st_ctime_ns):
         raise ValueError("source_changed")
     return data
+
+
+def check_export(goldsrc_demo, demo_viewer):
+    version = demo_viewer.EXPORT_VERSION
+    if version not in (16, 18):
+        raise ValueError("unsupported_upstream_export_version: %s" % version)
+    # Exercise the real parser/exporter without production files or checkout writes.
+    with tempfile.TemporaryDirectory() as directory:
+        filename = os.path.join(directory, 'compatibility.dem')
+        header = bytearray(544)
+        header[:8] = b'HLDEMO\0\0'
+        struct.pack_into('<ii', header, 8, 5, 48)
+        header[276:280] = b'tfc\0'
+        with open(filename, 'wb') as target:
+            target.write(header)
+        with contextlib.redirect_stdout(sys.stderr):
+            demo = goldsrc_demo.Demo(filename).parse()
+            demo.times.append(1.25)
+            demo.log_event(27, 1, None, 0)
+            if version == 18:
+                demo.client_event_log.append(demo.event_log[0])
+            meta, binary = demo_viewer.export_demo(demo)
+    expected = {'times': 4, 'objs': 0, 'sounds': 0, 'events': 64}
+    if version == 18:
+        expected['clientevents'] = 64
+    expected['tents'] = 0
+    if (meta['version'] != version or meta['frames'] != 1 or not isinstance(binary, bytes)
+            or set(meta['buffers']) != set(expected)):
+        raise ValueError("incompatible_upstream_export_layout")
+    offset = 0
+    for name, length in expected.items():
+        if meta['buffers'][name] != [offset, length]:
+            raise ValueError("incompatible_upstream_export_buffer: " + name)
+        offset += length
+    if len(binary) != offset:
+        raise ValueError("incompatible_upstream_export_length")
+    return version
 
 
 def main(request):
@@ -37,6 +76,7 @@ def main(request):
     if not callable(demo_viewer.export_demo) or not callable(server_log.align_log):
         raise ValueError("unsupported_upstream_api")
     if request.get('check'):
+        version = check_export(goldsrc_demo, demo_viewer)
         # Synthetic transport probe for the real upstream matcher. Never stored
         # as a match, detection or production alert.
         import datetime
@@ -53,7 +93,7 @@ def main(request):
         aligned = server_log.align_log('\n'.join(lines).encode(), 'compatibility.log', meta)
         if aligned['alignment']['anchors'] != 24 or aligned['alignment']['offset'] != 2:
             raise ValueError("incompatible_upstream_matcher")
-        return {'ok': True, 'export_version': demo_viewer.EXPORT_VERSION}
+        return {'ok': True, 'export_version': version}
 
     raw = read_source(request['demo_path'], request['max_demo_bytes'])
     if hashlib.sha256(raw).hexdigest() != request['demo_sha256']:

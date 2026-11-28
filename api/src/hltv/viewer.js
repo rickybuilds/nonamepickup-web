@@ -3,7 +3,7 @@ const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { activeRelease } = require("./upstreamRelease");
 const { child, sandboxCommand, upstreamConfig } = require("./upstream");
 
-const WEB_FILES = new Set(["style.css", "studio.js", "audio.js", "fx.js", "editor.js", "conc.js", "conc_aim.js", "blood_hits.js", "viewer.js"]);
+const WEB_FILES = new Set(["style.css", "studio.js", "audio.js", "fx.js", "editor.js", "conc.js", "conc_aim.js", "blood_hits.js", "pipe_timing.js", "viewer.js"]);
 const jobs = new Map();
 const failures = new Map();
 
@@ -17,8 +17,9 @@ function cacheDirectory(registry, sha) {
   if (!/^[a-f0-9]{64}$/.test(sha)) throw new Error("invalid_viewer_identity");
   return path.join(cacheRoot(registry), sha);
 }
-function complete(directory) {
-  return ["meta.json.gz", "data.bin.gz", "assets.bin", "ready.json"].every(name => fs.existsSync(path.join(directory, name)));
+function complete(directory, sha) {
+  if (!["meta.json.gz", "data.bin.gz", "assets.bin", "ready.json"].every(name => fs.existsSync(path.join(directory, name)))) return false;
+  return !sha || JSON.parse(fs.readFileSync(path.join(directory, "ready.json"), "utf8")).upstream_sha === sha;
 }
 function removeDirectory(root, directory) {
   if (path.dirname(directory) !== root || !/^[a-f0-9]{64}$/.test(path.basename(directory))) return;
@@ -65,6 +66,8 @@ function assetEntry(directory, route) {
 }
 function patchWeb(source) {
   return source.replaceAll("/api/", "/api/admin/hltv/viewer/")
+    .replace('fetchJSON(`/api/admin/hltv/viewer/demo/${id}/meta`)', 'fetchJSON(`/api/admin/hltv/viewer/demo/${id}/meta`, { cache: "no-store" })')
+    .replace('fetch(`/api/admin/hltv/viewer/demo/${id}/data`)', 'fetch(`/api/admin/hltv/viewer/demo/${id}/data`, { cache: "no-store" })')
     .replace("$('#btnOpen').addEventListener('click', showPicker);", "$('#btnOpen').addEventListener('click', () => window.close());")
     .replace("const m = /demo=([0-9a-f]+)/.exec(location.hash);", "const m = /demo=([0-9a-f-]{16,64})/.exec(location.hash);")
     .replace("fetch(`/api/admin/hltv/viewer/map/${encodeURIComponent(game)}/${encodeURIComponent(name)}`)", "fetch(`/api/admin/hltv/viewer/map/${encodeURIComponent(game)}/${encodeURIComponent(name)}?demo=${encodeURIComponent(S.id)}`)")
@@ -82,7 +85,7 @@ function viewerPage(release) {
 }
 async function prepare(registry, env, demo, actor) {
   const config = upstreamConfig(env), release = activeRelease(config.root), final = cacheDirectory(registry, demo.sha256);
-  if (complete(final)) return;
+  if (complete(final, release.sha)) return;
   if (jobs.has(demo.id)) return jobs.get(demo.id);
   const promise = (async () => {
     trimCache(registry, env, final);
@@ -131,6 +134,7 @@ function registerViewer(router, { registry, env }) {
   router.get("/viewer/web/:file", (req, res) => {
     if (env.HLTV_VIEWER_ENABLED !== "true" || !WEB_FILES.has(req.params.file)) return res.sendStatus(404);
     const release = activeRelease(upstreamConfig(env).root), filename = path.join(release.root, "web", req.params.file);
+    if (req.params.file === "pipe_timing.js" && !release.hasPipeTiming) return res.sendStatus(404);
     const body = fs.readFileSync(filename, "utf8");
     res.type(req.params.file.endsWith(".css") ? "css" : "js").send(req.params.file.endsWith(".js") ? patchWeb(body) : body);
   });
@@ -140,7 +144,8 @@ function registerViewer(router, { registry, env }) {
       if (env.HLTV_VIEWER_ENABLED !== "true") return res.status(404).json({ error: "viewer_disabled" });
       const demo = registry.get(req.params.id), directory = cacheDirectory(registry, demo.sha256);
       if (demo.file_status !== "available") return res.json({ state: "error", error: "This recording is no longer available." });
-      if (complete(directory)) { fs.utimesSync(directory, new Date(), new Date()); return res.json({ state: "ready" }); }
+      const release = activeRelease(upstreamConfig(env).root);
+      if (complete(directory, release.sha)) { fs.utimesSync(directory, new Date(), new Date()); return res.json({ state: "ready" }); }
       const failure = failures.get(demo.id);
       if (failure && Date.now() - failure.at < 300000) return res.json({ state: "error", error: "Viewer preparation failed. Check the private API log, then try again." });
       if (failure) failures.delete(demo.id);
@@ -163,7 +168,7 @@ function registerViewer(router, { registry, env }) {
       if (!item) return res.sendStatus(404);
       const demo = registry.get(req.params.id); if (demo.file_status !== "available") return res.sendStatus(410); const directory = cacheDirectory(registry, demo.sha256);
       if (!complete(directory)) return res.status(409).json({ error: "viewer_not_prepared" });
-      res.set({ "Content-Type": item[1], "Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600" });
+      res.set({ "Content-Type": item[1], "Content-Encoding": "gzip", "Cache-Control": "private, no-store" });
       fs.createReadStream(path.join(directory, item[0])).on("error", next).pipe(res);
     } catch (error) { next(error); }
   });
