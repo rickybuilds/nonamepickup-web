@@ -12,6 +12,15 @@ For an accepted match, results include the upstream commit, log round/hash, alig
 
 The private console can optionally host Ghosty's browser viewer through a narrow authenticated, read-only adapter. It serves only the selected verified demo's decoded stream and a bounded bundle containing its map, player models, recorded weapon/object models and available first-person weapon models; Ghosty's listing, upload, edit, export and filesystem-oriented endpoints are not proxied. Set `HLTV_VIEWER_ENABLED=true` only after the existing upstream pin and private `HLTV_ASSETS_ROOT` are working. Viewer artifacts live beneath private HLTV storage, expire after `HLTV_VIEWER_CACHE_HOURS` (12 by default), are capped by `HLTV_VIEWER_CACHE_MAX_BYTES` (1 GiB by default), and preparation still obeys `HLTV_MIN_DISK_FREE_BYTES`. Sounds, sprites and video export are intentionally unavailable in this first hosted version. Game assets are not included or redistributed.
 
+To queue every available demo that has never had a Ghosty run, use the batch CLI from `api/`. It defaults to a read-only preview. Add `--apply` to create one queued run per candidate; add `--retry-failed` only when deliberately retrying the latest failed run for each demo. Active, completed, deleted, recovered and unavailable demos are skipped. Every applied run creates a review hold, including retries.
+
+```sh
+node scripts/queueHltvBatch.js --dry-run
+node scripts/queueHltvBatch.js --apply
+node scripts/queueHltvBatch.js --dry-run --retry-failed
+node scripts/queueHltvBatch.js --apply --retry-failed
+```
+
 The original registry `analysis_status` remains `unsupported` for automated anomaly detection. The separate `hltv_upstream_runs` table and **Conc analysis** UI column report this real connected capability, avoiding a false complete/clean detector status.
 
 ## Install on the existing Linux web server
