@@ -93,3 +93,4 @@ docs/superpowers/specs/2026-10-22-analytics-layout-challenge-design.md
 PRODUCT.md
 *.tga
 *.zip
+/Python
