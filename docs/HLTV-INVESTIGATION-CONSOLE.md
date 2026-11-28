@@ -14,6 +14,14 @@ Wall-track intervals and snaps appear in their respective tabs and the filtered 
 
 Times in the event API are seconds from the demo start. The existing authenticated file route provides a verified demo download and temporary download hold. Reviewers can copy an event timestamp and seek to it in the pinned local viewer. No private evidence is served on a public static route.
 
+## Pipe timings
+
+The **Pipe Timings** tab lists recorded launches across the demo, with the shortest matched launch-to-explosion intervals first and unresolved launches last. It shows Ghosty's match status and estimated timing allowance. Launch and explosion timestamps open the corresponding moments when hosted playback is enabled. The table itself works with hosted playback disabled.
+
+The statistics worker calls Ghosty's `PipeTiming.build()` using the decoded timeline, event stream, and object snapshots it already has in memory. It stores the results with the same content-addressed analysis payload and pinned upstream revision. Durations exclude recorded pauses. Entity and explosion matches are inferred, and short timings are review leads.
+
+After pulling this update, restart the website API (`pm2 restart tfcapi --update-env`) and `noname-hltv-worker.service`. Keep Ghosty `4228039ce17817e6e77a4b0603b43c872cd2a861` (export 18) active and turn on `HLTV_STATISTICS_ENABLED` if needed. Existing runs require explicit reanalysis. Open one verified demo with a recorded pipe launch, queue analysis from the tab, and compare the resulting timing and timestamps with the same demo in Ghosty's viewer.
+
 ## Verification and limits
 
 Run the HLTV tests from the website repository with `HLTV_TEST_UPSTREAM_ROOT` set to the pinned local checkout. The deterministic tests invoke the actual pinned `runAnalysis()` to confirm a terminal empty result, reject unsupported revisions, and fail on missing map assets. They also cover scanner states, content-addressed persistence, previous result provenance, authenticated reanalysis, duplicate prevention, player filtering, timeline conversion, browser interval/snap rendering, and existing evidence holds.

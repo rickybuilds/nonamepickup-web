@@ -2,6 +2,7 @@
 // Host the ORIGINAL viewer calculations; graphics uploads are inert, geometry is untouched.
 // This VM is an API adapter, not a security boundary. Run inside the existing systemd sandbox.
 const fs = require("fs"), path = require("path"), vm = require("vm"), zlib = require("zlib");
+const { validatePipeTimings } = require("./playerStatistics");
 function loadViewer(root, fetch) {
   const stopped = new Error("noname_skip_render_startup");
   const gl = Object.fromEntries(["bindTexture", "texStorage2D", "texParameteri", "bindVertexArray", "bindBuffer", "bufferData", "enableVertexAttribArray", "vertexAttribPointer", "pixelStorei", "texImage2D", "generateMipmap"].map(name => [name, () => {}]));
@@ -31,6 +32,11 @@ function loadViewer(root, fetch) {
   const api = vm.runInContext("({S,prefs,Studio,ConcEstimate,ConcAim,BloodHits,buildData,loadMap,runConcAim,runAnalysis,playerState,serverModelPath,who})",context);
   api.Studio.init(gl, () => ({u:{}}));
   api.elements = elements;
+  api.buildPipeTimings = () => {
+    const filename = path.join(root, "web", "pipe_timing.js");
+    vm.runInContext(fs.readFileSync(filename, "utf8"), context, {filename, timeout:5000});
+    return vm.runInContext("PipeTiming.build(S.meta, S.D)", context, {timeout:30000});
+  };
   return api;
 }
 const crypto = require("crypto");
@@ -58,6 +64,32 @@ function evidenceQueues(shots){
   const queues=new Map();
   for(const shot of shots){const id=key(shot);if(!queues.has(id))queues.set(id,[]);queues.get(id).push(shot);}
   return shot=>queues.get(key(shot))?.shift();
+}
+function pipeTimings(viewer, meta, identity) {
+  if (meta.version !== 18) return undefined;
+  const source = "web/pipe_timing.js:PipeTiming.build";
+  try {
+    const { launches } = viewer.buildPipeTimings();
+    if (launches.length > 10000) return { source, status:"too_many_launches" };
+    const relative = time => Math.max(0, time - meta.start);
+    const rows = Array.from(launches, shot => {
+      const player = identity(shot.slot, shot.t);
+      return {
+        slot:shot.slot, steam_id:/^STEAM_[0-5]:[01]:\d+$/.test(player?.steam || "") ? player.steam : null,
+        player_name:player?.name?.slice(0,255) || null,
+        launch_seconds:relative(shot.t), explosion_seconds:shot.explosion == null ? null : relative(shot.explosion),
+        duration_seconds:shot.seconds ?? null, disappearance_seconds:shot.disappearSeconds ?? null,
+        next_launch_delay_seconds:shot.repipe ?? null, allowance_seconds:shot.allowance ?? null,
+        status:shot.status, review:shot.review === true, owner_died:shot.ownerDied === true,
+      };
+    });
+    rows.sort((a,b) => (a.duration_seconds ?? Infinity) - (b.duration_seconds ?? Infinity) || a.launch_seconds - b.launch_seconds);
+    const timings = { source, status:"complete", rows };
+    validatePipeTimings(timings);
+    return timings;
+  } catch (error) {
+    return { source, status:error.code === "ERR_SCRIPT_EXECUTION_TIMEOUT" ? "timed_out" : "failed" };
+  }
 }
 async function compare(root, meta, bytes, log, fetch, timeoutMs = 120000) {
   const viewer = loadViewer(root, fetch), {S, ConcAim, Studio} = viewer;
@@ -149,7 +181,7 @@ async function compare(root, meta, bytes, log, fetch, timeoutMs = 120000) {
     }
   }
   return {version:1,metric:"ghosty-firing-v1",source_start_seconds:meta.start,settings:{margin:.1,aspect:4/3,lag_compensation:true,uncertainty:log.alignment.uncertainty},
-    groups:[...groups.values()],shots,audits,unassigned,scanner:{version:"upstream-runAnalysis",time_coordinate:"demo_relative_seconds",settings:{source:"web/viewer.js:runAnalysis",sample_target_hz:10,lag_compensation:!!viewer.prefs.unlag},findings,stats:S.analysis?.stats||{}},accuracy_kind:"estimated_hit_evidence_not_bullet_accuracy"};
+    groups:[...groups.values()],shots,audits,unassigned,pipe_timings:pipeTimings(viewer,meta,identity),scanner:{version:"upstream-runAnalysis",time_coordinate:"demo_relative_seconds",settings:{source:"web/viewer.js:runAnalysis",sample_target_hz:10,lag_compensation:!!viewer.prefs.unlag},findings,stats:S.analysis?.stats||{}},accuracy_kind:"estimated_hit_evidence_not_bullet_accuracy"};
 }
 async function run(root,directory,timeoutMs){
   const read=(name,max)=>{const file=path.join(directory,name);if(fs.statSync(file).size>max)throw new Error("statistics_input_too_large");return fs.readFileSync(file);};
@@ -160,7 +192,12 @@ async function run(root,directory,timeoutMs){
     const buffer=data.byteOffset===0&&data.byteLength===data.buffer.byteLength?data.buffer:data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength);
     const result=await compare(root,meta,buffer,log,assets.fetch,timeoutMs);
     result.assets=assets.manifest.assets.map(({route,sha256,missing,sources})=>({route,sha256,missing,sources}));
-    const output=JSON.stringify(result);if(Buffer.byteLength(output)>16777216)throw new Error("statistics_result_too_large");
+    let output=JSON.stringify(result);
+    if (Buffer.byteLength(output)>16777216 && result.pipe_timings?.status==="complete") {
+      result.pipe_timings = { source:result.pipe_timings.source, status:"output_limit" };
+      output=JSON.stringify(result);
+    }
+    if(Buffer.byteLength(output)>16777216)throw new Error("statistics_result_too_large");
     fs.writeFileSync(path.join(directory,"statistics.json"),output,{flag:"wx",mode:0o600});
     return {ok:true,recorded_shots:result.shots.length,groups:result.groups.length};
   }finally{assets.close();}

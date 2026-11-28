@@ -5,6 +5,27 @@ const hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).dige
 const sha=value=>/^[a-f0-9]{64}$/.test(value||"");
 const steam=value=>/^STEAM_[0-5]:[01]:\d+$/.test(value||"");
 const counters=["recorded","eligible","no_enemy","unavailable","uncertain","geometry_hit","aim_near","strict","inclusive","evidence_eligible"];
+function validatePipeTimings(timings) {
+  if (timings.source !== "web/pipe_timing.js:PipeTiming.build" ||
+      !["complete","timed_out","too_many_launches","output_limit","failed"].includes(timings.status)) throw new Error("invalid_pipe_timing_contract");
+  if (timings.status !== "complete") {
+    if (timings.rows !== undefined) throw new Error("unexpected_pipe_timing_rows");
+    return;
+  }
+  if (!Array.isArray(timings.rows) || timings.rows.length > 10000) throw new Error("invalid_pipe_timing_rows");
+  const seconds = value => Number.isFinite(value) && value >= 0;
+  for (const row of timings.rows) {
+    if (!Number.isInteger(row.slot) || row.slot < 0 || row.slot > 2047 || !seconds(row.launch_seconds) ||
+        (row.steam_id !== null && !steam(row.steam_id)) ||
+        (row.player_name !== null && (typeof row.player_name !== "string" || row.player_name.length > 255)) ||
+        typeof row.status !== "string" || row.status.length > 100 ||
+        typeof row.review !== "boolean" || typeof row.owner_died !== "boolean" ||
+        (row.duration_seconds === null) !== (row.allowance_seconds === null) ||
+        (row.duration_seconds === null) !== (row.explosion_seconds === null) ||
+        [row.explosion_seconds,row.duration_seconds,row.disappearance_seconds,row.next_launch_delay_seconds,row.allowance_seconds]
+          .some(value => value !== null && !seconds(value))) throw new Error("invalid_pipe_timing_row");
+  }
+}
 function storeStatistics(registry,source,result){
   if(result.version!==1||result.metric!=="ghosty-firing-v1"||!Array.isArray(result.groups)||result.groups.length>2000||!Array.isArray(result.shots)||result.shots.length>10000||!Array.isArray(result.assets)||result.assets.length>136||!Number.isSafeInteger(result.unassigned)||result.unassigned<0)throw new Error("invalid_statistics_contract");
   const {demo,pairing}=source;
@@ -25,6 +46,7 @@ function storeStatistics(registry,source,result){
     if(result.scanner.settings&&(result.scanner.settings.source!=="web/viewer.js:runAnalysis"||result.scanner.settings.sample_target_hz!==10||typeof result.scanner.settings.lag_compensation!=="boolean"))throw new Error("invalid_scanner_settings");
     for(const f of result.scanner.findings)if(!["track","snap"].includes(f.kind)||!Number.isFinite(f.time_seconds)||!Number.isFinite(f.end_seconds)||f.time_seconds<0||f.end_seconds<f.time_seconds||f.steam_id!=null&&!steam(f.steam_id)||f.target_steam_id!=null&&!steam(f.target_steam_id))throw new Error("invalid_scanner_finding");
   }
+  if (result.pipe_timings) validatePipeTimings(result.pipe_timings);
   const configHash=hash({adapter:"ghosty-firing-v1",scanner:result.scanner?.version||null,scanner_settings:result.scanner?.settings||null,upstream:source.upstream_sha,settings,assets});
   const inputKey=hash([demo.sha256,pairing.log_sha256]),serialized=JSON.stringify(result);
   const payloadHash=crypto.createHash("sha256").update(serialized).digest("hex");
@@ -72,4 +94,11 @@ function statisticsPayload(registry,observationId){
   if(!row)throw new Error("statistics_not_found");
   return JSON.parse(zlib.gunzipSync(row.result_gzip,{maxOutputLength:16777216}));
 }
-module.exports={storeStatistics,playerHistory,demoStatistics,statisticsPayload};
+function demoPipeTimings(registry, demoId, offset) {
+  registry.get(demoId);
+  const observation = registry.db.prepare("SELECT id,run_id,upstream_sha FROM hltv_statistics_observations WHERE demo_id=? ORDER BY created_at DESC,id DESC LIMIT 1").get(demoId);
+  const timings = observation && statisticsPayload(registry, observation.id).pipe_timings;
+  const rows = timings?.rows || [];
+  return { status:timings?.status || "not_collected", source:timings?.source || null, observation, rows:rows.slice(offset,offset+100), total:rows.length, offset };
+}
+module.exports={storeStatistics,playerHistory,demoStatistics,statisticsPayload,demoPipeTimings,validatePipeTimings};

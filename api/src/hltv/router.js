@@ -3,7 +3,7 @@ const express = require("express"), fs = require("fs");
 const parseJson=value=>{try{return value==null?null:JSON.parse(value);}catch{return null;}};
 const { createAuth } = require("./auth");
 const { upstreamConfig, queueRun } = require("./upstream");
-const { demoStatistics,playerHistory,statisticsPayload }=require("./playerStatistics");
+const { demoStatistics,playerHistory,statisticsPayload,demoPipeTimings }=require("./playerStatistics");
 const investigation=require("./investigation");
 function publicData(value) {
   // Raw local paths never cross the HTTP boundary, even to a reviewer.
@@ -57,6 +57,12 @@ function createRouter({ registry, env = process.env }) {
     const result=statisticsPayload(registry,observation.id);
     const shots=result.shots.filter(shot=>!req.query.steam_id||shot.steam_id===req.query.steam_id);
     res.json({shots:shots.slice(offset,offset+100),total:shots.length,offset});
+  }));
+  router.get("/demos/:id/statistics/pipe-timings",route((req,res)=>{
+    if(!upstreamConfig(env).statisticsEnabled)return res.status(404).json({error:"statistics_disabled"});
+    const offset = Number(req.query.offset ?? 0);
+    if(!Number.isSafeInteger(offset)||offset<0||offset>10000)return res.status(400).json({error:"invalid_offset"});
+    res.json(demoPipeTimings(registry,req.params.id,offset));
   }));
   router.get("/demos/:id/investigation",route((req,res)=>{
     const data=investigation.events(registry,req.params.id,upstreamConfig(env));

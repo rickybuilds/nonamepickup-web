@@ -202,7 +202,7 @@ async function finishLogin(){
   $('loginPanel').hidden=true;$('passwordPanel').hidden=!user.must_change_password;$('workspace').hidden=!!user.must_change_password;$('cancelPassword').hidden=!!user.must_change_password;
   $('passwordNotice').textContent=user.must_change_password?'Choose your own password before accessing demos. Your temporary password will stop working.':'Changing your password signs out your other sessions.';
   if(user.must_change_password){$('currentPassword').focus();return;}
-  await refresh();const query=new URLSearchParams(location.search),demo=query.get('demo');if(demo){await openRecording(demo);const requestedTab=query.get('tab');if(typeof tabNames!=="undefined"&&tabNames.includes(requestedTab)){activeTab=requestedTab;renderTab();run(loadTimeline);}}
+  await refresh();const query=new URLSearchParams(location.search),demo=query.get('demo');if(demo){await openRecording(demo);const requestedTab=query.get('tab');if(typeof tabNames!=="undefined"&&tabNames.includes(requestedTab)){activeTab=requestedTab;renderTab();run(loadActiveEvidence);}}
 }
 $('login').onsubmit=e=>{e.preventDefault();run(async()=>{credential=$('token').value;$('token').value='';await finishLogin();});};
 $('passwordLogin').onsubmit=e=>{e.preventDefault();run(async()=>{credential='';const password=$('password').value;$('password').value='';const result=await api('/auth/login',{username:$('username').value,password});credential=result.token;await finishLogin();});};
@@ -231,8 +231,7 @@ function renderUpstream(d){const runs=d.upstream_runs||[],run=runs[0],out=$("ups
 const dispositionOption=document.createElement('option');dispositionOption.value='analysis-disposition';dispositionOption.textContent='Dispose failed analysis';$('action').append(dispositionOption);
 function renderDiagnostic(d){const run=d.upstream_runs?.[0],diagnostic=run?.diagnostic;if(!run||!diagnostic)return;const out=$('upstreamOutput');article(out,`Failure diagnostic · ${diagnostic.code}`,`${diagnostic.message} Next action: ${diagnostic.next_action}`);if(run.analysis_disposition==='disposed')article(out,'Disposition','Explicitly disposed by reviewer; the retained source snapshot remains available for audit.');}
 setTimeout(()=>{const analysisSelect=$('analysisFilter');for(const [value,label] of [['not_analyzed','Not analyzed'],['missing_assets','Missing assets']]){const option=document.createElement('option');option.value=value;option.textContent=label;analysisSelect.append(option);}const pageWrap=document.createElement('div'),pageLabel=document.createElement('label'),pageSizeSelect=document.createElement('select');pageLabel.textContent='Page size';pageLabel.htmlFor='pageSize';pageSizeSelect.id='pageSize';for(const size of [10,25,50,100]){const option=document.createElement('option');option.value=size;option.textContent=String(size);option.selected=size===registryPageSize;pageSizeSelect.append(option);}pageWrap.append(pageLabel,pageSizeSelect);$('filters').insertBefore(pageWrap,$('filters').lastElementChild);pageSizeSelect.onchange=()=>{registryPageSize=Number(pageSizeSelect.value);navigateRegistry($('status').value);};},0);
-let pollingTimer=null,pollingEpoch=0;async function pollRun(demoId,epoch){if(epoch!==navigationEpoch)return;const detail=await api('/demos/'+demoId);const run=detail.upstream_runs?.[0];if(epoch!==navigationEpoch)return;if(run&&['queued','processing'].includes(run.status)){pollingTimer=setTimeout(()=>pollRun(demoId,epoch),3000);}else if(run){await openRecording(demoId);}}
-const upstreamButton=$('upstreamRequest');const queueHandler=upstreamButton.onclick;upstreamButton.onclick=()=>run(async()=>{const queued=await api('/demos/'+selected+'/upstream',{analysis:'scanner'});await openRecording(selected);message((queued.status==='processing'?'Analysis is already running.':'Wall-track and snap analysis is queued.')+' The verified demo remains held for review.');const epoch=navigationEpoch;clearTimeout(pollingTimer);pollingEpoch=epoch;pollRun(selected,epoch);},upstreamButton);
+let pollingTimer=null;async function pollRun(demoId,epoch){if(epoch!==navigationEpoch)return;const detail=await api('/demos/'+demoId);const latest=detail.upstream_runs?.[0];if(epoch!==navigationEpoch)return;if(latest&&['queued','processing'].includes(latest.status)){pollingTimer=setTimeout(()=>run(()=>pollRun(demoId,epoch)),3000);}else if(latest){await openRecording(demoId);}}
 async function refreshHealth(){try{const status=await api('/worker-status'),box=document.querySelector('.system-status');if(!box)return;const run=status.current_job;box.innerHTML='<strong>System Status</strong>'+ (run?('Worker '+run.status+' · queue '+status.queue_depth):status.last_successful_pass?'Worker ready · last pass '+stamp(status.last_successful_pass):'Worker ready · no completed pass yet');}catch{}}
 setTimeout(refreshHealth,0);
 const baseRenderUpstream=renderUpstream;renderUpstream=d=>{baseRenderUpstream(d);renderDiagnostic(d);};
@@ -306,7 +305,17 @@ async function loadShots(){
   $("shotNext").hidden=shotOffset+100>=data.total;
 }
 $("shotLoad").onclick=()=>run(async()=>{shotOffset=0;await loadShots();});$("shotNext").onclick=()=>run(async()=>{shotOffset+=100;await loadShots();});
-$("upstreamRequest").onclick=()=>run(async()=>{const queued=await api("/demos/"+selected+"/upstream",{analysis:"scanner"});await openRecording(selected);message((queued.status==="processing"?"Analysis is already running.":"Wall-track and snap analysis is queued.")+" The verified demo remains held for review.");},$("upstreamRequest"));
+async function queueGhostyAnalysis(){
+  const demo=selected,visit=navigationEpoch;
+  const queued=await api("/demos/"+demo+"/upstream",{analysis:"scanner"});
+  if(visit!==navigationEpoch)return;
+  if(!await openRecording(demo))return;
+  message((queued.status==="processing"?"Analysis is already running.":"Ghosty analysis is queued.")+" The verified demo remains held for review.");
+  clearTimeout(pollingTimer);
+  const epoch=navigationEpoch;
+  await pollRun(demo,epoch);
+}
+$("upstreamRequest").onclick=()=>run(queueGhostyAnalysis,$("upstreamRequest"));
 $("claim").onclick=()=>run(async()=>{await api(`/demos/${reviewTarget||selected}/actions/claim`,{});await openRecording(selected);},$("claim"));
 $("actionForm").onsubmit=e=>{e.preventDefault();run(async()=>{const action=$("action").value,body={reason:$("reason").value};if(["flag","report"].includes(action))body.priority=$("priority").value;if(action==="status")body.status=$("decision").value;if(action==="extend")body.days=Number($("days").value);if(action==="analysis-disposition")body.status="disposed";await api(`/demos/${["flag","report","status"].includes(action)?reviewTarget||selected:selected}/actions/${action}`,body);$("reason").value="";await openRecording(selected);});};
 $("noteForm").onsubmit=e=>{e.preventDefault();run(async()=>{await api(`/demos/${reviewTarget||selected}/actions/note`,{note:$("note").value,tick:$("tick").value===""?null:Number($("tick").value)});$("note").value="";$("tick").value="";await openRecording(selected);});};
@@ -345,12 +354,17 @@ const timelineCard=document.createElement('section');timelineCard.className='inv
 const scannerNotice=document.createElement('p');scannerNotice.id='scannerStatus';scannerNotice.className='muted';$('timelineRail').before(scannerNotice);
 const qualityFilter=document.createElement('select');qualityFilter.id='eventQuality';qualityFilter.setAttribute('aria-label','Evidence quality');for(const [value,label] of [['','All quality'],['recorded_event','Recorded'],['associated_evidence','Associated'],['reconstructed_geometry','Reconstructed'],['estimated_log_alignment','Estimated']]){const option=document.createElement('option');option.value=value;option.textContent=label;qualityFilter.append(option);}const sourceFilter=document.createElement('select');sourceFilter.id='eventSource';sourceFilter.setAttribute('aria-label','Evidence source');for(const [value,label] of [['','All sources'],['ghosty_runAnalysis','Ghosty scanner'],['ghosty_firing','Ghosty firing'],['verified_server_log','Server log']]){const option=document.createElement('option');option.value=value;option.textContent=label;sourceFilter.append(option);}$('eventApply').before(qualityFilter,sourceFilter);
 const firingCard=document.createElement('section');firingCard.className='investigation-card';firingCard.append($('statisticsSection'));center.append(firingCard);
+const pipeCard=document.createElement('section');
+pipeCard.className='investigation-card';pipeCard.id='pipeTimings';pipeCard.hidden=true;pipeCard.setAttribute('role','tabpanel');pipeCard.setAttribute('aria-labelledby','pipeTimingsTab');
+pipeCard.innerHTML='<h3>Pipe Timings</h3><p id="pipeStatus" class="muted" role="status"></p><div id="pipeRows"></div><div id="pipePager" class="timeline-pager" hidden><button id="pipePrevious" type="button">Previous</button><span id="pipeCount"></span><button id="pipeNext" type="button">Next</button></div>';
+center.append(pipeCard);
 const viewerCard=document.createElement('section');viewerCard.className='investigation-card';viewerCard.innerHTML='<h3>3D Demo Playback</h3><p id="viewerHelp" class="muted"></p><div class="inspector-actions"><button id="viewerOpen" type="button">Open 3D viewer</button><button id="viewerDownload" type="button">Download demo</button></div>';right.append(viewerCard);$('viewerOpen').hidden=!viewerEnabled;$('viewerHelp').textContent=viewerEnabled?'Open the verified recording in Ghosty’s browser viewer. The first opening prepares a private cached replay and may take a few minutes.':'Hosted playback is disabled; download the verified demo for local playback.';
 const inspector=document.createElement('section');inspector.className='investigation-card';inspector.innerHTML='<h3>Selected Event</h3><div id="eventInspector" class="investigation-empty">Choose an event to inspect its source and limitations.</div>';right.append(inspector);
 async function openRecording(...args){const expected=navigationEpoch+1;let opened;try{opened=await openRecordingBase(...args);}catch(error){if(expected!==navigationEpoch)return;throw error;}if(opened&&expected===navigationEpoch)await renderInvestigation();return opened;}
 let activeTab='Overview',eventOffset=0,currentEvents=[],chosenEvent=null,investigationInfo=null;
-const tabNames=['Overview','Evidence Timeline','Firing Analysis','Wall-Track','Snaps','Events & Log'];
-for(const name of tabNames){const button=document.createElement('button');button.type='button';button.textContent=name;button.setAttribute('role','tab');button.onclick=()=>{activeTab=name;renderTab();run(loadTimeline);};tabs.append(button);}
+const tabNames=['Overview','Evidence Timeline','Firing Analysis','Pipe Timings','Wall-Track','Snaps','Events & Log'];
+let pipeOffset=0,pipeRequest=0;
+for(const name of tabNames){const button=document.createElement('button');button.type='button';button.textContent=name;button.setAttribute('role','tab');if(name==='Pipe Timings'){button.id='pipeTimingsTab';button.setAttribute('aria-controls','pipeTimings');}button.onclick=()=>{activeTab=name;pipeOffset=0;renderTab();run(loadActiveEvidence);};tabs.append(button);}
 function scannerLabel(kind,state,steam){
   if(!state)return 'Status unavailable';
   const count=steam?investigationInfo?.scanner?.players?.[steam]?.[kind]||0:state.count||0;
@@ -365,8 +379,70 @@ function renderScannerSummary(){
   const technical=document.createElement('details'),heading=document.createElement('summary'),pre=document.createElement('pre');heading.textContent='Scanner status and provenance';pre.textContent=JSON.stringify({wall_track:scanner.wall_track,snap:scanner.snap},null,2);technical.append(heading,pre);out.append(technical);
   setControlDisabled($('upstreamRequest'),!scanner.wall_track?.can_run);
 }
-function renderTab(){for(const b of tabs.children){b.classList.toggle('active',b.textContent===activeTab);b.setAttribute('aria-selected',String(b.textContent===activeTab));}firingCard.hidden=!['Overview','Firing Analysis'].includes(activeTab);timelineCard.hidden=activeTab==='Firing Analysis'||activeTab==='Events & Log';$('notesPanel').hidden=activeTab!=='Events & Log';if(activeTab==='Events & Log')center.append($('notesPanel'));$('eventCategory').value=activeTab==='Wall-Track'?'wall_track':activeTab==='Snaps'?'snap':'';renderScannerSummary();}
+function renderTab(){for(const b of tabs.children){b.classList.toggle('active',b.textContent===activeTab);b.setAttribute('aria-selected',String(b.textContent===activeTab));}firingCard.hidden=!['Overview','Firing Analysis'].includes(activeTab);pipeCard.hidden=activeTab!=='Pipe Timings';playerCard.hidden=!pipeCard.hidden;inspector.hidden=!pipeCard.hidden;timelineCard.hidden=['Firing Analysis','Events & Log','Pipe Timings'].includes(activeTab);$('notesPanel').hidden=activeTab!=='Events & Log';if(activeTab==='Events & Log')center.append($('notesPanel'));$('eventCategory').value=activeTab==='Wall-Track'?'wall_track':activeTab==='Snaps'?'snap':'';renderScannerSummary();}
 function formatDemoTimestamp(value){const seconds=Math.max(0,Number(value)||0);return `${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}.${String(Math.round((seconds%1)*1000)).padStart(3,'0')}`;}
+function loadActiveEvidence(){return activeTab==='Pipe Timings'?loadPipeTimings():loadTimeline();}
+async function loadPipeTimings(){
+  const demo=selected,visit=navigationEpoch,request=++pipeRequest;
+  const status=$('pipeStatus'),out=$('pipeRows'),pager=$('pipePager');
+  out.replaceChildren();pager.hidden=true;
+  if(!statisticsEnabled){status.textContent='Enable HLTV statistics to collect pipe timings.';return;}
+  status.textContent='Loading pipe timings…';
+  const current=()=>visit===navigationEpoch&&request===pipeRequest&&activeTab==='Pipe Timings';
+  let data;
+  try{data=await api(`/demos/${demo}/statistics/pipe-timings?offset=${pipeOffset}`);}
+  catch(error){if(!current())return;status.textContent='Pipe timings could not load. Reopen this tab to retry.';throw error;}
+  if(!current())return;
+  if(data.status!=='complete'){
+    const scan=investigationInfo?.scanner?.wall_track;
+    status.textContent=({
+      not_collected:['queued','running'].includes(scan?.state)?scan.reason||'Analysis is in progress.':'Pipe timings are collected when analysis runs on a compatible Ghosty revision.',
+      timed_out:'Pipe analysis reached its time limit.',
+      too_many_launches:'Pipe analysis exceeded the launch limit for this recording.',
+      output_limit:'Pipe timings exceeded the result size limit for this recording.',
+      failed:'Ghosty could not analyze pipe timings for this recording.',
+    })[data.status]||'Pipe timings are unavailable.';
+    if(data.status==='not_collected'&&scan?.can_run){
+      const button=document.createElement('button');button.type='button';button.textContent='Run Ghosty analysis';
+      button.onclick=()=>run(queueGhostyAnalysis,button);out.append(button);
+    }
+    return;
+  }
+  if(!data.total){status.textContent='No pipe launches were recorded.';return;}
+  status.textContent=`${data.total} recorded launches across all players. Shortest matched durations first. Durations exclude recorded pauses. Matches are inferred, and ± shows Ghosty’s estimated timing allowance.`;
+  const scroll=document.createElement('div');scroll.className='table-scroll';
+  const table=document.createElement('table'),head=table.createTHead(),body=table.createTBody();
+  const labels=head.insertRow();
+  for(const label of ['Player','Launch','Explosion','Launch to explosion','Evidence']){const th=document.createElement('th');th.scope='col';th.textContent=label;labels.append(th);}
+  const duration=value=>`${value.toFixed(3)} s`;
+  for(const row of data.rows){
+    const tr=body.insertRow();tr.insertCell().textContent=row.player_name||`Slot ${row.slot}`;
+    for(const [label,time] of [['launch',row.launch_seconds],['explosion',row.explosion_seconds]]){
+      const cell=tr.insertCell();
+      if(time===null){cell.textContent='Unresolved';continue;}
+      const ms=Math.round(time*1000),timestamp=`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}.${String(ms%1000).padStart(3,'0')}`;
+      if(!viewerEnabled){cell.textContent=timestamp;continue;}
+      const button=document.createElement('button');button.type='button';button.textContent=timestamp;button.setAttribute('aria-label',`Replay ${label} at ${timestamp}`);
+      button.onclick=()=>run(()=>openViewer(time,row.steam_id));cell.append(button);
+    }
+    tr.insertCell().textContent=row.duration_seconds===null?'Unresolved':`${duration(row.duration_seconds)} ± ${duration(row.allowance_seconds)}`;
+    const evidence=tr.insertCell();evidence.textContent=row.status;
+    const details=[];
+    if(row.owner_died)details.push('Owner died before or near explosion');
+    if(row.review)details.push('Review lead below reference');
+    if(row.disappearance_seconds!==null)details.push(`Launch to disappearance ${duration(row.disappearance_seconds)}`);
+    if(row.next_launch_delay_seconds!==null)details.push(`Explosion to next launch ${duration(row.next_launch_delay_seconds)}`);
+    for(const text of details){const line=document.createElement('div');line.className='muted';line.textContent=text;evidence.append(line);}
+  }
+  scroll.append(table);out.append(scroll);
+  const provenance=document.createElement('p');provenance.className='muted';
+  provenance.textContent=`Ghosty revision ${data.observation.upstream_sha.slice(0,12)}`;out.append(provenance);
+  $('pipeCount').textContent=`${data.offset+1}–${data.offset+data.rows.length} of ${data.total}`;
+  $('pipePrevious').disabled=data.offset===0;$('pipeNext').disabled=data.offset+data.rows.length>=data.total;
+  pager.hidden=data.total<=100;
+}
+$('pipePrevious').onclick=()=>{pipeOffset=Math.max(0,pipeOffset-100);run(loadPipeTimings);};
+$('pipeNext').onclick=()=>{pipeOffset+=100;run(loadPipeTimings);};
 async function renderInvestigation(){
   const demo=selected,visit=navigationEpoch;
   let data;try{data=await api(`/demos/${demo}/investigation`);}catch(error){if(visit!==navigationEpoch||demo!==selected)return;throw error;}
@@ -375,7 +451,7 @@ async function renderInvestigation(){
   investigationInfo=data;const picker=$('historyPlayer'),before=picker.value;
   for(const player of data.players)if(![...picker.options].some(o=>o.value===player.steam_id)){const option=document.createElement('option');option.value=player.steam_id;option.textContent=player.name;picker.append(option);}
   if(before&&[...picker.options].some(o=>o.value===before))picker.value=before;
-  $('historyControls').hidden=!data.players.length;eventOffset=0;chosenEvent=null;renderTab();await loadTimeline();
+  $('historyControls').hidden=!data.players.length;eventOffset=0;pipeOffset=0;chosenEvent=null;renderTab();await loadActiveEvidence();
 }
 async function loadTimeline(){
   const request=++timelineRequest,demo=selected;
