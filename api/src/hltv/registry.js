@@ -54,7 +54,14 @@ class Registry {
     const sha256=crypto.createHash("sha256").update(rawLog).digest("hex"),serialized=JSON.stringify(matchedLog);
     return this.db.transaction(()=>{
       const existing=this.db.prepare("SELECT sha256,source_hash,manifest_sha256,matched_log_json,raw_log_gzip FROM hltv_source_log_snapshots WHERE sha256=?").get(sha256);
-      if(existing && (existing.source_hash!==sourceHash || existing.manifest_sha256!==manifestSha256 || existing.matched_log_json!==serialized || !zlib.gunzipSync(existing.raw_log_gzip).equals(rawLog))) throw new Error("immutable_source_log");
+      if (existing) {
+        const changed = [];
+        if (existing.source_hash !== sourceHash) changed.push("source_hash");
+        if (existing.manifest_sha256 !== manifestSha256) changed.push("manifest_sha256");
+        if (existing.matched_log_json !== serialized) changed.push("matched_log_json");
+        if (!zlib.gunzipSync(existing.raw_log_gzip).equals(rawLog)) changed.push("raw_log_bytes");
+        if (changed.length) throw new Error("immutable_source_log: " + changed.join(", "));
+      }
       if(!existing)this.db.prepare("INSERT INTO hltv_source_log_snapshots(sha256,demo_id,log_filename,log_round,source_hash,manifest_sha256,matched_log_json,raw_log_gzip,created_at) VALUES(?,?,?,?,?,?,?,?,?)").run(sha256,demoId,logFilename,logRound,sourceHash,manifestSha256,serialized,zlib.gzipSync(rawLog,{level:1}),Date.now());
       this.db.prepare("INSERT OR IGNORE INTO hltv_upstream_run_sources(run_id,snapshot_sha256,created_at) VALUES(?,?,?)").run(runId,sha256,Date.now());
       this.db.prepare("UPDATE hltv_upstream_runs SET source_snapshot_sha256=? WHERE id=?").run(sha256,runId);
@@ -112,7 +119,13 @@ class Registry {
       CASE WHEN ${preferOld} THEN oc.source ELSE c.source END AS source,
       (SELECT COUNT(*) FROM hltv_holds h WHERE h.demo_id IN(d.id,o.id) AND h.released_at IS NULL) AS active_holds,
       (SELECT status FROM hltv_upstream_runs u WHERE u.demo_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) AS upstream_status,
-      (SELECT log_round FROM hltv_statistics_observations st WHERE st.demo_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) AS log_round,
+      COALESCE(
+        (SELECT s.log_round FROM hltv_upstream_runs r
+          JOIN hltv_upstream_run_sources rs ON rs.run_id=r.id
+          JOIN hltv_source_log_snapshots s ON s.sha256=rs.snapshot_sha256
+          WHERE r.demo_id=d.id AND r.status='complete' ORDER BY r.created_at DESC,r.id DESC LIMIT 1),
+        (SELECT st.log_round FROM hltv_statistics_observations st WHERE st.demo_id=d.id ORDER BY st.created_at DESC,st.id DESC LIMIT 1)
+      ) AS log_round,
       (SELECT COUNT(*) FROM hltv_anomalies a WHERE a.demo_id=d.id) AS anomaly_count
       FROM hltv_demos d LEFT JOIN hltv_cases c ON c.demo_id=d.id
       LEFT JOIN hltv_source_recoveries rc ON rc.recovered_demo_id=d.id

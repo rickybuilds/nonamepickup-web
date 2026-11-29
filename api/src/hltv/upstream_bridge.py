@@ -146,6 +146,9 @@ def main(request):
     snapshot = request.get('source_snapshot')
     if snapshot:
         name = snapshot.get('log_filename')
+        preserved_round = snapshot.get('log_round')
+        if preserved_round not in (1, 2) or name != f'round-{preserved_round}.log':
+            raise ValueError("invalid_source_log_snapshot")
         data = read_source(snapshot['log_path'], 8388608)
         if hashlib.sha256(data).hexdigest() != snapshot.get('sha256'):
             raise ValueError("log_source_checksum_mismatch")
@@ -177,18 +180,19 @@ def main(request):
         manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
     accepted, rejected = [], []
     for index, (name, data) in enumerate(originals):
+        round_number = preserved_round if snapshot else index + 1
         try:
             aligned = server_log.align_log(data, name, meta)
-            accepted.append((index + 1, name, hashlib.sha256(data).hexdigest(), aligned))
+            accepted.append((round_number, name, hashlib.sha256(data).hexdigest(), aligned, data))
         except server_log.LogError as error:
-            rejected.append({'round': index + 1, 'reason': str(error)[:500]})
+            rejected.append({'round': round_number, 'reason': str(error)[:500]})
     if len(accepted) != 1:
         return {'status': 'unmatched' if not accepted else 'ambiguous', 'candidates': rejected,
                 'accepted_rounds': [row[0] for row in accepted]}
-    round_number, log_name, log_sha, aligned = accepted[0]
+    round_number, log_name, log_sha, aligned, accepted_bytes = accepted[0]
     output = request['output_dir']
     with open(os.path.join(output, 'accepted-log.bin'), 'xb') as target:
-        target.write(originals[round_number - 1][1])
+        target.write(accepted_bytes)
     with open(os.path.join(output, 'source-manifest.json'), 'xb') as target:
         target.write(json.dumps({'match_id': request['match_id'], 'map': meta['map'], 'logs': names,
                                  'accepted_round': round_number, 'accepted_filename': log_name,

@@ -54,12 +54,18 @@ function storeStatistics(registry,source,result){
   return registry.db.transaction(()=>{
     const immutable=registry.db.prepare("SELECT payload_sha256 FROM hltv_statistics_results WHERE run_id=?").get(source.id);
     if(immutable&&immutable.payload_sha256!==payloadHash)throw new Error("immutable_statistics_run");
-    const previous=registry.db.prepare("SELECT id FROM hltv_statistics_observations WHERE input_key=? AND config_hash=?").get(inputKey,configHash);
+    const findObservation = registry.db.prepare("SELECT id,log_round FROM hltv_statistics_observations WHERE input_key=? AND config_hash=?");
+    let observationConfigHash = configHash;
+    let previous = findObservation.get(inputKey, observationConfigHash);
+    if (previous && previous.log_round !== pairing.log_round) {
+      observationConfigHash = hash([configHash, pairing.log_round]);
+      previous = findObservation.get(inputKey, observationConfigHash);
+    }
     const id=previous?.id||crypto.randomUUID();
     registry.db.prepare("INSERT OR IGNORE INTO hltv_statistics_payloads(sha256,result_gzip) VALUES(?,?)").run(payloadHash,zlib.gzipSync(serialized,{level:1}));
     registry.db.prepare(`INSERT INTO hltv_statistics_observations(id,input_key,config_hash,demo_id,run_id,match_id,server,map,recorded_at,created_at,upstream_sha,demo_sha256,log_sha256,log_round,payload_sha256)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(input_key,config_hash) DO UPDATE SET run_id=excluded.run_id,created_at=excluded.created_at,payload_sha256=excluded.payload_sha256`)
-      .run(id,inputKey,configHash,demo.id,source.id,demo.match_id,demo.server,demo.map,demo.recorded_at,Date.now(),source.upstream_sha,demo.sha256,pairing.log_sha256,pairing.log_round,payloadHash);
+      .run(id,inputKey,observationConfigHash,demo.id,source.id,demo.match_id,demo.server,demo.map,demo.recorded_at,Date.now(),source.upstream_sha,demo.sha256,pairing.log_sha256,pairing.log_round,payloadHash);
     registry.db.prepare("INSERT OR IGNORE INTO hltv_statistics_results(run_id,observation_id,payload_sha256,created_at) VALUES(?,?,?,?)").run(source.id,id,payloadHash,Date.now());
     registry.db.prepare("DELETE FROM hltv_player_statistics WHERE observation_id=?").run(id);
     const insert=registry.db.prepare(`INSERT INTO hltv_player_statistics(observation_id,steam_id,player_name,class_id,weapon,state,complete,${counters.join(",")}) VALUES(${Array(17).fill("?").join(",")})`);
