@@ -6,6 +6,8 @@ const { child, sandboxCommand, upstreamConfig } = require("./upstream");
 const WEB_FILES = new Set(["style.css", "studio.js", "audio.js", "fx.js", "editor.js", "conc.js", "conc_aim.js", "blood_hits.js", "pipe_timing.js", "viewer.js"]);
 const jobs = new Map();
 const failures = new Map();
+const VIEWER_CACHE_VERSION = 2;
+const EXPLOSION_SPRITES = new Set(["explode01.spr", "explode02.spr"]);
 
 function cacheRoot(registry) {
   const root = path.join(registry.storage.root, "viewer-cache");
@@ -19,7 +21,8 @@ function cacheDirectory(registry, sha) {
 }
 function complete(directory, sha) {
   if (!["meta.json.gz", "data.bin.gz", "assets.bin", "ready.json"].every(name => fs.existsSync(path.join(directory, name)))) return false;
-  return !sha || JSON.parse(fs.readFileSync(path.join(directory, "ready.json"), "utf8")).upstream_sha === sha;
+  const ready = JSON.parse(fs.readFileSync(path.join(directory, "ready.json"), "utf8"));
+  return ready.cache_version === VIEWER_CACHE_VERSION && (!sha || ready.upstream_sha === sha);
 }
 function removeDirectory(root, directory) {
   if (path.dirname(directory) !== root || !/^[a-f0-9]{64}$/.test(path.basename(directory))) return;
@@ -100,7 +103,7 @@ async function prepare(registry, env, demo, actor) {
       const assetsCommand = sandboxCommand(config.python, ["-I", path.join(__dirname, "upstream_assets.py")], temporary, config.memoryBytes);
       await child(assetsCommand.bin, assetsCommand.args, { upstream_root: release.root, assets_root: config.assetsRoot, output_dir: temporary, viewer: true });
       if (registry.storage.freeBytes() < registry.minFreeBytes) throw new Error("insufficient_storage_headroom");
-      fs.writeFileSync(path.join(temporary, "ready.json"), JSON.stringify({ upstream_sha: release.sha, created_at: Date.now() }), { mode: 0o600, flag: "wx" });
+      fs.writeFileSync(path.join(temporary, "ready.json"), JSON.stringify({ upstream_sha: release.sha, cache_version: VIEWER_CACHE_VERSION, created_at: Date.now() }), { mode: 0o600, flag: "wx" });
       if (fs.existsSync(final)) removeDirectory(root, final);
       fs.renameSync(temporary, final);
       failures.delete(demo.id);
@@ -184,7 +187,21 @@ function registerViewer(router, { registry, env }) {
     } catch (error) { next(error); }
   });
   router.get("/viewer/sound/:game/*path", (_req, res) => res.sendStatus(404));
-  router.get("/viewer/sprite/:game/*path", (_req, res) => res.sendStatus(404));
+  router.get("/viewer/sprite/:game/sprites/:name", (req, res, next) => {
+    try {
+      const { game, name } = req.params;
+      if (game.toLowerCase() !== "tfc" || !EXPLOSION_SPRITES.has(name)) return res.sendStatus(404);
+      const demoId = /(?:^|;\s*)hltv_viewer_demo=([^;]+)(?:;|$)/.exec(req.headers.cookie || "")?.[1];
+      if (!demoId) return res.sendStatus(404);
+      const demo = registry.get(demoId);
+      if (demo.file_status !== "available") return res.sendStatus(410);
+      const directory = cacheDirectory(registry, demo.sha256);
+      if (!complete(directory)) return res.sendStatus(404);
+      const body = assetEntry(directory, "/api/sprite/tfc/sprites/" + name);
+      if (!body) return res.sendStatus(404);
+      res.set({ "Content-Type": "application/octet-stream", "Content-Encoding": "gzip", "Cache-Control": "private, no-store" }).send(body);
+    } catch (error) { next(error); }
+  });
 }
 
 module.exports = { registerViewer, patchWeb, viewerPage };

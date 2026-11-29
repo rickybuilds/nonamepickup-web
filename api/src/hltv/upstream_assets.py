@@ -80,6 +80,34 @@ def convert(request):
                 output.write(compressed)
                 if output.tell() > 268435456:
                     raise ValueError('analysis_asset_bundle_too_large')
+        if request.get('viewer') and (pathlib.Path(request['upstream_root']) / 'gamefiles.py').is_file():
+            from gamefiles import sprite_blob
+            for name in ('explode01.spr', 'explode02.spr'):
+                relative = pathlib.Path('sprites') / name
+                for game in ('tfc', 'valve'):
+                    candidate = root / game / relative
+                    if not candidate.exists():
+                        continue
+                    try:
+                        source = safe(candidate)
+                        if source.stat().st_size > 1048576:
+                            break
+                        data = sprite_blob(str(source))
+                    except (ValueError, struct.error, IndexError):
+                        break
+                    if not data or len(data) > 16777216:
+                        break
+                    compressed = gzip.compress(data, 1)
+                    if output.tell() + len(compressed) > 268435456:
+                        break
+                    rows.append({
+                        'route': '/api/sprite/tfc/' + relative.as_posix(),
+                        'offset': output.tell(),
+                        'length': len(compressed),
+                        'sha256': hashlib.sha256(data).hexdigest(),
+                    })
+                    output.write(compressed)
+                    break
         header = json.dumps({'version': 1, 'assets': rows}, separators=(',', ':')).encode()
         if len(header) > 65532:
             raise ValueError('analysis_asset_manifest_too_large')
