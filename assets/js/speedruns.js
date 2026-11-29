@@ -200,10 +200,6 @@
     return `<div class="${classes}">${replayLink(row)}</div>`;
   }
 
-  function mapPreviewUrl(map) {
-    return `https://tfcmaps.net/images/maps/source/${encodeURIComponent(map || "")}.jpg`;
-  }
-
  function playerUrl(playerId) {
     return `speedrun-player.html?id=${encodeURIComponent(playerId || "")}`;
   }
@@ -398,12 +394,7 @@
     const root = typeof scope === "string" ? $(scope) : scope;
     root?.querySelectorAll("[data-speedrun-map-image]").forEach(img => {
       const map = img.dataset.speedrunMapImage || "";
-      if (typeof window.setMapImageFromName === "function") {
-        window.setMapImageFromName(img, map, { fallbackSrc: "assets/images/maps/NoMap.webp" });
-      } else {
-        img.src = mapPreviewUrl(map);
-        img.onerror = () => { img.src = "assets/images/maps/NoMap.webp"; };
-      }
+      window.setMapImageFromName(img, map, { fallbackSrc: "assets/images/maps/NoMap.webp" });
     });
   }
 
@@ -564,10 +555,12 @@
       const map = link?.dataset?.mapPreview;
       if (!map) return;
       activeLink = link;
-      img.onerror = () => {
-        if (activeLink === link) preview.hidden = true;
-      };
-      img.src = mapPreviewUrl(map);
+      window.setMapImageFromName(img, map, {
+        onError: () => {
+          delete img.dataset.currentMap;
+          if (activeLink?.dataset.mapPreview === map) preview.hidden = true;
+        }
+      });
       preview.hidden = false;
       if (event) move(event);
     };
@@ -1168,7 +1161,6 @@
     const preview = $("sr-map-preview-image");
     const previewCard = $("sr-map-preview-card");
     const shell = document.querySelector(".speedrun-map-v2-shell");
-    const imageUrl = mapPreviewUrl(mapName);
     let failed = false;
 
     const fail = () => {
@@ -1181,9 +1173,10 @@
 
     [hero, preview].forEach(image => {
       if (!image) return;
-      image.alt = `${displayName || mapName} map preview`;
-      image.addEventListener("error", fail, { once: true });
-      image.src = imageUrl;
+      window.setMapImageFromName(image, mapName, {
+        alt: `${displayName || mapName} map preview`,
+        onError: fail
+      });
     });
   }
 
