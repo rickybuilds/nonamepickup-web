@@ -179,6 +179,7 @@ function placeholders(values){
 }
 
 const OFFICIAL_KILL_CLASS_CONFIDENCES=[
+  "exact_event",
   "exact_single_class_round",
   "exact_timeline_match",
   "exact_after_pause_clamped"
