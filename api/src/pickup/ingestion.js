@@ -144,6 +144,7 @@ class PickupIngestion {
     let received = null;
     let promotedPath = null;
     let createdStorage = false;
+    let ingestionStage = "receive";
     try {
       received = await streamRequestToFile(
         request,
@@ -151,7 +152,9 @@ class PickupIngestion {
         metadata,
         this.config.maxUploadBytes
       );
+      ingestionStage = "prepare_extraction";
       extractionPath = await this.storage.createExtractionDirectory();
+      ingestionStage = "validate_archive";
       const validated = await this.archiveValidator({
         archivePath: stagedPath,
         extractionPath,
@@ -163,6 +166,7 @@ class PickupIngestion {
         openArchive: this.openArchive
       });
       const status = validated.complete ? "complete" : "aborted";
+      ingestionStage = "persist";
       const storageKey = this.storage.storageKey(
         metadata.matchId,
         metadata.round,
@@ -180,6 +184,7 @@ class PickupIngestion {
         return promotedPath;
       });
 
+      ingestionStage = "remove_staged_file";
       await this.storage.remove(stagedPath);
       if (validated.complete && this.flagCarryStore) {
         try {
@@ -260,6 +265,7 @@ class PickupIngestion {
       reportedError.byteSize = received?.byteSize || metadata.contentLength;
       reportedError.quarantined = quarantineResult != null;
       reportedError.quarantineCreated = quarantineResult?.created === true;
+      reportedError.ingestionStage = ingestionStage;
       reportedError.retryable = !(
         reportedError.quarantined &&
         reportedError.status >= 400 && reportedError.status < 500 &&

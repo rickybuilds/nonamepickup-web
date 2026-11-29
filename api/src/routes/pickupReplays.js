@@ -27,6 +27,23 @@ function logIngestionFailure(logger, error, httpStatus, metadata) {
       : "none",
     retryable: error.retryable !== false
   };
+  if (httpStatus >= 500) {
+    const cause = error.cause || error;
+    const identifier = value => typeof value === "string" && /^[A-Za-z0-9_]{1,80}$/.test(value) ? value : null;
+    // Driver messages can include SQL values. Keep only diagnostic identifiers
+    // and source frames, without exception messages, SQL or request headers.
+    fields.stage = identifier(error.ingestionStage);
+    fields.causeName = identifier(cause.name);
+    fields.causeCode = identifier(cause.code);
+    fields.causeErrno = Number.isSafeInteger(cause.errno) ? cause.errno : null;
+    fields.causeSqlState = identifier(cause.sqlState);
+    fields.sourceFrames = typeof cause.stack === "string"
+      ? cause.stack.split("\n").slice(1).flatMap(line => {
+        const location = /(?:^|[/( ])((?:src|node_modules)\/[A-Za-z0-9_@./-]+:\d+:\d+)\)?$/.exec(line.trim());
+        return location ? [location[1]] : [];
+      }).slice(0, 4)
+      : [];
+  }
   logger.error?.(JSON.stringify(fields));
 }
 
