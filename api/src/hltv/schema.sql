@@ -133,6 +133,11 @@ CREATE TABLE IF NOT EXISTS hltv_source_log_snapshots(
  log_round INTEGER NOT NULL, source_hash TEXT NOT NULL, manifest_sha256 TEXT NOT NULL,
  matched_log_json TEXT NOT NULL, raw_log_gzip BLOB NOT NULL, created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS hltv_upstream_run_alignments(
+ run_id TEXT PRIMARY KEY REFERENCES hltv_upstream_runs(id),
+ alignment_sha256 TEXT NOT NULL,
+ alignment_gzip BLOB
+);
 CREATE TABLE IF NOT EXISTS hltv_upstream_run_sources(
  run_id TEXT PRIMARY KEY REFERENCES hltv_upstream_runs(id), snapshot_sha256 TEXT NOT NULL REFERENCES hltv_source_log_snapshots(sha256),
  created_at INTEGER NOT NULL

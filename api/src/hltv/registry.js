@@ -52,18 +52,27 @@ class Registry {
   preserveSourceLog({demoId,runId,logFilename,logRound,sourceHash,manifestSha256,matchedLog,rawLog}) {
     if (!Buffer.isBuffer(rawLog) || !rawLog.length || !/^[a-f0-9]{64}$/.test(sourceHash || "") || !/^[a-f0-9]{64}$/.test(manifestSha256 || "") || !Number.isInteger(logRound) || logRound < 1 || logRound > 2) throw new Error("invalid_source_log_snapshot");
     const sha256=crypto.createHash("sha256").update(rawLog).digest("hex"),serialized=JSON.stringify(matchedLog);
+    const alignmentHash = crypto.createHash("sha256").update(serialized).digest("hex");
     return this.db.transaction(()=>{
       const existing=this.db.prepare("SELECT sha256,source_hash,manifest_sha256,matched_log_json,raw_log_gzip FROM hltv_source_log_snapshots WHERE sha256=?").get(sha256);
       if (existing) {
         const changed = [];
         if (existing.source_hash !== sourceHash) changed.push("source_hash");
         if (existing.manifest_sha256 !== manifestSha256) changed.push("manifest_sha256");
-        if (existing.matched_log_json !== serialized) changed.push("matched_log_json");
         if (!zlib.gunzipSync(existing.raw_log_gzip).equals(rawLog)) changed.push("raw_log_bytes");
         if (changed.length) throw new Error("immutable_source_log: " + changed.join(", "));
       }
+      const linked = this.db.prepare("SELECT snapshot_sha256 FROM hltv_upstream_run_sources WHERE run_id=?").get(runId);
+      if (linked && linked.snapshot_sha256 !== sha256) throw new Error("immutable_run_source_log");
+      const previousAlignment = this.db.prepare("SELECT alignment_sha256 FROM hltv_upstream_run_alignments WHERE run_id=?").get(runId);
+      if (previousAlignment && previousAlignment.alignment_sha256 !== alignmentHash) throw new Error("immutable_run_alignment");
       if(!existing)this.db.prepare("INSERT INTO hltv_source_log_snapshots(sha256,demo_id,log_filename,log_round,source_hash,manifest_sha256,matched_log_json,raw_log_gzip,created_at) VALUES(?,?,?,?,?,?,?,?,?)").run(sha256,demoId,logFilename,logRound,sourceHash,manifestSha256,serialized,zlib.gzipSync(rawLog,{level:1}),Date.now());
       this.db.prepare("INSERT OR IGNORE INTO hltv_upstream_run_sources(run_id,snapshot_sha256,created_at) VALUES(?,?,?)").run(runId,sha256,Date.now());
+      // Null payload reuses the alignment already in the immutable snapshot.
+      const alignmentGzip = existing && existing.matched_log_json !== serialized && !previousAlignment
+        ? zlib.gzipSync(serialized, { level: 1 }) : null;
+      this.db.prepare("INSERT OR IGNORE INTO hltv_upstream_run_alignments(run_id,alignment_sha256,alignment_gzip) VALUES(?,?,?)")
+        .run(runId, alignmentHash, alignmentGzip);
       this.db.prepare("UPDATE hltv_upstream_runs SET source_snapshot_sha256=? WHERE id=?").run(sha256,runId);
       return {sha256};
     }).immediate();
