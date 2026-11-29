@@ -129,10 +129,10 @@ document.addEventListener("DOMContentLoaded", () => {
     return `<div class="identities-history-table-wrap"><table class="identities-history-table"><thead><tr>${columns.map(column => `<th>${escape(column.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(column => `<td data-label="${escapeAttr(column.label)}">${column.render(row)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }
 
-  function ipButton(ip, steamIdCount) {
-    const cleanIp = value(ip);
-    if (cleanIp === "—" || Number(steamIdCount || 0) < 2) return `<span class="identities-mono">${escape(cleanIp)}</span>`;
-    return `<button class="identities-ip-link" type="button" data-ip="${escapeAttr(cleanIp)}" title="Show ${number.format(Number(steamIdCount))} SteamIDs observed on this IP">${escape(cleanIp)}</button>`;
+  function ipButton(row, steamId) {
+    const label = value(row.ip);
+    if (!row.lookup_token) return `<span class="identities-mono">${escape(label)}</span>`;
+    return `<button class="identities-ip-link" type="button" data-ip-token="${escapeAttr(row.lookup_token)}" data-ip-label="${escapeAttr(label)}" data-ip-steam-id="${escapeAttr(steamId)}" title="Show ${number.format(Number(row.steam_id_count))} SteamIDs observed on this IP">${escape(label)}</button>`;
   }
 
   function showDrawer() { drawer.hidden = false; drawer.setAttribute("aria-hidden", "false"); requestAnimationFrame(() => drawer.classList.add("is-open")); document.body.classList.add("drawer-open"); }
@@ -157,18 +157,17 @@ document.addEventListener("DOMContentLoaded", () => {
       <section class="drawer-stat-grid"><article><span>Connections</span><strong>${number.format(Number(player.connection_count || 0))}</strong></article><article><span>Aliases</span><strong>${number.format(aliases.length)}</strong></article><article><span>IPs</span><strong>${number.format(ips.length)}</strong></article><article title="Server history is not available in the current tracker source"><span>Servers</span><strong>—</strong></article></section>
       <section class="drawer-section"><div class="drawer-section-heading"><div><p>CURRENT / LAST CONNECTION</p><h3>${escape(value(player.current_server))}</h3></div><span class="drawer-live-dot"></span></div><div class="drawer-connection-card"><strong class="identities-mono">${escape(value(player.current_ip))}</strong><span>${escape(relativeDate(player.last_seen))}</span><time title="${escapeAttr(formatDate(player.last_seen))}">${escape(formatDate(player.last_seen))}</time></div></section>
       <section class="drawer-section"><div class="drawer-section-heading"><div><p>ALIAS HISTORY</p><h3>Aliases <small>${number.format(aliases.length)}</small></h3></div></div>${historyTable([{label:"Alias",render:row => `<strong>${escape(value(row.alias))}</strong>${value(row.alias) === value(player.current_name) ? `<em class="drawer-current-badge">CURRENT</em>` : ""}`},{label:"Seen",render:row => number.format(Number(row.times_seen || 0))},{label:"Last seen",render:row => escape(relativeDate(row.last_seen))}], aliases, "No alias history recorded.")}</section>
-      <section class="drawer-section"><div class="drawer-section-heading"><div><p>IP HISTORY</p><h3>Known IPs <small>${number.format(ips.length)}</small></h3></div></div>${historyTable([{label:"IP",render:row => ipButton(row.ip, row.steam_id_count)},{label:"Connections",render:row => number.format(Number(row.times_seen || 0))},{label:"Last seen",render:row => escape(relativeDate(row.last_seen))}], ips, "No IP history recorded.")}</section>
+      <section class="drawer-section"><div class="drawer-section-heading"><div><p>IP HISTORY</p><h3>Known IPs <small>${number.format(ips.length)}</small></h3></div></div>${historyTable([{label:"IP",render:row => ipButton(row, player.steam_id)},{label:"Connections",render:row => number.format(Number(row.times_seen || 0))},{label:"Last seen",render:row => escape(relativeDate(row.last_seen))}], ips, "No IP history recorded.")}</section>
       <section class="drawer-section drawer-timeline"><div class="drawer-section-heading"><div><p>CONNECTION TIMELINE</p><h3>Recent activity</h3></div></div><div class="drawer-timeline-item"><span></span><div><strong>${escape(value(player.current_server))}</strong><small>${escape(value(player.current_ip))}</small></div><time title="${escapeAttr(formatDate(player.last_seen))}">${escape(formatDate(player.last_seen))}</time></div><p class="drawer-note">Detailed connection events are not available in the current tracker data source.</p></section>
       ${profileLink ? `<div class="drawer-profile-action">${profileLink}</div>` : ""}
     `;
   }
 
-  async function openIp(ip) {
-    if (!ip || ip === "—") return;
-    document.getElementById("ip-modal-title").textContent = ip;
+  async function openIp({ ipToken, ipLabel, ipSteamId }) {
+    document.getElementById("ip-modal-title").textContent = ipLabel;
     document.getElementById("ip-modal-content").innerHTML = `<p class="identities-modal-loading">Loading shared IP history...</p>`;
     if (!ipModal.open) ipModal.showModal();
-    const payload = await fetchJSON(`/api/player-identities/ip/${encodeURIComponent(ip)}`);
+    const payload = await fetchJSON(`/api/player-identities/ip/${encodeURIComponent(ipSteamId)}/${encodeURIComponent(ipToken)}`);
     const players = Array.isArray(payload.data) ? payload.data : [];
     document.getElementById("ip-modal-content").innerHTML = payload.ok ? `<p class="identities-ip-summary"><strong>${number.format(players.length)}</strong> players have connected from this IP. This is a factual connection overlap, not an identity inference.</p>${historyTable([{label:"Player",render:row => `<button class="identities-player-link" type="button" data-steam-id="${escapeAttr(row.steam_id)}">${escape(value(row.current_name, "Unknown player"))}</button>`},{label:"Connections",render:row => number.format(Number(row.times_seen || 0))},{label:"Last seen",render:row => escape(relativeDate(row.last_seen))}], players, "No players were found for this IP.")}` : `<p class="identities-modal-error">Shared IP history could not be loaded.</p>`;
   }
@@ -177,9 +176,9 @@ document.addEventListener("DOMContentLoaded", () => {
   filterInput.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { state.query = filterInput.value; state.page = 1; void loadPlayers(); }, 220); });
   document.querySelectorAll(".tracker-filter").forEach(button => button.addEventListener("click", () => { document.querySelectorAll(".tracker-filter").forEach(item => item.classList.remove("is-active")); button.classList.add("is-active"); state.filter = button.dataset.filter; state.page = 1; void loadPlayers(); }));
   pagination.addEventListener("click", event => { const button = event.target.closest("[data-page]"); if (!button || button.disabled) return; state.page = Number(button.dataset.page); void loadPlayers(); });
-  body.addEventListener("click", event => { const ip = event.target.closest("[data-ip]"); if (ip) { event.stopPropagation(); void openIp(ip.dataset.ip); return; } const row = event.target.closest("[data-steam-id]"); if (row) void openIdentity(row.dataset.steamId); });
-  body.addEventListener("keydown", event => { if (!["Enter", " "].includes(event.key) || event.target.closest("[data-ip]")) return; const row = event.target.closest("[data-steam-id]"); if (!row) return; event.preventDefault(); void openIdentity(row.dataset.steamId); });
-  document.getElementById("identity-drawer-content").addEventListener("click", event => { const ip = event.target.closest("[data-ip]"); if (ip) void openIp(ip.dataset.ip); });
+  body.addEventListener("click", event => { const row = event.target.closest("[data-steam-id]"); if (row) void openIdentity(row.dataset.steamId); });
+  body.addEventListener("keydown", event => { if (!["Enter", " "].includes(event.key)) return; const row = event.target.closest("[data-steam-id]"); if (!row) return; event.preventDefault(); void openIdentity(row.dataset.steamId); });
+  document.getElementById("identity-drawer-content").addEventListener("click", event => { const ip = event.target.closest("[data-ip-token]"); if (ip) void openIp(ip.dataset); });
   ipModal.addEventListener("click", event => { const player = event.target.closest("[data-steam-id]"); if (!player) return; ipModal.close(); void openIdentity(player.dataset.steamId); });
   document.querySelectorAll("[data-close-drawer]").forEach(button => button.addEventListener("click", closeDrawer));
   document.querySelectorAll("[data-close-modal]").forEach(button => button.addEventListener("click", () => button.closest("dialog").close()));

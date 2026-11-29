@@ -1,6 +1,14 @@
 "use strict";
 
 const express = require("express");
+const { createHmac, randomBytes } = require("node:crypto");
+const { isIPv4 } = require("node:net");
+
+function maskIp(ip) {
+  const address = String(ip ?? "").trim();
+  if (!address) return null;
+  return isIPv4(address) ? `${address.split(".").slice(0, 2).join(".")}.*.*` : "Hidden";
+}
 
 const PLAYER_IDENTITIES_SQL = `
   SELECT
@@ -155,9 +163,8 @@ function playerIdentityPageQuery({ query, filter, page, limit }) {
       OR LOWER(COALESCE(pi.discord_id, '')) LIKE ?
       OR LOWER(COALESCE(r.display_name, '')) LIKE ?
       OR EXISTS (SELECT 1 FROM steam_alias_history sah_search WHERE sah_search.steam_id = pi.steam_id AND LOWER(sah_search.alias) LIKE ?)
-      OR EXISTS (SELECT 1 FROM steam_ip_history sip_search WHERE sip_search.steam_id = pi.steam_id AND LOWER(sip_search.ip) LIKE ?)
     )`);
-    params.push(term, term, term, term, term, term);
+    params.push(term, term, term, term, term);
   }
 
   switch (filter) {
@@ -196,6 +203,16 @@ function createPlayerIdentitiesRouter({
   logRouteError
 }) {
   const router = express.Router();
+  const ipLookupKey = randomBytes(32);
+
+  function ipLookupToken(steamId, ip) {
+    return createHmac("sha256", ipLookupKey).update(JSON.stringify([steamId, ip])).digest("hex");
+  }
+
+  router.use("/player-identities", (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
 
   router.get("/player-identities", (req, res) => {
     try {
@@ -212,7 +229,7 @@ function createPlayerIdentitiesRouter({
 
       res.json({
         ok: true,
-        data,
+        data: data.map(player => ({ ...player, current_ip: maskIp(player.current_ip) })),
         pagination: { page, limit, total },
         summary: {
           known_players: Number(summaryRow.known_players || 0),
@@ -234,15 +251,20 @@ function createPlayerIdentitiesRouter({
     }
   });
 
-  router.get("/player-identities/ip/:ip", (req, res) => {
-    const ip = cleanString(req.params.ip, 100);
-    if (!ip) return sendError(res, 400, "invalid_ip");
+  router.get("/player-identities/ip/:steamid/:token", (req, res) => {
+    const steamId = cleanString(req.params.steamid, 100);
+    const token = req.params.token;
+    if (!steamId || !/^[0-9a-f]{64}$/.test(token)) return sendError(res, 400, "invalid_ip_lookup");
 
     try {
-      const data = db.prepare(PLAYERS_BY_IP_SQL).all(ip);
-      res.json({ ok: true, ip, data });
+      const match = db.prepare(PLAYER_IPS_SQL).all(steamId).find(row =>
+        row.steam_id_count > 1 && maskIp(row.ip) && ipLookupToken(steamId, row.ip) === token
+      );
+      if (!match) return sendError(res, 404, "ip_lookup_not_found");
+      const data = db.prepare(PLAYERS_BY_IP_SQL).all(match.ip);
+      res.json({ ok: true, ip: maskIp(match.ip), data });
     } catch (error) {
-      logRouteError("[/api/player-identities/ip/:ip]", error);
+      logRouteError("[/api/player-identities/ip/:steamid/:token]", error);
       sendError(res, 500, "player_identities_ip_failed");
     }
   });
@@ -256,8 +278,15 @@ function createPlayerIdentitiesRouter({
       if (!player) return sendError(res, 404, "player_identity_not_found");
 
       const aliases = db.prepare(PLAYER_ALIASES_SQL).all(steamId);
-      const ips = db.prepare(PLAYER_IPS_SQL).all(steamId);
-      res.json({ ok: true, player, aliases, ips });
+      const ips = db.prepare(PLAYER_IPS_SQL).all(steamId).map(row => {
+        const ip = maskIp(row.ip);
+        return {
+          ...row,
+          ip,
+          lookup_token: ip && row.steam_id_count > 1 ? ipLookupToken(steamId, row.ip) : null
+        };
+      });
+      res.json({ ok: true, player: { ...player, current_ip: maskIp(player.current_ip) }, aliases, ips });
     } catch (error) {
       logRouteError("[/api/player-identities/:steamid]", error);
       sendError(res, 500, "player_identity_failed");
