@@ -242,7 +242,7 @@ window.matchDashboard = (() => {
     const lifecycle=new AbortController();let playback=null;
     root.mapVisionCleanup=()=>{playback?.destroy();lifecycle.abort();};
     const matchId=String(match.id||match.match_id);
-    const data=model(match);let active="overview",filter="both",roundFilter="all",replays=[],replaysLoaded=false;
+    const data=model(match);let active="overview",filter="both",roundFilter="all",replays=[];
     const timelineState={blue:{player:null,metric:"damage"},red:{player:null,metric:"damage"}};
     const tabs=[["overview","Player Overview"],["comparison","Team Comparison"],["timeline","Round Timeline"],["pace","Flag Pace"],["weapons","Weapon Usage"],["damage","Damage"],["vision","Map Vision"],["downloads","Downloads"]];
     const enabled=id=>(id!=="vision"||replays.length>0)&&(id!=="timeline"||data.roundIds.length>0)&&(id!=="weapons"||data.teams.some(t=>t.players.some(p=>p.weapons.length||p.roundWeapons.length)));
@@ -251,7 +251,7 @@ window.matchDashboard = (() => {
     function renderReplays() {
       const holder=content.querySelector("[data-replay-links]");if(!holder)return;
       const selected=replays.filter(r=>roundFilter==="all"||r.round===Number(roundFilter));
-      holder.innerHTML=selected.length?`<h3>Match overview replay</h3><div class="analytics-download-links">${selected.map(r=>`<a href="match.html?id=${encodeURIComponent(matchId)}&round=${r.round}#map-vision">Round ${r.round} overview replay</a>`).join("")}</div>`:empty(replaysLoaded?"No available replay was returned for this selection.":"Checking recorded replay availability…");
+      holder.innerHTML=selected.length?`<h3>Match overview replay</h3><div class="analytics-download-links">${selected.map(r=>`<a href="match.html?id=${encodeURIComponent(matchId)}&round=${r.round}#map-vision">Round ${r.round} overview replay</a>`).join("")}</div>`:"";
     }
     function syncUrl() {
       const url=new URL(location.href);
@@ -375,7 +375,7 @@ window.matchDashboard = (() => {
       }))
     ]).then(([overviews,results])=>{
       if(lifecycle.signal.aborted||!root.isConnected)return;
-      replays=results.filter(r=>r&&overviews[String(r.map).toLowerCase()]);replaysLoaded=true;
+      replays=results.filter(r=>r&&overviews[String(r.map).toLowerCase()]);
       const tab=root.querySelector('[data-analytics-tab="vision"]');
       tab.hidden=!replays.length;tab.disabled=!replays.length;tab.title=replays.length?"Watch recorded round playback":"";
       if(location.hash==="#map-vision"&&replays.length)followLocation();else renderReplays();
