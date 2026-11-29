@@ -8,6 +8,12 @@ TFCbot `services/hltvFetch.js:fetchAndZipRecentDemos` uses the existing SFTP lis
 
 Previously: download into OS temp, build ZIP, upload ZIP to Discord if size permits, recursively delete temp. Now, **only when enabled and match-aware**, that same download goes directly to generated `incoming/<uuid>/` under private storage. Each download uses `.part` then rename. The bot records a `pending.json` after validating size. ZIP creation must close successfully before publication as `ready.json`, so the worker cannot remove raw inputs while archiving reads them. Discord continues using its existing ZIP attachment. `cleanupResult` only removes the transient ZIP for retained downloads; registry cleanup owns raw files. There is no new downloader and no analysis in the Discord delivery path. Other callers without a match ID retain their old temporary behavior.
 
+### Optional fast staging disk
+
+Create a private directory on the root disk, such as `/srv/noname-hltv-fast`, owned by the bot and worker OS user with mode `0700`. Set `HLTV_STAGING_ROOT=/srv/noname-hltv-fast` in the website API's environment. Keep its `HLTV_STORAGE_ROOT` and `HLTV_REGISTRY_DB` on the existing HDD paths. Restart the HLTV worker first, then point the **bot's** `HLTV_STORAGE_ROOT` at the fast directory and restart the bot. Set the bot's disk reserve for the fast filesystem according to its available space.
+
+The worker uses the existing `ready.json` signal, verifies and flushes the HDD copies, commits registration and a receipt together, then removes the staged demos. Check the worker log for `[HLTV staging] archived` after a new match, and verify playback and the mount backing the saved file. Failed batches stay on staging for retry. For rollback, point the bot back to the HDD first and allow the worker to drain existing staged batches before removing `HLTV_STAGING_ROOT`.
+
 Private manifest publication and failures are isolated from Discord. If storage configuration/headroom is invalid, the old temporary delivery continues and logs the missing retention handoff. Operators must monitor those errors; no retention guarantee is made for that failed handoff. Invalid/oversized finalized files remain unregistered in private storage for operator reconciliation. No unregistered file is automatically purged.
 
 Round mapping and player SteamIDs are unavailable in this retrieval code. Round IDs remain null rather than guessing from newest-first file order. Existing match ID, map and server are retained. The future parser may enrich verified metadata.

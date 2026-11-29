@@ -29,8 +29,8 @@ class Storage {
     if (fs.realpathSync(target) !== target) throw new Error("Storage path identity changed");
     return target;
   }
-  inspect(key) {
-    const target = this.resolve(key);
+  inspect(key, extension = ".dem") {
+    const target = this.resolve(key, extension);
     const fd = fs.openSync(target, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
     try {
       const stat = fs.fstatSync(fd);

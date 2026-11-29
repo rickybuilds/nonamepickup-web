@@ -5,9 +5,11 @@ const path = require("path");
 const { config } = require("../src/hltv/config");
 const { Registry } = require("../src/hltv/registry");
 const { ingestPending, capacityCheck } = require("../src/hltv/worker");
+const { ingestStaged } = require("../src/hltv/staging");
 const { upstreamConfig, runPending } = require("../src/hltv/upstream");
 async function watchQueue(registry, cfg, options) {
   const roots = [path.join(registry.storage.root, "incoming")];
+  if (cfg.stagingRoot) roots.push(path.join(cfg.stagingRoot, "incoming"));
   if (options.enabled) roots.push(options.logsRoot);
   const watchers = new Map();
   let wake, stopping = false, dirty = true, nextMaintenance = 0;
@@ -29,6 +31,7 @@ async function watchQueue(registry, cfg, options) {
       }
       dirty = false;
       const ingestion = ingestPending(registry);
+      ingestStaged(registry, cfg);
       if (ingestion.registered || ingestion.failed) console.log(JSON.stringify({ ingestion }));
       const upstream = await runPending(registry, options);
       if (upstream.processed) console.log(JSON.stringify({ upstream }));
@@ -53,6 +56,9 @@ async function watchQueue(registry, cfg, options) {
 async function main() {
 const cfg = config();
 if (!cfg.enabled) { console.log("HLTV registry disabled; no work performed"); return; }
+if (cfg.stagingRoot && fs.statSync(cfg.stagingRoot).dev === fs.statSync(cfg.root).dev) {
+  throw new Error("HLTV staging and archive must be on separate mounted filesystems");
+}
 const registry = new Registry(cfg);
 try {
   const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
@@ -75,6 +81,7 @@ try {
   } else if (process.argv.includes("--watch")) {
     await watchQueue(registry, cfg, upstreamConfig());
   } else {
+    ingestStaged(registry, cfg);
     const ingestion = ingestPending(registry), upstream = await runPending(registry, upstreamConfig());
     console.log(JSON.stringify({ ingestion, upstream, storage: capacityCheck(registry),
       cleanup: registry.cleanup({ enabled: cfg.cleanupEnabled, dryRun: cfg.dryRun }) }));
