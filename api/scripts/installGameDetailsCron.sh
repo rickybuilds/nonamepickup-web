@@ -23,7 +23,7 @@ trap 'rm -f -- "$details_cron_temp"' EXIT
 {
   printf '%s\n' '# Managed game-details imports; deletion stays gated by api/.env.'
   printf '%s\n' 'SHELL=/bin/bash' 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
-  printf '*/5 * * * * root "%s" -n /root/tfcbot/game-details-maintenance.lock "%s" "%s" --limit 4 --prune >> /root/tfcbot/game-details-maintenance.log 2>&1\n' "$details_flock_bin" "$details_node_bin" "$details_worker"
+  printf '*/5 * * * * root "%s" -n /root/tfcbot/game-details-maintenance.lock nice -n 15 "%s" "%s" --limit 4 --prune >> /root/tfcbot/game-details-maintenance.log 2>&1\n' "$details_flock_bin" "$details_node_bin" "$details_worker"
 } > "$details_cron_temp"
 install -o root -g root -m 0644 "$details_cron_temp" /etc/cron.d/tfc-game-details
 echo "Installed /etc/cron.d/tfc-game-details: every 5 minutes, one maintenance process."

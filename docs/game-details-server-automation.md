@@ -1,5 +1,32 @@
 # Server game-details automation
 
+## Staged uploads without MariaDB
+
+Set `PICKUP_GAME_DETAILS_INTAKE_ENABLED=true` in the website's `api/.env` to use staged intake. Keep `PICKUP_LEGACY_REPLAY_ENABLED=false`. The existing authenticated upload URL, token and game-server uploader stay in place. The API verifies upload size and SHA-256, publishes the archive under the private pickup storage root, and records its receipt in the SQLite maintenance queue. Matching retries reuse the receipt. A different checksum for an already accepted match and round returns a conflict.
+
+A receipt means the archive arrived and is durably staged. The maintenance worker verifies the archive and builds Game Details playback and the existing Player-page carry, kill-location, and flag-death indexes. A round is ready after those steps complete. The worker retries transient failures from the retained local archive. Invalid or conflicting recordings are marked blocked for inspection. This mode leaves speedrun access and the HLTV registry alone. It does not use the pickup MariaDB connection. Staged archives are retained, and historic archive cleanup continues to use its existing gates.
+
+While replay uploaders are paused, pull the update and install the current maintenance cron and SSH helper on the web server:
+
+```sh
+cd /var/www/tfcbot
+git pull --ff-only origin main
+bash api/scripts/installGameDetailsCron.sh
+install -o root -g root -m 0755 deploy/tfc-replay-maintenance-command.sh /usr/local/sbin/tfc-replay-maintenance-command
+pm2 restart tfcapi --update-env
+```
+
+Send one known archive using the existing authenticated upload contract while the normal upload services remain paused. Verify a `200` or `201` receipt with `status: "staged"` or `"complete"`. Let cron import it, or run the targeted worker under the normal lock:
+
+```sh
+flock -n /root/tfcbot/game-details-maintenance.lock nice -n 15 node api/scripts/maintainGameDetails.js --match MATCH_ID --limit 1
+node api/scripts/maintainGameDetails.js --status
+```
+
+Confirm the intake round is ready, its replay opens in Map Vision, and the Player page has the expected recorded flag carries. Once that works, remove the incident pause markers on the game servers. For bot-driven delivery, keep the upload timers disabled and let the bot start the existing service as matches finish. The cron worker runs every five minutes, handles up to four staged rounds per pass, and shares its lock with the bot helper and manual backfills. Check the intake counters and recent errors with `--status`. Keep source archives until the recovery and normal delivery have been verified.
+
+## Legacy MariaDB discovery
+
 New completed recordings are imported automatically by a five-minute cron worker. Conversion happens outside the API process. Each run discovers all historical and current verified complete primary artifacts in MariaDB into `/root/tfcbot/game-details-queue.db`, then processes at most four due rounds sequentially into `/root/tfcbot/game-details.db`. `flock` prevents overlapping maintenance runs; this is one server conversion worker, not four parallel workers.
 
 The queue is separate from ELO and details. Failed jobs retry after 15 minutes and retain their error. Successful jobs are complete and are never scheduled again. The first writable run of the updated worker clears existing ready-job refresh schedules automatically. Pending/retry jobs first verify a matching package in the details database; valid packages are marked ready without opening or hashing their archives. Missing or invalid packages proceed to conversion. Late analytics/weapons/role updates require a deliberate import. Aborted/unverified uploads are never queued. A recording must be at least 30 seconds past upload verification before conversion, so a just-arrived round may wait until the next cron pass. Recent new uploads are prioritized over historical catch-up.

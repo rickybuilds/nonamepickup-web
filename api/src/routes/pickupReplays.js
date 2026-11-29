@@ -114,6 +114,7 @@ function createPickupReplayViewerRouter({ viewer, gameDetailsDb, legacyFilesEnab
       try { stored = details.available(identity.matchId, identity.round); }
       catch { /* Prepared playback remains a supported fallback. */ }
       if (stored) return res.json({ available: true, map: stored.map, round: identity.round });
+      if (!viewer) return res.json({ available: false });
       const artifact = await viewer.artifact(identity.matchId, identity.round);
       if (artifact.status !== "complete") return res.json({ available: false });
       await fs.promises.access(playbackPath(viewer.storage.root, artifact.sha256), fs.constants.R_OK);
@@ -131,6 +132,7 @@ function createPickupReplayViewerRouter({ viewer, gameDetailsDb, legacyFilesEnab
       try {
         imported = await details.read(identity.matchId, identity.round);
       } catch (error) {
+        if (!viewer) throw error;
         logger.warn?.("[pickup replay viewer] game_details_read_failed; using prepared-file fallback", {
           matchId: identity.matchId, round: identity.round, code: error.code || "invalid_package"
         });
@@ -148,6 +150,7 @@ function createPickupReplayViewerRouter({ viewer, gameDetailsDb, legacyFilesEnab
         } else await pipeline(Readable.from([imported.gzip]), createGunzip(), res);
         return;
       }
+      if (!viewer) return res.status(404).json({ ok:false, error:"tactical_not_prepared" });
       const artifact = await viewer.artifact(identity.matchId, identity.round);
       const file = playbackPath(viewer.storage.root, artifact.sha256);
       await fs.promises.access(file, fs.constants.R_OK);
@@ -170,6 +173,7 @@ function createPickupReplayViewerRouter({ viewer, gameDetailsDb, legacyFilesEnab
   });
 
   router.get("/pickup-replays/viewer/:matchId/:round", async (req, res) => {
+    if (!viewer) return res.status(410).json({ ok:false, error:"legacy_replay_retired", playbackUrl:"/round-playback.html" });
     try {
       const identity = parseViewerIdentity(req.params.matchId, req.params.round);
       res.json(await viewer.metadata(identity.matchId, identity.round));
@@ -184,7 +188,7 @@ function createPickupReplayViewerRouter({ viewer, gameDetailsDb, legacyFilesEnab
   });
 
   router.get("/pickup-replays/viewer/:matchId/:round/files/:fileName", async (req, res) => {
-    if (!legacyFilesEnabled) return res.status(410).json({ ok: false, error: "legacy_replay_retired", playbackUrl: "/round-playback.html" });
+    if (!legacyFilesEnabled || !viewer) return res.status(410).json({ ok: false, error: "legacy_replay_retired", playbackUrl: "/round-playback.html" });
     try {
       const identity = parseViewerIdentity(req.params.matchId, req.params.round);
       await viewer.streamFile(identity.matchId, identity.round, req.params.fileName, res);

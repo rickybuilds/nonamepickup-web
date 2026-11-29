@@ -127,7 +127,7 @@ function createApp({
   app.use("/api", createPickupReplayViewerRouter({
     viewer: pickupReplayViewer,
     gameDetailsDb: config.GAME_DETAILS_DB,
-    legacyFilesEnabled: config.PICKUP_LEGACY_REPLAY_ENABLED
+    legacyFilesEnabled: config.PICKUP_LEGACY_REPLAY_ENABLED && !config.PICKUP_GAME_DETAILS_INTAKE_ENABLED
   }));
   app.use("/api", createPickupFlagCarryRouter({ db }));
   app.use("/api", createFlagDeathRouter({ db }));

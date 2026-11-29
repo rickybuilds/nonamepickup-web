@@ -4,6 +4,11 @@
 route is upload-only. Replay storage is private and is not registered as an
 Express static directory.
 
+For staged SQLite intake, see [Server Game Details automation](../../docs/game-details-server-automation.md#staged-uploads-without-mariadb).
+In that mode the request contract below still applies. A `staged` receipt acknowledges the
+verified file transfer. The maintenance worker validates and imports the recording.
+The MariaDB settings below apply to the legacy ingestion mode.
+
 ## Runtime configuration
 
 The production PM2 process requires:

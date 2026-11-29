@@ -17,6 +17,7 @@ const GAME_DETAILS_RETENTION_DAYS = positiveInt(process.env.GAME_DETAILS_RETENTI
 const GAME_DETAILS_CATCHUP_DAYS = positiveInt(process.env.GAME_DETAILS_CATCHUP_DAYS, 14, 1, 3650);
 const GAME_DETAILS_ARCHIVE_DELETE = process.env.GAME_DETAILS_ARCHIVE_DELETE === "true";
 const PICKUP_LEGACY_REPLAY_ENABLED = process.env.PICKUP_LEGACY_REPLAY_ENABLED !== "false";
+const PICKUP_GAME_DETAILS_INTAKE_ENABLED = process.env.PICKUP_GAME_DETAILS_INTAKE_ENABLED === "true";
 const SUPPORTERS_FILE = process.env.SUPPORTERS_FILE || path.join(DATA_DIR, "supporters.json");
 const QUEUE_FILE = process.env.QUEUE_FILE || path.join(DATA_DIR, "queue.json");
 const KICKED_FILE = process.env.KICKED_FILE || path.join(DATA_DIR, "kicked.json");
@@ -89,6 +90,7 @@ const config = {
   GAME_DETAILS_CATCHUP_DAYS,
   GAME_DETAILS_ARCHIVE_DELETE,
   PICKUP_LEGACY_REPLAY_ENABLED,
+  PICKUP_GAME_DETAILS_INTAKE_ENABLED,
   SUPPORTERS_FILE,
   QUEUE_FILE,
   KICKED_FILE,
@@ -127,8 +129,10 @@ const config = {
 
 function validatePickupConfiguration(value = config) {
   const missing = [
-    ["PICKUP_DB_USER", value.PICKUP_DB_USER],
-    ["PICKUP_DB_PASSWORD", value.PICKUP_DB_PASSWORD],
+    ...(!value.PICKUP_GAME_DETAILS_INTAKE_ENABLED ? [
+      ["PICKUP_DB_USER", value.PICKUP_DB_USER],
+      ["PICKUP_DB_PASSWORD", value.PICKUP_DB_PASSWORD]
+    ] : []),
     ["PICKUP_STORAGE_PATH", value.PICKUP_STORAGE_PATH],
     ["PICKUP_UPLOAD_TOKEN", value.PICKUP_UPLOAD_TOKEN]
   ].filter(([, configured]) => !configured).map(([name]) => name);

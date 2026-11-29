@@ -25,6 +25,15 @@ function openGameDetailsQueue(filename, { readonly = false } = {}) {
       cleanup_retry_after INTEGER NOT NULL DEFAULT 0, recorded_at INTEGER,
       recorded_at_verified INTEGER NOT NULL DEFAULT 0);
       CREATE INDEX IF NOT EXISTS game_detail_jobs_due ON game_detail_jobs(next_attempt,state);
+      CREATE TABLE IF NOT EXISTS game_detail_intake (
+        id INTEGER PRIMARY KEY, match_id TEXT NOT NULL, round_number INTEGER NOT NULL,
+        source_sha256 TEXT NOT NULL, server_id TEXT NOT NULL, storage_key TEXT NOT NULL UNIQUE,
+        byte_size INTEGER NOT NULL, received_at INTEGER NOT NULL,
+        state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','retry','ready','blocked')),
+        next_attempt INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+        imported_at INTEGER, last_error TEXT, UNIQUE(match_id,round_number)
+      );
+      CREATE INDEX IF NOT EXISTS game_detail_intake_due ON game_detail_intake(state,next_attempt,id);
       PRAGMA application_id=${APPLICATION_ID};`);
       if (!db.prepare("PRAGMA table_info(game_detail_jobs)").all().some(column => column.name === "cleanup_retry_after")) {
         db.exec("ALTER TABLE game_detail_jobs ADD COLUMN cleanup_retry_after INTEGER NOT NULL DEFAULT 0");

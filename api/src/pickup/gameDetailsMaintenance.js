@@ -6,6 +6,12 @@ const Database = require("better-sqlite3");
 const { createHash } = require("node:crypto");
 const { gunzipSync } = require("node:zlib");
 const { convertRound, hashFile } = require("./gameDetailsPilot");
+const { validateArchive } = require("./archive");
+const { pickupError } = require("./errors");
+const { requireHeadroom } = require("./stagedIngestion");
+const { createFlagCarryStore } = require("./flagCarryStore");
+const { createFlagDeathStore } = require("./flagDeathStore");
+const { createKillLocationStore } = require("./killLocationStore");
 
 function verifyImportedRound(destination, job, revision = null) {
   const db = new Database(destination, { readonly: true, fileMustExist: true });
@@ -35,6 +41,97 @@ function verifyImportedRound(destination, job, revision = null) {
   const recordedAt = Number.isSafeInteger(started) && started > 0 && Number.isSafeInteger(ended) &&
     ended >= started && ended <= Math.floor(Date.now() / 1000) ? ended : null;
   return { revision: row.revision, schema: data.source.manifest.schema_version, recordedAt };
+}
+
+async function runStagedImports({ queue, storage, config, limit, matchId, shouldStop }) {
+  const now = Math.floor(Date.now() / 1000);
+  const db = queue.db;
+  const jobs = db.prepare(`SELECT * FROM game_detail_intake WHERE state IN ('pending','retry')
+    AND next_attempt<=? AND (? IS NULL OR match_id=?) ORDER BY received_at,id LIMIT ?`).all(now,matchId,matchId,limit);
+  const result = { imported:0, unchanged:0, failed:0, blocked:0 };
+  for (const job of jobs) {
+    if (shouldStop()) break;
+    db.prepare("UPDATE game_detail_intake SET attempts=attempts+1 WHERE id=?").run(job.id);
+    let extraction;
+    try {
+      const archive = storage.artifactPath(job.storage_key);
+      const info = await fs.lstat(archive);
+      if (!info.isFile() || info.size !== job.byte_size || await hashFile(archive) !== job.source_sha256) {
+        throw pickupError(422,"staged_archive_checksum_mismatch");
+      }
+      // Never replace a verified recording for this round with a conflicting source.
+      let details;
+      try {
+        details = new Database(config.GAME_DETAILS_DB,{readonly:true,fileMustExist:true});
+        const current = details.prepare(`SELECT r.source_sha256 FROM detail_rounds r
+          JOIN detail_packages p ON p.round_id=r.id WHERE r.match_id=? AND r.round_number=?
+          AND p.format='game-details-pilot-v1' AND p.encoding='json+gzip' ORDER BY r.id DESC LIMIT 1`).get(job.match_id,job.round_number);
+        if (current && current.source_sha256 !== job.source_sha256) throw pickupError(409,"game_details_source_conflict");
+      } catch (error) {
+        if (error.code !== "SQLITE_CANTOPEN") throw error;
+      } finally { details?.close(); }
+
+      const free = await requireHeadroom(storage.incoming);
+      extraction = await storage.createExtractionDirectory();
+      const maxBytes = Math.min(config.PICKUP_MAX_EXTRACTED_BYTES, free);
+      let validated;
+      try {
+        validated = await validateArchive({ archivePath:archive, extractionPath:extraction,
+          matchId:job.match_id, round:job.round_number, maxFiles:config.PICKUP_MAX_ARCHIVE_FILES,
+          maxBytes, zstdCommand:config.PICKUP_ZSTD_COMMAND });
+      } catch (error) {
+        if (maxBytes < config.PICKUP_MAX_EXTRACTED_BYTES && error.code === "archive_extracted_size_exceeded") {
+          throw pickupError(503,"replay_storage_headroom",{cause:error});
+        }
+        throw error;
+      }
+      await storage.remove(extraction);
+      extraction = null;
+      if (!validated.complete || validated.manifest.write_error) throw pickupError(422,"replay_round_incomplete");
+      if (await hashFile(archive) !== job.source_sha256) throw pickupError(422,"staged_archive_changed");
+      const identity = { ...job, schema_version:validated.manifest.schema_version };
+      const elo = new Database(config.ELO_DB,{fileMustExist:true,timeout:10000});
+      try {
+        const evidence = { matchId:job.match_id, round:job.round_number, sha256:job.source_sha256,
+          map:validated.manifest.map, startedAtEpoch:validated.manifest.started_at_epoch, roster:validated.roster };
+        elo.transaction(() => {
+          for (const table of ["pickup_flag_carry_rounds","pickup_flag_death_rounds","pickup_kill_rounds"]) {
+            const indexed = elo.prepare(`SELECT artifact_sha256 FROM ${table} WHERE match_id=? AND round_number=?`).get(job.match_id,job.round_number);
+            if (indexed?.artifact_sha256 && indexed.artifact_sha256 !== job.source_sha256) throw pickupError(409,"replay_index_source_conflict");
+          }
+          createFlagCarryStore(elo).saveRound({ ...evidence, flagCarryBySession:validated.flagCarryBySession, flagCarries:validated.flagCarries });
+          if (Array.isArray(validated.flagDeaths)) createFlagDeathStore(elo).saveRound({ ...evidence, deaths:validated.flagDeaths });
+          if (Array.isArray(validated.kills)) createKillLocationStore(elo).saveRound({ ...evidence, kills:validated.kills });
+        }).immediate();
+      } finally { elo.close(); }
+      let existing;
+      try { existing = verifyImportedRound(config.GAME_DETAILS_DB,identity); }
+      catch { /* Missing or corrupt package is rebuilt from the retained archive. */ }
+      if (!existing) {
+        await requireHeadroom(path.dirname(config.GAME_DETAILS_DB));
+        const converted = await convertRound({ archive, destination:config.GAME_DETAILS_DB, elo:config.ELO_DB,
+          match:job.match_id, round:job.round_number });
+        verifyImportedRound(config.GAME_DETAILS_DB,identity,converted.revision);
+      }
+      db.prepare("UPDATE game_detail_intake SET state='ready',imported_at=?,next_attempt=0,last_error=NULL WHERE id=?")
+        .run(Math.floor(Date.now()/1000),job.id);
+      result[existing ? "unchanged" : "imported"]++;
+      console.log(`[game-details intake] ${job.match_id}/${job.round_number}: playback and replay indexes ready`);
+    } catch (error) {
+      const blocked = error.status >= 400 && error.status < 500;
+      const nextAttempt = blocked ? 0 : Math.floor(Date.now()/1000) + Math.min(3600,300 * 2 ** Math.min(job.attempts,4));
+      db.prepare("UPDATE game_detail_intake SET state=?,next_attempt=?,last_error=? WHERE id=?")
+        .run(blocked ? "blocked" : "retry", nextAttempt, String(error.message).slice(0,500),job.id);
+      result[blocked ? "blocked" : "failed"]++;
+      console.error(`[game-details intake] ${job.match_id}/${job.round_number}: ${blocked ? "blocked" : "will retry"}: ${error.message}`);
+    } finally {
+      if (extraction) {
+        try { await storage.remove(extraction); }
+        catch { console.error(`[game-details intake] ${job.match_id}/${job.round_number}: temporary extraction cleanup failed`); }
+      }
+    }
+  }
+  return result;
 }
 
 async function runQueuedImports({ queue, storage, destination, elo, limit = 4, logger = console, shouldStop = () => false }) {
@@ -168,4 +265,4 @@ async function pruneArchives({ queue, storage, destination, elo, retentionDays =
   return result;
 }
 
-module.exports = { verifyImportedRound, runQueuedImports, reconcileImportedRounds, pruneArchives };
+module.exports = { verifyImportedRound, runQueuedImports, runStagedImports, reconcileImportedRounds, pruneArchives };

@@ -22,6 +22,7 @@ const { getPickupPool, closePickupPool } = require("./db/pickupMariadb");
 const { PickupRepository } = require("./pickup/repository");
 const { PickupStorage } = require("./pickup/storage");
 const { PickupIngestion } = require("./pickup/ingestion");
+const { StagedPickupIngestion } = require("./pickup/stagedIngestion");
 const { createFlagDeathStore } = require("./pickup/flagDeathStore");
 const { createKillLocationStore } = require("./pickup/killLocationStore");
 const { createFlagCarryStore } = require("./pickup/flagCarryStore");
@@ -36,7 +37,8 @@ const db = createDatabase(config.ELO_DB, config.ANALYTICS_RETENTION_DAYS);
 const loadMatchPlayers = createMatchPlayerLoader(db);
 
 const statements = createStatements(db, matchColumns);
-const pickupIngestion = new PickupIngestion({
+const pickupStorage = new PickupStorage(config.PICKUP_STORAGE_PATH, { publicRoot: config.PUBLIC_DIR });
+const pickupOptions = {
   config: {
     uploadToken: config.PICKUP_UPLOAD_TOKEN,
     maxUploadBytes: config.PICKUP_MAX_UPLOAD_BYTES,
@@ -44,15 +46,20 @@ const pickupIngestion = new PickupIngestion({
     maxArchiveFiles: config.PICKUP_MAX_ARCHIVE_FILES,
     zstdCommand: config.PICKUP_ZSTD_COMMAND
   },
-  storage: new PickupStorage(config.PICKUP_STORAGE_PATH, { publicRoot: config.PUBLIC_DIR }),
-  repository: new PickupRepository(getPickupPool(config)),
-  flagCarryStore: createFlagCarryStore(db),
-  flagDeathStore: createFlagDeathStore(db),
-  killLocationStore: createKillLocationStore(db)
-});
-const pickupReplayViewer = new PickupReplayViewer({
+  storage: pickupStorage
+};
+const pickupIngestion = config.PICKUP_GAME_DETAILS_INTAKE_ENABLED
+  ? new StagedPickupIngestion({ ...pickupOptions, queuePath:config.GAME_DETAILS_QUEUE_DB })
+  : new PickupIngestion({
+    ...pickupOptions,
+    repository: new PickupRepository(getPickupPool(config)),
+    flagCarryStore: createFlagCarryStore(db),
+    flagDeathStore: createFlagDeathStore(db),
+    killLocationStore: createKillLocationStore(db)
+  });
+const pickupReplayViewer = config.PICKUP_GAME_DETAILS_INTAKE_ENABLED ? null : new PickupReplayViewer({
   pool: getPickupPool(config),
-  storage: new PickupStorage(config.PICKUP_STORAGE_PATH, { publicRoot: config.PUBLIC_DIR })
+  storage: pickupStorage
 });
 const pickupLive = new PickupLiveService({
   uploadToken: config.PICKUP_UPLOAD_TOKEN,
