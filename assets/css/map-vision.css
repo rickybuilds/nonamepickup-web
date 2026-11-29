@@ -89,11 +89,10 @@
   .map-vision-player aside{display:grid;grid-template-columns:1fr 1fr;gap:20px}
   .map-vision-player aside section:last-child{grid-column:1/-1}
 }
+@media(max-width:760px){
+  .map-vision-player .map-scoreboard{display:none}
+}
 @media(max-width:560px){
-  .map-vision-player .map-scoreboard{top:8px;left:8px;width:190px;max-width:calc(100% - 16px);padding:8px 10px}
-  .map-vision-player .scoreboard-team strong{font-size:24px}
-  .map-vision-player .map-scoreboard h2{margin-bottom:6px}
-  .map-vision-player .scoreboard-timer{margin-top:6px;padding-top:6px}
   .map-vision-player aside{grid-template-columns:1fr;gap:0}
   .map-vision-player .stage-tools{gap:10px}
   .map-vision-player .transport{gap:6px}

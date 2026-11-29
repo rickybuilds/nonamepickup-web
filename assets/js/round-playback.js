@@ -69,7 +69,7 @@
   const scoreboardPanel = $("scoreboard"), scoreboardHandle = $("scoreboard-handle");
   let scoreboardPosition = null, scoreboardDrag = null;
   function positionScoreboard(left, top) {
-    if (!scoreboardPanel || $("viewer").hidden) return;
+    if (!scoreboardPanel?.offsetWidth || $("viewer").hidden) return;
     const frame = scoreboardPanel.parentElement;
     const maxLeft = Math.max(0, frame.clientWidth - scoreboardPanel.offsetWidth);
     const maxTop = Math.max(0, frame.clientHeight - scoreboardPanel.offsetHeight);
