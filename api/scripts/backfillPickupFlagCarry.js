@@ -2,13 +2,18 @@
 "use strict";
 
 const { spawn } = require("node:child_process");
+const fs = require("node:fs/promises");
+const path = require("node:path");
 const readline = require("node:readline");
+const Database = require("better-sqlite3");
 const config = require("../src/config");
 const { createDatabase } = require("../src/db");
 const { getPickupPool, closePickupPool } = require("../src/db/pickupMariadb");
 const { PickupStorage } = require("../src/pickup/storage");
 const { createFlagCarryAccumulator, measureCarryDistances, recordedFlagCarries, summarizeFlagCarries } = require("../src/pickup/flagCarry");
 const { createFlagCarryStore } = require("../src/pickup/flagCarryStore");
+const { hashFile } = require("../src/pickup/gameDetailsPilot");
+const { validateManifest } = require("../src/pickup/manifest");
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
@@ -87,7 +92,58 @@ async function readCarryFromArchive(archivePath) {
   return { carries: recordedCarries, summaries: summarizeFlagCarries(recordedCarries) };
 }
 
+async function backfillStagedArchive(filename) {
+  const archive = await fs.realpath(filename);
+  const name = /^round-(\d{1,4})-([a-f0-9]{64})\.tar\.zst$/.exec(path.basename(archive));
+  const matchId = path.basename(path.dirname(archive));
+  if (!name || !/^[A-Za-z0-9_-]{1,64}$/.test(matchId) || Number(name[1]) < 1 || !(await fs.stat(archive)).isFile()) {
+    throw new Error("Expected a staged MATCH_ID/round-NN-SHA256.tar.zst archive");
+  }
+  const [, roundText, sha256] = name;
+  const round = Number(roundText);
+  const details = new Database(config.GAME_DETAILS_DB,{readonly:true,fileMustExist:true});
+  let imported, roster;
+  try {
+    imported = details.prepare(`SELECT r.id,r.map,r.source_sha256 FROM detail_rounds r
+      JOIN detail_packages p ON p.round_id=r.id WHERE r.match_id=? AND r.round_number=?
+      AND p.format='game-details-pilot-v1' AND p.encoding='json+gzip' ORDER BY r.id DESC LIMIT 1`).get(matchId,round);
+    if (imported?.source_sha256 !== sha256) throw new Error("Import the matching archive into Game Details first");
+    roster = details.prepare("SELECT session_id AS sessionIndex,steam_id AS steamId FROM detail_players WHERE round_id=?").all(imported.id);
+  } finally { details.close(); }
+  if (!roster.length) throw new Error("Matching Game Details roster is empty");
+  if (await hashFile(archive) !== sha256) throw new Error("Staged archive checksum mismatch");
+  const manifest = await readMember(archive,"manifest.json",async stream => {
+    const chunks = [];
+    let bytes = 0;
+    for await (const chunk of stream) {
+      bytes += chunk.length;
+      if (bytes > 65536) throw new Error("Oversized archive manifest");
+      chunks.push(chunk);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  });
+  validateManifest(manifest,{matchId,round,complete:true});
+  if (!manifest.complete || manifest.write_error || manifest.map !== imported.map) throw new Error("Archived round does not match Game Details");
+  const { carries, summaries } = await readCarryFromArchive(archive);
+  if (await hashFile(archive) !== sha256) throw new Error("Staged archive changed during backfill");
+  const db = new Database(config.ELO_DB,{fileMustExist:true,timeout:10000});
+  try {
+    const store = createFlagCarryStore(db);
+    const saved = await retrySqliteBusy(`Saving ${matchId} round ${round}`,()=>store.saveRound({
+      matchId,round,map:manifest.map,startedAtEpoch:manifest.started_at_epoch,sha256,roster,
+      flagCarryBySession:summaries,flagCarries:carries
+    }));
+    console.log(JSON.stringify({matchId,round,status:saved?"indexed":"unchanged",recordedCarries:carries.length}));
+  } finally { db.close(); }
+}
+
 async function main() {
+  const args = process.argv.slice(2);
+  if (args.length) {
+    if (args.length !== 2 || args[0] !== "--archive") throw new Error("Usage: node scripts/backfillPickupFlagCarry.js [--archive MATCH_ID/round-NN-SHA256.tar.zst]");
+    await backfillStagedArchive(args[1]);
+    return;
+  }
   config.validatePickupConfiguration();
   const pool = getPickupPool(config);
   const db = await retrySqliteBusy("Opening elo.db", () =>
