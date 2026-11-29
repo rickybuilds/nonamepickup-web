@@ -268,7 +268,7 @@ function renderBoomerMedic(playerId){
           <path class="boomer-medic-cane-outline" d="M23 10 C23 3 13 1 9 7 C6 12 9 17 15 18 L12 123"></path>
           <path class="boomer-medic-cane-highlight" d="M23 10 C23 3 13 1 9 7 C6 12 9 17 15 18 L12 123"></path>
         </svg>
-        <img src="assets/images/classes/Medicold_tfc.png" alt="">
+        <img src="assets/images/classes/Medicold_tfc.webp" alt="">
       </div>
     </div>
   `;

@@ -32,7 +32,7 @@
     return team ? (team === 1 ? "Blue flag" : "Red flag") : `${flag.name} (color unknown)`;
   }
   for (let id = 1; id <= 9; id++) {
-    const image = new Image(); image.src = `/assets/images/classes/${classNames[id]}old_tfc.png`;
+    const image = new Image(); image.src = `/assets/images/classes/${classNames[id]}old_tfc.webp`;
     image.onload = () => { dirty = true; }; icons.set(id, image);
   }
   let data = null, background = null, project = null, selected = "", time = 0, playing = false, dirty = true;

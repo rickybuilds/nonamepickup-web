@@ -32,7 +32,7 @@
     const root = "/assets/tfc/overviews/" + encodeURIComponent(file);
     const response = await fetch(root + ".txt", { signal });
     if (!response.ok) throw new Error("Map overview coordinates are unavailable.");
-    const metadata = await response.text(), image = await imageFrom(root + ".bmp", signal);
+    const metadata = await response.text(), image = await imageFrom(root + ".webp", signal);
     const zoom = /^\s*zoom\s+([-+\d.]+)/im.exec(metadata), origin = /^\s*origin\s+([-+\d.]+)\s+([-+\d.]+)/im.exec(metadata), rotated = /^\s*rotated\s+([01])/im.exec(metadata);
     if (!zoom || !origin || !rotated || !(Number(zoom[1]) > 0)) throw new Error("Invalid overview coordinates.");
     const oriented = ["shutdown2_lg2", "alchimy_lg", "openfire_lowgrens", "blutopia_tfp", "fry_baked_lg", "snow_gutter", "demolish2_b4r", "demolish2_b6", "schtop", "siege", "waterwar_lg", "voltage_lg", "mortality_lg", "viridian", "siden_lg", "foundry_b3", "mm_chateau_b1", "mm_chateau_b2", "mm_chateau_b3", "mm_chateau_b4", "2mesa3_lg", "ostargh", "2trof_b4", "turbo_b10", "congestus_lg"].includes(map.toLowerCase());

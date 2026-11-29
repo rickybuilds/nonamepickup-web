@@ -7,10 +7,15 @@ const classDir = path.resolve(__dirname, "..", "assets", "images", "classes");
 const manifestPath = path.join(classDir, "manifest.json");
 const allowedExtensions = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 
-const files = fs.readdirSync(classDir, { withFileTypes: true })
+const images = fs.readdirSync(classDir, { withFileTypes: true })
   .filter(entry => entry.isFile())
   .map(entry => entry.name)
-  .filter(name => allowedExtensions.has(path.extname(name).toLowerCase()))
+  .filter(name => allowedExtensions.has(path.extname(name).toLowerCase()));
+
+const webpStems = new Set(images.filter(name => path.extname(name).toLowerCase() === ".webp")
+  .map(name => path.parse(name).name.toLowerCase()));
+const files = images
+  .filter(name => path.extname(name).toLowerCase() === ".webp" || !webpStems.has(path.parse(name).name.toLowerCase()))
   .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 
 fs.writeFileSync(manifestPath, `${JSON.stringify(files, null, 2)}\n`);

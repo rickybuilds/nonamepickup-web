@@ -67,7 +67,7 @@
       players.length ? "Choose a player" : "No players match", selected);
   }
   function className(name) {
-    return `<span class="diq-class-name"><img src="assets/images/classes/${icons[name]}old_tfc.png" alt="" loading="lazy">${labels[name]}</span>`;
+    return `<span class="diq-class-name"><img src="assets/images/classes/${icons[name]}old_tfc.webp" alt="" loading="lazy">${labels[name]}</span>`;
   }
   function bar(value, seconds) {
     return `<div class="diq-bar-value"><strong>${value}%</strong>${seconds == null ? "" : `<small>${clock(seconds)}</small>`}</div><div class="diq-track" aria-hidden="true"><span style="width:${value}%"></span></div>`;

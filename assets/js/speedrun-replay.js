@@ -142,11 +142,11 @@ const SPRITE_ASSET_REGISTRY = new Map([
   ["hud_conc", { path: "/assets/models/640hud7o.spr", fallbackKind: "explode01" }]
 ]);
 const GRENADE_HUD_CONFIG = new Map([
-  ["frag", { label: "FRAG", pngPath: "/assets/models/hud_frag.png", color: "#facc15" }],
-  ["conc", { label: "CONC", pngPath: "/assets/models/hud_conc.png", color: "#34d399" }],
-  ["mirv", { label: "MIRV", pngPath: "/assets/models/hud_mirv.png", color: "#ef4444" }],
-  ["nail", { label: "NAIL", pngPath: "/assets/models/hud_nail.png", color: "#22d3ee" }],
-  ["emp", { label: "EMP", pngPath: "/assets/models/hud_emp.png", color: "#60a5fa" }]
+  ["frag", { label: "FRAG", imagePath: "/assets/models/hud_frag.webp", color: "#facc15" }],
+  ["conc", { label: "CONC", imagePath: "/assets/models/hud_conc.webp", color: "#34d399" }],
+  ["mirv", { label: "MIRV", imagePath: "/assets/models/hud_mirv.webp", color: "#ef4444" }],
+  ["nail", { label: "NAIL", color: "#22d3ee" }],
+  ["emp", { label: "EMP", imagePath: "/assets/models/hud_emp.webp", color: "#60a5fa" }]
 ]);
 const PROJECTILE_MODEL_REGISTRY = new Map([
   ["models/conc_grenade.mdl", "/assets/models/conc_grenade.glb"],
@@ -509,7 +509,7 @@ function generateGrenadeHudFallbackIcon(type) {
 function grenadeHudPreferredUrl(type) {
   const config = GRENADE_HUD_CONFIG.get(type);
   if (!config) return "";
-  return config.pngPath || generateGrenadeHudFallbackIcon(type);
+  return config.imagePath || generateGrenadeHudFallbackIcon(type);
 }
 
 function showGrenadeHud(type) {

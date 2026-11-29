@@ -95,7 +95,7 @@
           return r.text();
         }),
         fetch(`/api/map/${encodeURIComponent(name)}/flag-deaths`).then(r => { if (!r.ok) throw Error("Death data unavailable"); return r.json(); }).catch(() => null),
-        new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(Error("No overview image")); img.src = root + ".bmp"; })
+        new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(Error("No overview image")); img.src = root + ".webp"; })
       ]);
       let response = initialResponse;
       const cache = new Map(initialResponse?.ok && Array.isArray(initialResponse.deaths) ? [["flags", initialResponse]] : []);

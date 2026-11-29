@@ -19,7 +19,7 @@ window.matchDashboard = (() => {
   ];
   const classFiles = {scout:"Scout",sniper:"Sniper",soldier:"Soldier",demoman:"Demoman",medic:"Medic",hwguy:"Heavy",heavy:"Heavy",hvyweapon:"Heavy",engineer:"Engineer",pyro:"Pyro",spy:"Spy",civilian:"Civilian"};
   const classLabel = k => classFiles[String(k).toLowerCase()]||String(k||"Unknown");
-  const classIcon = k => classFiles[String(k).toLowerCase()]?`<img class="analytics-class-icon" src="assets/images/classes/${classFiles[String(k).toLowerCase()]}old_tfc.png" alt="" loading="lazy">`:"";
+  const classIcon = k => classFiles[String(k).toLowerCase()]?`<img class="analytics-class-icon" src="assets/images/classes/${classFiles[String(k).toLowerCase()]}old_tfc.webp" alt="" loading="lazy">`:"";
   const weaponIcon = k => `<i aria-hidden="true" class="weapon-icon ${attr(/^weapon-\d+$/.test(k)?k:"")}"></i>`;
   const weaponLabel = k => window.nnHelpers.weaponName(k);
   const metric = (r,key) => key==="flag_time_seconds"?clock(r[key]):format(r[key],key==="kd"?2:0);

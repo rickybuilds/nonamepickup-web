@@ -267,12 +267,12 @@
   function renderNewswire(players, top, mvps, streaks, maps) {
     // Newswire icon mapping: Elo=elobadge, MVP=mvp, streak=flame, map=mappin, MVP rate=trophy, activity=dogtags.
     const rows = [
-      top?.[0] ? { icon: "elobadge.png", iconLabel: "Elo gain badge", fallback: "+", text: `${playerName(top[0])} gained ${number(top[0].delta) >= 0 ? "+" : ""}${number(top[0].delta)} Elo in the last 30 days`, time: "recent form" } : null,
-      mvps?.leader ? { icon: "mvp.png", iconLabel: "MVP medal", fallback: "M", text: `${playerName(mvps.leader)} leads all-time MVPs with ${number(mvps.leader.mvp_games)}`, time: "MVP watch" } : null,
-      streaks?.currentStreak ? { icon: "flame.png", iconLabel: "Win streak flame", fallback: "W", text: `${playerName(streaks.currentStreak)} is riding a ${number(streaks.currentStreak.wins)} win streak`, time: "hot hand" } : null,
-      maps?.[0] ? { icon: "mappin.png", iconLabel: "Map pin", fallback: ">", text: `${maps[0].map} is the most played map`, time: `${number(maps[0].games)} games` } : null,
-      mvps?.rateLeader ? { icon: "trophy.png", iconLabel: "MVP rate trophy", fallback: "%", text: `${playerName(mvps.rateLeader)} owns the highest MVP rate`, time: `${number(mvps.rateLeader.mvp_pct).toFixed(1)}%` } : null,
-      players?.topActive ? { icon: "dogtags.png", iconLabel: "Activity dog tags", fallback: "A", text: `${playerName(players.topActive)} set the pace with ${number(players.topActive.games)} games in 30 days`, time: "activity" } : null
+      top?.[0] ? { icon: "elobadge.webp", iconLabel: "Elo gain badge", fallback: "+", text: `${playerName(top[0])} gained ${number(top[0].delta) >= 0 ? "+" : ""}${number(top[0].delta)} Elo in the last 30 days`, time: "recent form" } : null,
+      mvps?.leader ? { icon: "mvp.webp", iconLabel: "MVP medal", fallback: "M", text: `${playerName(mvps.leader)} leads all-time MVPs with ${number(mvps.leader.mvp_games)}`, time: "MVP watch" } : null,
+      streaks?.currentStreak ? { icon: "flame.webp", iconLabel: "Win streak flame", fallback: "W", text: `${playerName(streaks.currentStreak)} is riding a ${number(streaks.currentStreak.wins)} win streak`, time: "hot hand" } : null,
+      maps?.[0] ? { icon: "mappin.webp", iconLabel: "Map pin", fallback: ">", text: `${maps[0].map} is the most played map`, time: `${number(maps[0].games)} games` } : null,
+      mvps?.rateLeader ? { icon: "trophy.webp", iconLabel: "MVP rate trophy", fallback: "%", text: `${playerName(mvps.rateLeader)} owns the highest MVP rate`, time: `${number(mvps.rateLeader.mvp_pct).toFixed(1)}%` } : null,
+      players?.topActive ? { icon: "dogtags.webp", iconLabel: "Activity dog tags", fallback: "A", text: `${playerName(players.topActive)} set the pace with ${number(players.topActive.games)} games in 30 days`, time: "activity" } : null
     ].filter(Boolean).slice(0, 5);
 
     const box = $("newswire-list");
@@ -280,9 +280,9 @@
     box.innerHTML = rows.length ? rows.map(row => `
       <div class="milestone-row">
         <span class="milestone-icon newswire-icon" tabindex="0" role="img" aria-label="${escapeHtml(row.iconLabel || "Newswire icon")}">
-          <img src="assets/images/icons/${escapeHtml(row.icon)}" alt="${escapeHtml(row.iconLabel || "Newswire icon")}" loading="lazy">
+          <img src="assets/images/icons/webp/${escapeHtml(row.icon)}" alt="${escapeHtml(row.iconLabel || "Newswire icon")}" loading="lazy">
           <span class="newswire-icon-preview" aria-hidden="true">
-            <img src="assets/images/icons/${escapeHtml(row.icon)}" alt="" loading="lazy">
+            <img src="assets/images/icons/webp/${escapeHtml(row.icon)}" alt="" loading="lazy">
           </span>
           <span class="icon-fallback">${escapeHtml(row.fallback || "?")}</span>
         </span>
