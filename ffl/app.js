@@ -30,7 +30,7 @@ const $=id=>document.getElementById(id);
   });
 })();
 
-const state={players:[],teams:[],weeks:[],editingWeek:null,editingTeam:null,deletingTeam:null,admin:false,filter:'all',sort:'name',direction:1,editing:null,deleting:null,loaded:false,busy:false};
+const state={players:[],teams:[],weeks:[],editingWeek:null,editingTeam:null,deletingTeam:null,admin:false,sortingHatUsed:false,filter:'all',sort:'name',direction:1,editing:null,deleting:null,loaded:false,busy:false};
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const percent=value=>Number.isInteger(value)?String(value):Number(value).toFixed(1);
 const avg=p=>(p.saturday+p.sunday)/2;
@@ -42,7 +42,7 @@ async function api(body){
  let data;try{data=await response.json();}catch{throw new Error('The server could not be reached. Please try again.');}
  if(!response.ok){if(response.status===401&&body?.action!=='login'){state.admin=false;render();}throw new Error(data.error??'Could not complete that action.');}return data;
 }
-async function load(throwOnError=false){try{const data=await api();state.players=data.players;state.teams=data.teams;state.weeks=data.weeks??[];state.admin=data.admin;state.loaded=true;$('load-error').hidden=true;render();return true;}catch(e){$('load-error').hidden=false;$('load-error').querySelector('span').textContent=e.message;if(throwOnError)throw e;return false;}}
+async function load(throwOnError=false){try{const data=await api();state.players=data.players;state.teams=data.teams;state.weeks=data.weeks??[];state.admin=data.admin;state.sortingHatUsed=data.sortingHatUsed;state.loaded=true;$('load-error').hidden=true;render();return true;}catch(e){$('load-error').hidden=false;$('load-error').querySelector('span').textContent=e.message;if(throwOnError)throw e;return false;}}
 async function mutate(body,message){await api(body);const refreshed=await load();toast(refreshed?message:message+' Refresh the page to see the latest league data.');}
 function identity(p){const initials=p.name.replace(/[^\p{L}\p{N}]/gu,'').slice(0,2).toUpperCase()||'FF';const tone=[...p.name].reduce((n,c)=>n+c.codePointAt(0),0)%4;return `<div class="player-identity"><span class="avatar" data-tone="${tone}" aria-hidden="true">${escapeHtml(initials)}</span><span class="name-stack"><span class="player-name">${escapeHtml(p.name)}</span>${p.status==='ringer'?'<span class="mini-ringer">Ringer only</span>':''}</span></div>`;}
 function roles(p){if(p.status==='ringer')return '<span class="muted">Substitute</span>';const badges=[];if(p.captain==='Y')badges.push('<span class="badge captain">Captain</span>');if(p.coCaptain==='Y')badges.push('<span class="badge">Co-captain</span>');if(p.captain==='Pending'||p.coCaptain==='Pending')badges.push(`<span class="badge pending">${p.captain==='Pending'?'Captain':'Co-captain'} pending</span>`);return badges.join(' ')||'<span class="muted">Player</span>';}
@@ -83,6 +83,9 @@ function teamOptions(selected=null){return `<option value="">Unassigned</option>
 function assignment(p){return `<select class="move-player" data-assign="${p.id}" aria-label="Team for ${escapeHtml(p.name)}" ${state.busy?'disabled':''}>${teamOptions(p.teamId)}</select>`;}
 function renderTeams(){
  const unassigned=state.players.filter(p=>!p.teamId);const query=$('draft-search').value.trim().toLocaleLowerCase();
+ const hat=$('sorting-hat');
+ hat.hidden=!state.admin||state.sortingHatUsed||!state.teams.length||!unassigned.some(p=>p.status==='regular');
+ hat.disabled=state.busy;
  $('draft-summary').textContent=`${state.players.length-unassigned.length} drafted · ${unassigned.length} unassigned · ${state.teams.length} teams`;
  $('team-grid').innerHTML=state.teams.map(t=>{const players=state.players.filter(p=>p.teamId===t.id);return `<article class="team-card"><div class="team-top"><div class="team-emblem">${icons.shield}<h2>${escapeHtml(t.name)}</h2></div><span>${players.length} player${players.length===1?'':'s'}</span></div>${players.length?`<ul class="team-members">${players.map(p=>`<li>${identity(p)}${state.admin?assignment(p):p.captain==='Y'?'<span class="badge captain">Captain</span>':''}</li>`).join('')}</ul>`:'<div class="team-empty"><strong>Ready for the draft</strong>No players assigned yet.</div>'}${state.admin?`<div class="team-draft"><div class="team-actions"><button type="button" class="subtle" data-team-edit="${t.id}" aria-label="Rename ${escapeHtml(t.name)}">Rename</button><button type="button" class="subtle" data-team-delete="${t.id}" aria-label="Remove ${escapeHtml(t.name)}">Remove</button></div><select data-draft-to="${t.id}" aria-label="Add player to ${escapeHtml(t.name)}" ${state.busy?'disabled':''}><option value="">Add a player…</option>${unassigned.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}${p.status==='ringer'?' (ringer)':''}</option>`).join('')}</select></div>`:''}</article>`;}).join('')||(state.loaded?'<p class="empty">No teams yet. Admins can add a team to start drafting.</p>':'<p class="empty">Loading teams…</p>');
  $('unassigned-count').textContent=unassigned.length;
@@ -144,6 +147,30 @@ $('team-grid').addEventListener('click',e=>{
 });
 $('team-form').addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget;formAction(f,'team-error',async()=>{await mutate({action:state.editingTeam?'teamEdit':'teamAdd',id:state.editingTeam,name:f.elements.namedItem('name').value},state.editingTeam?'Team renamed.':'Team added.');$('team-dialog').close();});});
 $('delete-team-form').addEventListener('submit',e=>{e.preventDefault();formAction(e.currentTarget,'delete-team-error',async()=>{await mutate({action:'teamDelete',id:state.deletingTeam},'Team removed. Its players are now unassigned.');$('delete-team-dialog').close();});});
+$('sorting-hat').addEventListener('click',async()=>{
+ if(!state.admin||state.busy||state.sortingHatUsed)return;
+ state.busy=true;
+ renderTeams();
+ try{
+  const {picks}=await api({action:'sortingHat'});
+  state.sortingHatUsed=true;
+  const remarks=['The smallest roster gets first dibs.', 'Try to look surprised.', 'The hat expects great things. Or at least punctuality.', 'There. Now go learn the maps.'];
+  const rows=picks.map(({player,team},index)=>{
+   const row=document.createElement('li');
+   row.textContent=player+' → '+team+'. '+remarks[index%remarks.length];
+   return row;
+  });
+  $('sorting-hat-picks').replaceChildren(...rows);
+  $('sorting-hat-dialog').showModal();
+  await load();
+ }catch(e){
+  toast(e.message,true);
+  await load();
+ }finally{
+  state.busy=false;
+  renderTeams();
+ }
+});
 $('teams-view').addEventListener('change',async e=>{const select=e.target.closest('[data-assign],[data-draft-to]');if(!select||state.busy)return;let id,teamId;if(select.dataset.assign){id=select.dataset.assign;teamId=select.value||null;}else{if(!select.value)return;id=select.value;teamId=select.dataset.draftTo;}state.busy=true;document.querySelectorAll('[data-assign],[data-draft-to]').forEach(s=>s.disabled=true);try{await mutate({action:'assign',id,teamId},'Team assignment saved.');}catch(e){toast(e.message,true);}finally{state.busy=false;renderTeams();}});
 $('retry-button').addEventListener('click',()=>load());
 $('export-button').addEventListener('click',()=>{const cell=value=>{let s=String(value??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};const rows=[['Player','Saturday Availability %','Sunday Availability %','Average %','Participation','Captain','Co-Captain','Team','Notes'],...state.players.map(p=>[p.name,p.saturday,p.sunday,avg(p),p.status==='ringer'?'Ringer only':'Regular',p.captain,p.coCaptain,state.teams.find(t=>t.id===p.teamId)?.name??'Unassigned',p.notes])];const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='ffl-players.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});

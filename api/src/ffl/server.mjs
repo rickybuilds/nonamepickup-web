@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
-import {randomBytes,createHash,pbkdf2,timingSafeEqual} from 'node:crypto';
+import {randomBytes,randomInt,createHash,pbkdf2,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {dirname,join} from 'node:path';
@@ -79,7 +79,7 @@ export function createApplication({database,initialPassword,origin}={}){
    await ready;
    if(req.method==='GET'){
     const matchups=db.prepare('SELECT week,team_a AS teamA,team_b AS teamB FROM league_matchups ORDER BY week,position').all();
-    reply(res,{players:db.prepare('SELECT id,name,saturday,sunday,status,captain,co_captain AS coCaptain,notes,team_id AS teamId,created_at AS createdAt FROM players ORDER BY name_key').all(),teams:db.prepare('SELECT id,name FROM teams ORDER BY created_at,name').all(),weeks:db.prepare('SELECT week,maps,date FROM league_weeks ORDER BY week').all().map(w=>({...w,matchups:matchups.filter(m=>m.week===w.week).map(({teamA,teamB})=>({teamA,teamB}))})),admin:admin(req)});return;
+    reply(res,{players:db.prepare('SELECT id,name,saturday,sunday,status,captain,co_captain AS coCaptain,notes,team_id AS teamId,created_at AS createdAt FROM players ORDER BY name_key').all(),teams:db.prepare('SELECT id,name FROM teams ORDER BY created_at,name').all(),weeks:db.prepare('SELECT week,maps,date FROM league_weeks ORDER BY week').all().map(w=>({...w,matchups:matchups.filter(m=>m.week===w.week).map(({teamA,teamB})=>({teamA,teamB}))})),admin:admin(req),sortingHatUsed:!!setting('sorting_hat_used')});return;
    }
    if(req.method!=='POST')throw error(405,'Method not allowed.');
    if(req.headers.origin!==publicOrigin)throw error(403,'Please submit from the FFL website.');
@@ -136,6 +136,30 @@ export function createApplication({database,initialPassword,origin}={}){
      db.prepare('DELETE FROM league_matchups WHERE team_a=? OR team_b=?').run(id,id);
      db.prepare('DELETE FROM teams WHERE id=?').run(id);
     });
+   }else if(action==='sortingHat'){
+    const picks=transaction(()=>{
+     if(setting('sorting_hat_used'))throw error(400,'The Sorting Hat has already finished its draft.');
+     const teams=db.prepare('SELECT t.id,t.name,COUNT(p.id) AS size FROM teams t LEFT JOIN players p ON p.team_id=t.id GROUP BY t.id').all();
+     if(!teams.length)throw error(400,'Add a team before running the Sorting Hat.');
+     const players=db.prepare("SELECT id,name FROM players WHERE team_id IS NULL AND status='regular'").all();
+     if(!players.length)throw error(400,'There are no unassigned regular players to sort.');
+     for(let i=players.length-1;i>0;i--){
+      const j=randomInt(i+1);
+      [players[i],players[j]]=[players[j],players[i]];
+     }
+     const assign=db.prepare('UPDATE players SET team_id=? WHERE id=?');
+     const results=players.map(player=>{
+      const smallest=Math.min(...teams.map(team=>team.size));
+      const candidates=teams.filter(team=>team.size===smallest);
+      const team=candidates[randomInt(candidates.length)];
+      assign.run(team.id,player.id);
+      team.size+=1;
+      return {player:player.name,team:team.name};
+     });
+     db.prepare('INSERT INTO settings(key,value) VALUES (?,?)').run('sorting_hat_used','yes');
+     return results;
+    });
+    reply(res,{picks});return;
    }else if(action==='assign'){
     if(b.teamId!==null&&!db.prepare('SELECT id FROM teams WHERE id=?').get(String(b.teamId)))throw error(400,'That team no longer exists.');
     if(!db.prepare('UPDATE players SET team_id=? WHERE id=?').run(b.teamId===null?null:String(b.teamId),String(b.id)).changes)throw error(404,'Player no longer exists. Refresh the roster.');
