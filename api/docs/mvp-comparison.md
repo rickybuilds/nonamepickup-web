@@ -91,8 +91,13 @@ columns, source URLs, status, errors, and fetch timestamps. JSONL also preserves
 the original award markers, player-page links, star appearances, and cache state.
 Progress goes to stderr. Each completed match is written immediately.
 
-Steam IDs are taken from Hampalyzer's starred player pages and TFCStats' pickup
-API player identities. The TFCStats API is used only for identity, never medal
+Steam IDs are taken from Hampalyzer's game-page roster tracker links and TFCStats'
+pickup API player identities. Hampalyzer's starred `p<account>.html` link is matched
+to the account component of those explicit full IDs; ambiguous IDs remain unknown.
+Player pages are a fallback when the game page has no matching identity link.
+The corrected Hampalyzer identity parser automatically bypasses older Hampalyzer
+cache entries, while existing TFCStats cache entries can still be reused.
+The TFCStats API is used only for identity, never medal
 ordering. Failed identity lookups leave names intact and include a note. Agreement
 uses exact Steam IDs; it reports `unknown` when either identity is unconfirmed.
 
