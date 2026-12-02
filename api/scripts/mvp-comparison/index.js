@@ -66,6 +66,22 @@ function steamId(value) {
   return /^[0-5]:[01]:\d+$/.test(text) ? `STEAM_${text}` : null;
 }
 
+function hampalyzerSteamIds($, profile) {
+  // p<account>.html identifies the account component, not a complete Steam ID.
+  // Read the full ID from the page's explicit roster tracker links; never invent
+  // its universe/authentication bits or join players by display name alone.
+  const account = new URL(profile).pathname.match(/\/p(\d+)\.html$/)?.[1];
+  const ids = new Set();
+  if (!account) return ids;
+  $('a[href*="steamid="]').each((_, a) => {
+    try {
+      const id = steamId(new URL($(a).attr("href"), profile).searchParams.get("steamid"));
+      if (id && id.split(":").pop() === account) ids.add(id);
+    } catch { /* Ignore malformed unrelated links. */ }
+  });
+  return ids;
+}
+
 async function getText(context, url, timeout) {
   const origin = new URL(url).origin;
   for (let redirects = 0; redirects <= 5; redirects++) {
@@ -106,12 +122,11 @@ async function hampalyzer(context, url, timeout) {
   const notes = [];
   for (const winner of winners) {
     try {
-      const player = cheerio.load(await getText(context, winner.player_url, timeout));
-      const ids = new Set();
-      player('a[href*="steamid="]').each((_, a) => {
-        const id = steamId(new URL(player(a).attr("href"), winner.player_url).searchParams.get("steamid"));
-        if (id) ids.add(id);
-      });
+      let ids = hampalyzerSteamIds($, winner.player_url);
+      if (!ids.size) {
+        const player = cheerio.load(await getText(context, winner.player_url, timeout));
+        ids = hampalyzerSteamIds(player, winner.player_url);
+      }
       if (ids.size === 1) winner.steam_id = [...ids][0];
       else notes.push(`Steam identity unconfirmed for ${winner.name}`);
     } catch (error) { notes.push(`Player identity lookup failed for ${winner.name}: ${error.message}`); }
@@ -160,7 +175,8 @@ async function external(context, source, input, opts) {
   let url;
   try {
     url = publicSourceUrl(input, source);
-    const key = createHash("sha256").update(`v1:${source}:${url}`).digest("hex");
+    const cacheVersion = source === "hampalyzer" ? "v2" : "v1";
+    const key = createHash("sha256").update(`${cacheVersion}:${source}:${url}`).digest("hex");
     const file = path.join(opts.cacheDir, `${key}.json`);
     if (!opts.refresh && fs.existsSync(file)) {
       try {
