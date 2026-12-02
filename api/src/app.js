@@ -237,7 +237,6 @@ function createApp({
         .map(row => row.id);
 
       const historyByPlayer = new Map();
-      const recentFormCutoff = Math.floor(Date.now() / 1000) - 30 * 86400;
       const distinctRankedMatches = new Set();
       const chunks = [];
       for (let i = 0; i < eligibleIds.length; i += 450) chunks.push(eligibleIds.slice(i, i + 450));
@@ -338,7 +337,7 @@ function createApp({
 
         row.elo_delta_recent = Math.round(current - baseline);
         row.elo_trend = trend;
-        const recentForm = history.filter(item => item.created_at > recentFormCutoff).slice(-10);
+        const recentForm = history.slice(-10);
         row.recent_results = recentForm.map(item => item.result || "?");
         row.recent_form = recentForm.map(item => ({
           result: item.result || "?",

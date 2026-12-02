@@ -325,8 +325,7 @@ function renderPlayerLastTen(rows,playerId,isActive){
     setText("player2-last10","Inactive");
     return;
   }
-  const cutoff=Math.floor(Date.now()/1000)-30*86400;
-  const results=(Array.isArray(rows)?rows:[]).filter(match=>Number(match.created_at)>cutoff).slice(0,10).map(match=>{
+  const results=(Array.isArray(rows)?rows:[]).slice(0,10).map(match=>{
     const result=getPlayerResult(match,playerId);
     return {
       result:result==="Win"?"W":result==="Loss"?"L":result==="Tie"?"T":"?",
