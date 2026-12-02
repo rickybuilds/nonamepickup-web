@@ -186,7 +186,35 @@ function registerViewer(router, { registry, env }) {
       res.set({ "Content-Type": "application/octet-stream", "Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600" }).send(body);
     } catch (error) { next(error); }
   });
-  router.get("/viewer/sound/:game/*path", (_req, res) => res.sendStatus(404));
+  router.get("/viewer/sound/:game/*path", async (req, res, next) => {
+    if (env.HLTV_VIEWER_ENABLED !== "true" || req.params.game.toLowerCase() !== "tfc") return res.sendStatus(404);
+    const parts = req.params.path.join("/").split("/");
+    if (parts[0]?.toLowerCase() === "sound") parts.shift();
+    if (!parts.every(part => /^[\w .-]+$/.test(part) && !part.startsWith(".") && !/[. ]$/.test(part)) || !/\.wav$/i.test(parts.at(-1))) return res.sendStatus(404);
+
+    try {
+      const root = await fs.promises.realpath(upstreamConfig(env).assetsRoot);
+      if (root === path.parse(root).root) return res.sendStatus(404);
+      for (const game of ["tfc", "valve"]) {
+        const filename = path.join(root, game, "sound", ...parts);
+        try {
+          // The private asset tree is managed by the server operator. Reject aliases outside the requested tree.
+          if (await fs.promises.realpath(filename) !== filename) continue;
+          const asset = await fs.promises.stat(filename);
+          if (!asset.isFile() || asset.size < 12 || asset.size > 16 * 1024 * 1024) continue;
+        } catch (error) {
+          if (error.code === "ENOENT" || error.code === "ENOTDIR") continue;
+          throw error;
+        }
+        res.type("audio/wav");
+        return res.sendFile(filename, { cacheControl: false });
+      }
+      return res.sendStatus(404);
+    } catch (error) {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") return res.sendStatus(404);
+      next(error);
+    }
+  });
   router.get("/viewer/sprite/:game/sprites/:name", (req, res, next) => {
     try {
       const { game, name } = req.params;
