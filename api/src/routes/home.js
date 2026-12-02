@@ -51,12 +51,11 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
   router.get("/home", (req, res) => {
     console.time("home:total");
     try {
-      const data = cached("home_v2_pass7", () => {
+      const data = cached("home_v2_pass8", () => {
         const now = Math.floor(Date.now() / 1000);
         const cutoff1d = now - 86400;
         const cutoff7d = now - (7 * 86400);
         const cutoff30d = now - (30 * 86400);
-        const cutoff45d = now - (45 * 86400);
 
         const summaryRow = timed("home:summary", () => one(`
           SELECT
@@ -95,6 +94,8 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
         const playerGames = timed("home:playerGames", () => db.prepare(`
           SELECT
             rc.player_id AS id,
+            rc.match_id,
+            rc.ts AS rating_changed_at,
             COALESCE(r.display_name, rc.player_id) AS player,
             m.created_at,
             m.winner,
@@ -104,7 +105,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
           JOIN matches m ON m.match_id=rc.match_id
           LEFT JOIN ratings r ON r.player_id=rc.player_id
           WHERE m.status='completed'
-          ORDER BY rc.player_id, m.created_at
+          ORDER BY rc.player_id, m.created_at, rc.ts, rc.match_id
         `).all());
 
         const mostWins = timed("home:mostWins", () => {
@@ -200,7 +201,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
         const activeWinStreak = timed("home:activeWinStreak", () => {
           const byPlayer = new Map();
           for (const row of playerGames) {
-            if (!row.winner || Number(row.created_at) < cutoff45d) continue;
+            if (!row.winner) continue;
             const id = String(row.id);
             const list = byPlayer.get(id) || [];
             list.push(row);
@@ -209,7 +210,11 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
           const rows = [];
           for (const [id, games] of byPlayer) {
             let wins = 0;
-            const sorted = [...games].sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+            const sorted = [...games].sort((a, b) =>
+              Number(b.created_at || 0) - Number(a.created_at || 0) ||
+              Number(b.rating_changed_at || 0) - Number(a.rating_changed_at || 0) ||
+              String(b.match_id || "").localeCompare(String(a.match_id || ""))
+            );
             for (const row of sorted) {
               const team = teamFor(row);
               if (team && row.winner === team) wins += 1;

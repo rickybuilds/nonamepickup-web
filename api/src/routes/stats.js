@@ -395,11 +395,12 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
   router.get("/stats/streaks", (req, res) => {
     try {
       const data = cached("stats_streaks", () => {
-        const cutoff45d = Math.floor(Date.now() / 1000) - 45 * 86400;
         const activeRows = db.prepare(`
         WITH player_games AS (
           SELECT 
             rc.player_id,
+            rc.match_id,
+            rc.ts AS rating_ts,
             COALESCE(r.display_name, rc.player_id) AS name,
             m.created_at,
             CASE 
@@ -418,7 +419,6 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
           LEFT JOIN ratings r ON r.player_id = rc.player_id
           WHERE m.status = 'completed'
             AND m.winner IS NOT NULL
-            AND m.created_at >= ?
         ),
         marked AS (
           SELECT
@@ -429,7 +429,7 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
             SUM(CASE WHEN is_win = 0 THEN 1 ELSE 0 END)
               OVER (
                 PARTITION BY player_id
-                ORDER BY created_at DESC
+                ORDER BY created_at DESC, rating_ts DESC, match_id DESC
                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
               ) AS reset_group
           FROM player_games
@@ -452,7 +452,7 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
         FROM current_streaks
         ORDER BY active DESC, last_played DESC
         LIMIT 2
-      `).all(cutoff45d);
+      `).all();
 
         const currentStreakLeaders = activeRows.map(row => ({
           id: String(row.player_id),
