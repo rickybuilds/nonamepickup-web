@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Compare Hampalyzer, TFCStats and NoName MVP selections. Explore agreement by map, player, date and scoring formula.">
+  <link rel="canonical" href="https://nonamepickup.servehalflife.com/mvp-comparison.html">
+  <title>MVP Comparison | NoName TFC Pickups</title>
+  <link rel="icon" href="/assets/images/favicon.ico">
+  <link rel="stylesheet" href="assets/css/app.css?v=20261011universalscale1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20260618i">
+  <link rel="stylesheet" href="assets/css/mvp-comparison.css?v=20261202a">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="assets/js/main.js?v=20261117safarinav1" defer></script>
+  <script src="assets/js/mvp-comparison.js?v=20261202a" defer></script>
+</head>
+<body class="mva-page">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="nn-logo" aria-label="NoName TFC"><span class="logo-nn">NN</span><span class="logo-slash">//</span><span class="logo-tfc">TFC</span></div>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="index.html">Home</a><a href="matches.html">Matches</a><a href="leaderboard.html">Players</a><a href="speedruns.html">Speedruns</a><a href="live.html" class="nav-live">Live</a>
+        <details class="nav-more">
+          <summary class="nav-more-current">More<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary>
+          <div class="nav-more-links">
+            <a href="analytics.html">Analytics</a><a href="compare.html">Compare players</a><a href="defense-iq.html">Defense IQ</a><a href="kicked.html">Missed votes</a><a href="coolest-dude.html">Community honors</a><a href="mvp-breakdown.html">MVP breakdown</a><a href="mvp-comparison.html" aria-current="page">MVP comparison</a><a href="tracker.html">Identity history</a><a href="live/">Browser spectator</a>
+          </div>
+        </details>
+      </nav>
+      <input id="global-search" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search players..." aria-label="Search players" class="site-search">
+    </div>
+  </header>
+
+  <main class="mva-main">
+    <div class="mva-heading">
+      <div><h1>MVP comparison</h1><p>Three scoring systems. One match. See where they agree.</p></div>
+      <div class="mva-file-actions"><button id="mva-published" type="button">Load published CSV</button><label class="mva-button mva-primary" for="mva-file">Open CSV<input id="mva-file" type="file" accept=".csv,text/csv" multiple></label></div>
+    </div>
+    <div id="mva-message" class="mva-message" role="status" aria-live="polite">Looking for the published dataset…</div>
+
+    <section id="mva-import" class="mva-import" aria-labelledby="mva-import-title">
+      <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M14 6h14l8 8v28H12V6h2Zm14 0v10h8M24 34V21m-6 6 6-6 6 6"/></svg>
+      <h2 id="mva-import-title">Bring the match history.</h2>
+      <p>Drop an MVP comparison CSV here or choose <strong>Open CSV</strong>. Select multiple exports to combine them. Uploads are processed in this browser.</p>
+      <button id="mva-example" type="button">Explore the supplied one-match example</button>
+      <p class="mva-muted">Supports the CSV produced by the NoName MVP comparison scraper.</p>
+    </section>
+
+    <div id="mva-workspace" hidden>
+      <div class="mva-dataset"><div><strong id="mva-dataset-name"></strong><span id="mva-dataset-info"></span></div><div class="mva-export-actions"><button id="mva-export" type="button">Export filtered CSV</button><button id="mva-summary-export" type="button">Export analytics JSON</button></div></div>
+      <nav class="mva-section-nav" aria-label="Comparison sections"><a href="#mva-overview">Overview</a><a href="#mva-maps">Maps</a><a href="#mva-players">Players</a><a href="#mva-matches">Matches</a><a href="#mva-coverage">Coverage &amp; method</a></nav>
+
+      <form id="mva-filters" class="mva-filters">
+        <div><label for="mva-map">Map</label><select id="mva-map"><option value="">All maps</option></select></div>
+        <div><label for="mva-player">Awarded player</label><input id="mva-player" type="search" list="mva-player-list" placeholder="Name or Steam ID" autocomplete="off"><datalist id="mva-player-list"></datalist></div>
+        <div><label for="mva-from">From (UTC)</label><input id="mva-from" type="date"></div>
+        <div><label for="mva-to">To (UTC)</label><input id="mva-to" type="date"></div>
+        <div><label for="mva-formula">NN formula</label><select id="mva-formula"><option value="">All formulas</option></select></div>
+        <div><label for="mva-outcome">Outcome</label><select id="mva-outcome"><option value="">All outcomes</option><option value="unanimous">All three agree</option><option value="disagree">Any confirmed disagreement</option><option value="split">All three differ</option><option value="ht">Hamp differs from TFC gold</option><option value="hn">Hamp differs from NoName</option><option value="tn">TFC gold differs from NoName</option><option value="onpodium">NoName winner on TFC podium</option><option value="offpodium">NoName winner off TFC podium</option><option value="unknown">Incomplete comparison</option><option value="errors">Source errors / partial</option></select></div>
+        <div class="mva-search-filter"><label for="mva-search">Find matches</label><input id="mva-search" type="search" placeholder="Match ID, map or award name"></div>
+        <button id="mva-reset" type="reset">Reset filters</button>
+      </form>
+      <p id="mva-filter-count" class="mva-filter-count" role="status" aria-live="polite"></p>
+
+      <section id="mva-overview" aria-labelledby="mva-overview-title">
+        <div class="mva-section-heading"><h2 id="mva-overview-title">How often do the winners match?</h2><span class="mva-method-label">Verified Steam IDs · per-match comparison</span></div>
+        <div id="mva-kpis" class="mva-kpis"></div>
+        <div id="mva-pairs" class="mva-pairs"></div>
+        <div class="mva-two-column">
+          <article class="mva-panel"><div class="mva-panel-heading"><h3>Agreement over time</h3><label>Group by <select id="mva-period" aria-label="Trend interval"><option value="week">Week</option><option value="month">Month</option><option value="day">Day</option></select></label></div><div id="mva-trend"></div><div class="mva-legend"><span class="mva-ht">Hampalyzer / TFC gold</span><span class="mva-hn">Hampalyzer / NoName</span><span class="mva-tn">TFC gold / NoName</span></div><details class="mva-small-details"><summary>View trend numbers</summary><div id="mva-trend-table" class="mva-table-scroll"></div></details></article>
+          <article class="mva-panel"><h3>Where does NoName land on the podium?</h3><p class="mva-muted">The TFCStats medal awarded to NoName’s winner.</p><div id="mva-podium"></div><h3 class="mva-subheading">The consensus split</h3><div id="mva-consensus"></div></article>
+        </div>
+      </section>
+
+      <section id="mva-maps" aria-labelledby="mva-map-title">
+        <div class="mva-section-heading"><div><h2 id="mva-map-title">Map by map</h2><p>Different maps, different definitions of impact.</p></div><div class="mva-inline-controls"><label>Compare<select id="mva-map-pair"><option value="ht">Hampalyzer / TFC gold</option><option value="hn">Hampalyzer / NoName</option><option value="tn" selected>TFC gold / NoName</option></select></label><label>Min. comparable games<input id="mva-min-games" type="number" min="1" max="1000000" value="1"></label></div></div>
+        <article class="mva-panel"><div id="mva-map-chart"></div><div id="mva-map-table" class="mva-table-scroll"></div></article>
+      </section>
+
+      <section id="mva-players" aria-labelledby="mva-player-title">
+        <div class="mva-section-heading"><div><h2 id="mva-player-title">Who gets the recognition?</h2><p>Award counts by identity, with aliases combined by Steam ID.</p></div><label class="mva-sort-label">Sort by<select id="mva-player-sort"><option value="nn">NoName MVPs</option><option value="h">Hampalyzer stars</option><option value="gold">TFC gold</option><option value="podium">TFC podiums</option><option value="shared">Shared gold + NN</option><option value="all">All three agree</option></select></label></div>
+        <article class="mva-panel"><p class="mva-muted">These are award counts, not MVP rates. The CSV does not include each player’s games played. Unresolved identities are excluded.</p><div id="mva-player-table" class="mva-table-scroll"></div><button id="mva-player-more" type="button" hidden>Show all awarded players</button></article>
+      </section>
+
+      <section id="mva-matches" aria-labelledby="mva-match-title">
+        <div class="mva-section-heading"><div><h2 id="mva-match-title">Every match, side by side</h2><p>Open a result for the original sources, identities and import notes.</p></div><div class="mva-inline-controls"><label>Sort<select id="mva-match-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="map">Map A–Z</option><option value="score">NN raw score</option></select></label><label>Rows<select id="mva-page-size"><option>25</option><option>50</option><option>100</option></select></label></div></div>
+        <article class="mva-panel mva-match-panel"><div id="mva-match-table" class="mva-table-scroll"></div><div class="mva-pagination"><button id="mva-prev" type="button">Previous</button><span id="mva-page-label"></span><button id="mva-next" type="button">Next</button></div></article>
+      </section>
+
+      <section id="mva-coverage" aria-labelledby="mva-coverage-title">
+        <div class="mva-section-heading"><div><h2 id="mva-coverage-title">Coverage &amp; method</h2><p>Missing data should never look like a disagreement.</p></div></div>
+        <article class="mva-panel"><div id="mva-coverage-data"></div><details class="mva-method" open><summary>How the numbers are calculated</summary><div class="mva-method-grid"><p><strong>Pair agreement</strong> = same winner ÷ matches with confirmed identities for both sources. Each card shows its own denominator. CSV yes/no flags are recomputed from IDs.</p><p><strong>All three agree</strong> uses matches where every pair can be compared. Hampalyzer’s repeated round stars count as one award per player per match.</p><p><strong>Podium placement</strong> uses NoName’s confirmed ID and TFCStats’ medal IDs. A known medal match can be counted immediately; “off podium” requires all three medal identities.</p><p><strong>Filters</strong> apply to every section. Awarded-player search finds names and IDs in award fields, not all participants. Dates use UTC; minimum sample size applies only to map analysis.</p><p><strong>Duplicates</strong> count once by match ID. When combining files, the last occurrence wins. Rows with invalid dates or missing match IDs are excluded and reported on import.</p><p><strong>Interpretation</strong> measures agreement between scoring systems, not which one is correct. Formula changes and small samples can affect the result. Hover chart points for counts.</p></div></details></article>
+      </section>
+    </div>
+    <footer class="mva-footer"><a href="mvp-breakdown.html">Explore NN scoring</a><span>NoName TFC · MVP comparison</span><a href="analytics.html">Community analytics</a></footer>
+  </main>
+</body>
+</html>

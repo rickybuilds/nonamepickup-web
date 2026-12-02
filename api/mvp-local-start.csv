@@ -1,0 +1,11 @@
+match_id,played_utc,map_name,hampalyzer_mvp,hampalyzer_steam_ids,tfcstats_gold,tfcstats_gold_steam_id,tfcstats_silver,tfcstats_silver_steam_id,tfcstats_bronze,tfcstats_bronze_steam_id,noname_mvp,noname_steam_id,noname_raw_score,noname_display_score,noname_formula,hampalyzer_equals_tfcstats_gold,hampalyzer_equals_noname,tfcstats_gold_equals_noname,hampalyzer_status,tfcstats_status,noname_status,hampalyzer_error,tfcstats_error,noname_reason,hampalyzer_note,tfcstats_note,hampalyzer_fetched_at,tfcstats_fetched_at,hampalyzer_url,tfcstats_url,noname_url
+ETPPTF,2026-12-01T02:39:03.000Z,fry_baked_lg,,,,,,,,,MightyMouse,STEAM_0:0:84622,193.1,71.7,nn-mvp-v2,unknown,unknown,unknown,error,error,available,"apiRequestContext.get: getaddrinfo ENOTFOUND app.hampalyzer.com
+Call log:
+[2m  - → GET https://app.hampalyzer.com/parsedlogs/fun-2026-Nov-30-21-42/[22m
+[2m    - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36[22m
+[2m    - accept: */*[22m
+[2m    - accept-encoding: gzip,deflate,br[22m
+","page.goto: net::ERR_NAME_NOT_RESOLVED at https://www.tfcstats.com/pickup/fun-stuff-east-fry-baked-lg-nov-30-2026
+Call log:
+[2m  - navigating to ""https://www.tfcstats.com/pickup/fun-stuff-east-fry-baked-lg-nov-30-2026"", waiting until ""domcontentloaded""[22m
+",,,,,,https://app.hampalyzer.com/parsedlogs/fun-2026-Nov-30-21-42/,https://www.tfcstats.com/pickup/fun-stuff-east-fry-baked-lg-nov-30-2026,https://nonamepickup.servehalflife.com/match.html?id=ETPPTF
