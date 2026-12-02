@@ -1,0 +1,9 @@
+{
+  "name": "noname-mvp-comparison",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Read external MVP awards without changing match data",
+  "dependencies": {
+    "playwright": "1"
+  }
+}
