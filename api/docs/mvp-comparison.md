@@ -1,113 +1,128 @@
-# Compare Hampalyzer, TFCStats, and NN MVPs
+# Fast MVP comparison collection
 
-This standalone scraper reads completed matches and their external links from
-`ELO_DB`, fetches the original awards, and writes a CSV or JSONL report. It opens
-SQLite read-only and never imports, recalculates, or replaces MVP records.
+Normal runs use HTTP requests rather than Chromium. Four matches are processed
+in parallel, with at most four simultaneous HTTP requests and a 150 ms minimum
+gap between request starts. SQLite is opened read-only and closed before fetching.
 
-| Report field | Source |
-| --- | --- |
-| `hampalyzer_mvp` | `.mvp` star beside a player in the original Hampalyzer summary |
-| `tfcstats_gold` | TFCStats trophy with `title="1st"` |
-| `tfcstats_silver` | TFCStats trophy with `title="2nd"` |
-| `tfcstats_bronze` | TFCStats trophy with `title="3rd"` |
-| `noname_mvp` | Persisted NN game winner in `matches.nn_mvp_*`, as used by the website |
+## The Hampalyzer JSON we already have
 
-Hampalyzer repeats its game MVP star in the round tables. The scraper deduplicates
-by player page URL; two appearances do not count as two game awards. Multiple
-distinct starred players remain separate entries.
+Our local NoName parser retains its complete structured Hampalyzer result in:
 
-The local NoName parser's `is_mvp`/`match_round_mvps` result is a different award
-from the NN game winner and is deliberately not substituted for it. The scraper
-recovers original Hampalyzer stars even when local round MVP records have been
-replaced by a NoName parser import.
+- `match_parser_results.result_json`, including the upstream `hampalyzer` summary
+  and `rounds[].teams.*.players[].is_mvp` awards.
+- `NONAME_PARSER_DATA_DIR/<matchId>/result.json`, normally beneath
+  `/var/lib/noname-parser`.
+- Its authenticated private `GET /api/matches/:id` route, normally at
+  `127.0.0.1:3210`. Do not expose that private service to run this collector.
 
-## Install once
+The existing importer already projects those JSON awards into `match_round_mvps`.
+`--hampalyzer-source local` reads that small table plus `match_stat_imports` to
+confirm provenance. No HTML scraping or full JSON/events export is necessary.
+Missing/unsuccessful/unrecognized imports are explicitly unavailable; there is
+no automatic public-page fallback.
 
-From the website's `api` directory on the server:
+The CSV's `hampalyzer_origin` distinguishes `local_hampalyzer_core` from
+`preserved_hampalyzer_import` and `public_hampalyzer`. Local-core results may differ
+from the external website if parser versions/statistics differ; they are not a
+claim that the current public Hampalyzer page was checked. Each local row says so
+in its note. To get the original public star, use `--hampalyzer-source web` (default).
 
-```bash
-cd /var/www/tfcbot/api
-npm install --prefix scripts/mvp-comparison
-npx --prefix scripts/mvp-comparison playwright install --with-deps chromium
-```
+The checked original Hampalyzer upstream stores JSON internally in PostgreSQL,
+but its `/parsedlogs/:log_name/` handler renders HTML. A public per-match JSON GET
+route was not found in that revision. Our private JSON API is a separate service.
 
-The browser dependency is isolated from the API server's normal dependencies.
-The existing API installation supplies `better-sqlite3`, `cheerio`, and `dotenv`.
-TFCStats renders its podium in JavaScript, so the tool uses headless Chromium to
-read the actual trophy labels. It does not infer medals from table order, colors,
-kills, or a locally invented scoring formula. No login is needed.
+## Export a small database for the PC
 
-Run installation and the scraper as the same operating-system user so Chromium
-is available in that user's browser cache.
-
-## Run the supplied example
+The earlier matches-only database contains NN results and links, but not the
+local Hampalyzer award projection. On the server, choose a fresh output filename:
 
 ```bash
-node scripts/mvp-comparison --match ETPPTF --out /tmp/mvp-example.csv
+sqlite3 -readonly /root/tfcbot/elo.db \
+  ".dump matches" \
+  ".dump match_round_mvps" \
+  ".dump match_stat_imports" \
+  | sqlite3 /tmp/mvp-pc-input-v2.db
 ```
 
-The external award labels were inspected on the live pages supplied for this
-match on December 2, 2026:
+Download `/tmp/mvp-pc-input-v2.db` into the PC's website `api` directory. This avoids
+copying the multi-gigabyte event/statistics/JSON tables.
 
-| Source | Expected result |
-| --- | --- |
-| [Hampalyzer](https://app.hampalyzer.com/parsedlogs/fun-2026-Nov-30-21-42/) | cole |
-| [TFCStats](https://www.tfcstats.com/pickup/fun-stuff-east-fry-baked-lg-nov-30-2026) | Gold: cole; silver: -FOOC- MightyMouse; bronze: Emilio!.ar |
-| NN game MVP, from the supplied database export | MightyMouse |
+From `C:\Projects\nonamepickup-web\api`, using a Node version compatible with the
+installed native SQLite module (Node 24 on the checked PC):
 
-The NN result reflects the database at export time; the scraper reports whatever
-winner and formula are currently persisted when it runs.
+```powershell
+# Both local awards; only TFCStats needs network requests
+node scripts/mvp-comparison --db .\mvp-pc-input-v2.db --all --hampalyzer-source local --out .\all-mvps-api.csv
 
-## Export games
+# TFCStats API + NN first, using the existing matches-only snapshot
+node scripts/mvp-comparison --db .\mvp-pc-input.db --all --sources tfcstats --out .\tfcstats-api.csv
 
-```bash
-# Latest 100 completed matches (the default)
-node scripts/mvp-comparison --out /tmp/mvps.csv
+# Local Hampalyzer + NN only, without network requests
+node scripts/mvp-comparison --db .\mvp-pc-input-v2.db --all --sources hampalyzer --hampalyzer-source local --out .\local-mvps.csv
 
-# All completed matches, newest first
-node scripts/mvp-comparison --all --out /tmp/all-mvps.csv
-
-# Explicit database path and full structured results
-node scripts/mvp-comparison --db /root/tfcbot/elo.db --limit 500 --out /tmp/mvps.jsonl
-
-# Fetch awards again, ignoring previously cached successful results
-node scripts/mvp-comparison --match ETPPTF --refresh --out /tmp/mvp-refreshed.csv
+# Original public Hampalyzer stars + TFCStats API + NN
+node scripts/mvp-comparison --db .\mvp-pc-input.db --all --out .\all-mvps-web.csv
 ```
 
-The script uses the API's existing environment/configuration to resolve `ELO_DB`
-unless `--db` overrides it. Output files must not already exist. Choose a fresh
-filename for another run. The default delay is one second between matches;
-`--delay-ms` can adjust it. `--timeout-ms` defaults to 30000 for each request,
-navigation, or award wait. Large histories can take substantial time.
+If `$node24` already points to the compatible executable, replace `node` with
+`& $node24`. Restart a running older collector to load the changed code. Use a new
+output filename; successful prior external results remain cached.
 
-Successful external results are cached under `api/.cache/mvp-comparison`, keyed
-by source and full URL. Rerunning reuses those results while reading NN winners
-fresh from SQLite. `--cache-dir` selects another location. Failed and incomplete
-sources are fetched again on the next run. Cached results retain their original
-fetch timestamps.
+## TFCStats API and ambiguous medals
 
-CSV contains source names, optional Steam IDs, NN scores/formula, agreement
-columns, source URLs, status, errors, and fetch timestamps. JSONL also preserves
-the original award markers, player-page links, star appearances, and cache state.
-Progress goes to stderr. Each completed match is written immediately.
+One request goes to `https://www.tfcstats.com/api/pickup/<slug>` for each uncached
+match. The collector joins player IDs with full Steam IDs and ranks the existing
+API round `points` totals. It does not invent a performance formula or use kills.
+With equal complete round coverage, sum and average order are identical.
 
-Steam IDs are taken from Hampalyzer's game-page roster tracker links and TFCStats'
-pickup API player identities. Hampalyzer's starred `p<account>.html` link is matched
-to the account component of those explicit full IDs; ambiguous IDs remain unknown.
-Player pages are a fallback when the game page has no matching identity link.
-The corrected Hampalyzer identity parser automatically bypasses older Hampalyzer
-cache entries, while existing TFCStats cache entries can still be reused.
-The TFCStats API is used only for identity, never medal
-ordering. Failed identity lookups leave names intact and include a note. Agreement
-uses exact Steam IDs; it reports `unknown` when either identity is unconfirmed.
+The order was cross-checked against published trophy labels on two live games:
 
-Missing links are labeled `missing_url`. A valid Hampalyzer summary without stars
-is `no_award`. TFCStats without a gold marker after the timeout is `error`; missing
-silver or bronze is `partial`. HTTP failures and markup changes are explicit
-per-source errors, never silent fallbacks to local imported MVPs. All selected
-matches remain in the report even when a source fails. Exit status is 1 when any
-external source errors or returns an incomplete podium, otherwise 0.
+| Match | Gold | Silver | Bronze |
+| --- | --- | --- | --- |
+| ETPPTF, fry_baked_lg | cole | -FOOC- MightyMouse | Emilio!.ar |
+| NFF2NK, castra_b6 | rufi0 | EDEdDNEdDYFaN | ricky |
 
-The database selection and NN values are a snapshot taken at startup. The database
-connection closes before any external requests begin. No production service or
-schema changes are needed.
+This is sample evidence, not verification of every edge case. Unequal round
+coverage, missing/duplicate point rows and ambiguous identities are explicit
+errors. Equal totals leave tied and lower medals unresolved (`partial`), keeping
+unambiguous higher medals. No arbitrary tie breaker is used. Fewer than three
+players gives a partial podium. `tfcstats_method` records the method used.
+
+Exceptional matches can be reviewed using explicit browser mode:
+
+```powershell
+npm.cmd install --prefix scripts/mvp-comparison
+npx.cmd --prefix scripts/mvp-comparison playwright install chromium
+node scripts/mvp-comparison --db .\mvp-pc-input.db --match MATCHID --sources tfcstats --tfcstats-mode browser --out .\review-match.csv
+```
+
+Only browser mode needs Playwright/Chromium. On Linux browser installation may
+need `--with-deps`. Browser mode reads actual trophy titles and uses the API only
+for player identity. Normal runs need only the existing API dependencies.
+
+## Options, caching and output
+
+- `--concurrency 1..8`: default 4; bounds match batches and shared HTTP concurrency.
+- `--delay-ms N`: default 150, between HTTP starts rather than games. `0` removes
+  pacing but retains the concurrency cap. Local/cached results incur no pause.
+- `--sources all|tfcstats|hampalyzer`: default all. Excluded sources are
+  `not_requested`; NN is always included. A later all-sources run reuses successful
+  TFCStats caches. Do not combine separate single-source reports to fill fields
+  in the dashboard: its last occurrence replaces the whole match row.
+- `--limit N`: latest N completed games, default 100. `--all`: every completed
+  game. `--match ID`: one game. Output remains newest first.
+- `--timeout-ms N`: default 30000 per HTTP request/navigation/award wait. HTTP
+  429/503 responses retry up to twice using Retry-After or exponential backoff;
+  requested waits over 60 seconds are reported for a later retry instead.
+- `--db PATH` overrides configured ELO_DB; the default is `/root/tfcbot/elo.db`.
+- `--out PATH` is required and must not exist. `.jsonl` writes structured records;
+  other extensions write CSV. The dashboard accepts the original award columns
+  plus the new origin/method metadata.
+- Successful external results are cached in `api/.cache/mvp-comparison`, keyed by
+  source, mode/version and URL. Valid earlier trophy-label caches can be reused
+  in API mode. `--refresh` bypasses caches; `--cache-dir` chooses another directory.
+  Local awards are read fresh. Repeated URLs within a run share one pending result.
+- Errors and missing sources stay explicit. Match progress goes to stderr. Identity
+  agreement requires confirmed Steam IDs. No schema, rating or MVP data is changed.
+- Exit status is 1 for external errors/partial results, otherwise 0. Inspect coverage
+  before publishing as `data/mvp-comparison.csv`.

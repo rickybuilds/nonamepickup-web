@@ -378,7 +378,7 @@ function toCsvRow(record) {
     hampalyzer_error: h.error, tfcstats_error: t.error, noname_reason: nn.reason,
     hampalyzer_note: h.note, tfcstats_note: t.note,
     hampalyzer_origin: h.origin || "public_hampalyzer",
-    tfcstats_method: t.method || "published_trophy_labels",
+    tfcstats_method: t.method || (t.status === "ok" ? "published_trophy_labels" : "unavailable"),
     hampalyzer_fetched_at: h.fetched_at, tfcstats_fetched_at: t.fetched_at,
     hampalyzer_url: h.source_url, tfcstats_url: t.source_url,
     noname_url: `https://nonamepickup.servehalflife.com/match.html?id=${encodeURIComponent(record.match_id)}`
@@ -438,14 +438,14 @@ async function main() {
       const batch = await Promise.all(matches.slice(offset, offset + opts.concurrency).map(collect));
       for (let i = 0; i < batch.length; i++) {
         const record = batch[i], index = offset + i, h = record.hampalyzer, t = record.tfcstats;
-      if (jsonl) await write(JSON.stringify(record) + "\n");
-      else {
-        const row = toCsvRow(record);
-        if (!columns) { columns = Object.keys(row); await write(columns.map(csv).join(",") + "\n"); }
-        await write(columns.map(key => csv(row[key])).join(",") + "\n");
-      }
-      if ([h, t].some(result => result.status === "error" || result.status === "partial")) errors++;
-      console.error(`[${index + 1}/${matches.length}] ${record.match_id}: Hamp=${(h.winners || []).map(w => w.name).join(" / ") || h.status}; TFC gold=${t.gold?.name || t.status}; NN=${record.noname.winner?.name || record.noname.status}`);
+        if (jsonl) await write(JSON.stringify(record) + "\n");
+        else {
+          const row = toCsvRow(record);
+          if (!columns) { columns = Object.keys(row); await write(columns.map(csv).join(",") + "\n"); }
+          await write(columns.map(key => csv(row[key])).join(",") + "\n");
+        }
+        if ([h, t].some(result => result.status === "error" || result.status === "partial")) errors++;
+        console.error(`[${index + 1}/${matches.length}] ${record.match_id}: Hamp=${(h.winners || []).map(w => w.name).join(" / ") || h.status}; TFC gold=${t.gold?.name || t.status}; NN=${record.noname.winner?.name || record.noname.status}`);
       }
     }
     if (outputError) throw outputError;
