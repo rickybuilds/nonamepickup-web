@@ -171,6 +171,11 @@ function createApp({
         sp.avatarmedium,
         sp.avatarfull,
         COUNT(DISTINCT m.match_id) AS games,
+        (SELECT MAX(activity_match.created_at)
+         FROM rating_changes activity_rc
+         JOIN matches activity_match ON activity_match.match_id = activity_rc.match_id
+         WHERE activity_rc.player_id = rt.player_id
+           AND activity_match.status = 'completed') AS last_game_at,
         SUM(CASE
               WHEN m.winner='BLUE' AND EXISTS (
                 SELECT 1 FROM json_each(m.blue_ids)
@@ -212,6 +217,8 @@ function createApp({
         elo: r.hide_elo ? null : r.rating,
         hidden: !!r.hide_elo,
         games: Number(r.games || 0),
+        last_game_at: r.last_game_at == null ? null : Number(r.last_game_at),
+        is_active: r.last_game_at != null && Number(r.last_game_at) > Math.floor(Date.now() / 1000) - 30 * 86400,
         wins: r.wins || 0,
         losses: r.losses || 0,
         ties: r.ties || 0,
@@ -230,7 +237,7 @@ function createApp({
         .map(row => row.id);
 
       const historyByPlayer = new Map();
-      const recentFormCutoff = Math.floor(Date.now() / 1000) - 45 * 86400;
+      const recentFormCutoff = Math.floor(Date.now() / 1000) - 30 * 86400;
       const distinctRankedMatches = new Set();
       const chunks = [];
       for (let i = 0; i < eligibleIds.length; i += 450) chunks.push(eligibleIds.slice(i, i + 450));
@@ -331,7 +338,7 @@ function createApp({
 
         row.elo_delta_recent = Math.round(current - baseline);
         row.elo_trend = trend;
-        const recentForm = history.filter(item => item.created_at >= recentFormCutoff).slice(-10);
+        const recentForm = history.filter(item => item.created_at > recentFormCutoff).slice(-10);
         row.recent_results = recentForm.map(item => item.result || "?");
         row.recent_form = recentForm.map(item => ({
           result: item.result || "?",

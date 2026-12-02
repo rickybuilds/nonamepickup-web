@@ -1248,6 +1248,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
     const record=db.prepare(`
       SELECT
         COUNT(DISTINCT rc.match_id) AS games,
+        MAX(m.created_at) AS last_game_at,
         SUM(CASE
           WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(rc.player_id AS TEXT)) THEN 1
           WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(rc.player_id AS TEXT)) THEN 1
@@ -1418,6 +1419,8 @@ router.get("/player/:discordId/v3",(req,res)=>{
     const ties=Number(record?.ties||0);
     const games=wins+losses+ties;
     const decided=wins+losses;
+    const lastGameAt=record?.last_game_at==null?null:Number(record.last_game_at);
+    const isActive=lastGameAt!=null&&lastGameAt>Math.floor(Date.now()/1000)-30*86400;
     const pugsPerWeek=games?Number((games/activeWeeks).toFixed(1)):0;
     const kills=Number(hStats?.kills||0);
     const deaths=Number(hStats?.deaths||0);
@@ -1456,6 +1459,8 @@ router.get("/player/:discordId/v3",(req,res)=>{
           best_streak:bestStreak,
           worst_streak:worstStreak,
           pugs_per_week:pugsPerWeek,
+          last_game_at:lastGameAt,
+          is_active:isActive,
           wins,
           losses,
           ties,

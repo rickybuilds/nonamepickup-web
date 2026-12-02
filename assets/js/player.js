@@ -320,9 +320,13 @@ function getPlayerResult(match,playerId){
   return"-";
 }
 
-function renderPlayerLastTen(rows,playerId){
-  const cutoff=Math.floor(Date.now()/1000)-45*86400;
-  const results=(Array.isArray(rows)?rows:[]).filter(match=>Number(match.created_at)>=cutoff).slice(0,10).map(match=>{
+function renderPlayerLastTen(rows,playerId,isActive){
+  if(!isActive){
+    setText("player2-last10","Inactive");
+    return;
+  }
+  const cutoff=Math.floor(Date.now()/1000)-30*86400;
+  const results=(Array.isArray(rows)?rows:[]).filter(match=>Number(match.created_at)>cutoff).slice(0,10).map(match=>{
     const result=getPlayerResult(match,playerId);
     return {
       result:result==="Win"?"W":result==="Loss"?"L":result==="Tie"?"T":"?",
@@ -464,7 +468,9 @@ async function loadPlayerV3(){
     ? 'Current Elo: <strong>Hidden</strong> <span>| Elo Tier: <strong>Hidden</strong></span>'
     : 'Current Elo: <strong>'+Number(ratings.elo||0)+'</strong> <span>| Elo Tier: <strong'+eloTierTitle+'>'+eloTier+'</strong></span>'
   );
-  setHtml("player-record-line",'Record: <strong>'+escapeHtml(ratings.record||"-")+'</strong> <span>| Win%: <b class="good">'+(ratings.win_pct??0)+'%</b></span>');
+  setHtml("player-record-line",ratings.is_active
+    ? 'Record: <strong>'+escapeHtml(ratings.record||"-")+'</strong> <span>| Win%: <b class="good">'+(ratings.win_pct??0)+'%</b></span>'
+    : 'Status: <strong class="player-inactive-status">Inactive</strong>');
   setText("steam-line",player.steam_id?"SteamID: "+player.steam_id:"SteamID: Not linked");
   renderSpeedrunProfileLink(playerId);
   setText("player2-current-elo",ratings.hidden?"Hidden":String(Number(ratings.elo||0)));
@@ -474,8 +480,8 @@ async function loadPlayerV3(){
     if(eloTierTitle)eloRankEl.title="B is for Boomer";
     else eloRankEl.removeAttribute("title");
   }
-  setText("player2-record",ratings.record||"-");
-  setText("player2-win-pct",(ratings.win_pct??0)+"%");
+  setText("player2-record",ratings.is_active?(ratings.record||"-"):"Inactive");
+  setText("player2-win-pct",ratings.is_active?((ratings.win_pct??0)+"%"):"Inactive");
 
   setText("kpi-rank",ratings.hidden?"Hidden":(ratings.rank?("#"+fmt(ratings.rank)):"NR"));
   const eloWindow=formatEloWindow(ratings);
@@ -489,7 +495,7 @@ async function loadPlayerV3(){
   setText("kpi-best-streak",fmt(ratings.best_streak));
   setText("kpi-worst-streak",ratings.worst_streak==null?"—":fmt(ratings.worst_streak));
   setText("kpi-pugs-week",ratings.pugs_per_week ?? "0.0");
-  renderPlayerLastTen(recentRows,playerId);
+  renderPlayerLastTen(recentRows,playerId,!!ratings.is_active);
   const mvpGames=Number(h.mvp_games||0);
   const mvpPct=ratings.games>0? Math.round((mvpGames/ratings.games)*100): 0;
   const mvpEl=document.getElementById("kpi-mvps");

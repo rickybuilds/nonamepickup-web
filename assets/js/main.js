@@ -595,7 +595,7 @@ async function loadLeaderboard() {
 	  .map((row, index) => ({
 		...row,
 		rank: index + 1,
-    winPct: calcWinPct(row.record)
+    winPct: row.is_active ? calcWinPct(row.record) : "Inactive"
 	  }));
 
   const winPctNumber = row => Number(String(row.winPct || "0").replace("%", "")) || 0;
@@ -630,6 +630,7 @@ async function loadLeaderboard() {
   }
 
   function renderLastTen(row) {
+    if (!row.is_active) return '<span class="leaderboard-inactive">Inactive</span>';
     const raw = Array.isArray(row.recent_form) ? row.recent_form.slice(-10).reverse()
       : Array.isArray(row.recent_results) ? row.recent_results.slice(-10).reverse() : [];
     const results = raw.filter(entry => ["W", "L", "T"].includes(entry?.result ?? entry));
@@ -665,10 +666,11 @@ async function loadLeaderboard() {
 
   function renderHighlights() {
     if (!highlights) return;
-    const bestWinRate = [...ranked].sort((a, b) => winPctNumber(b) - winPctNumber(a) || b.games - a.games)[0];
+    const activeRanked = ranked.filter(row => row.is_active);
+    const bestWinRate = [...activeRanked].sort((a, b) => winPctNumber(b) - winPctNumber(a) || b.games - a.games)[0];
     const mostGames = [...ranked].sort((a, b) => b.games - a.games)[0];
     const highestElo = ranked[0];
-    const strongestRecord = [...ranked].sort((a, b) => Number(b.wins || 0) - Number(a.wins || 0))[0];
+    const strongestRecord = [...activeRanked].sort((a, b) => Number(b.wins || 0) - Number(a.wins || 0))[0];
     const rows = [
       ["Highest Elo", highestElo, highestElo ? `${Number(highestElo.elo)} Elo` : "—"],
       ["Best Win Rate", bestWinRate, bestWinRate?.winPct || "—"],
@@ -708,9 +710,9 @@ async function loadLeaderboard() {
         <td class="leaderboard-elo">${Number(row.elo)}</td>
         <td>${renderEloTrend(row)}</td>
         <td>${row.games.toLocaleString()}</td>
-        <td>${escapeHtml(row.winPct)}</td>
+        <td>${row.is_active ? escapeHtml(row.winPct) : '<span class="leaderboard-inactive">Inactive</span>'}</td>
         <td>${renderLastTen(row)}</td>
-        <td>${escapeHtml(row.record || "0-0-0")}</td>
+        <td>${row.is_active ? escapeHtml(row.record || "0-0-0") : '<span class="leaderboard-inactive">Inactive</span>'}</td>
       </tr>
     `).join("") || `<tr><td colspan="8" class="leaderboard-empty">No ranked players found.</td></tr>`;
 

@@ -447,6 +447,13 @@
   justify-content: flex-start;
   white-space: nowrap;
 }
+.leaderboard-inactive {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 
 .leaderboard-last10 i {
   box-sizing: border-box;
