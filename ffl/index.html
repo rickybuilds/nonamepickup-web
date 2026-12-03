@@ -5,7 +5,7 @@
 <meta name="theme-color" id="theme-color" content="#1c2440">
 <title>FFL · Final Fortress League</title>
 <meta name="description" content="Final Fortress League rules, servers, player availability, team rosters and weekly map schedule.">
-<link rel="icon" href="/ffl/favicon.svg"><link rel="stylesheet" href="/ffl/styles.css?v=ffl-teams-9">
+<link rel="icon" href="/ffl/favicon.svg"><link rel="stylesheet" href="/ffl/styles.css?v=ffl-details-1">
 
 <script src="/ffl/app.js?v=ffl-teams-8" defer></script>
 </head>
@@ -18,14 +18,132 @@
 <div id="load-error" class="error-banner" role="alert" hidden><span></span><button id="retry-button">Try again</button></div>
 <article id="details-view" class="league-details" aria-label="League update details">
 <header class="league-details-intro"><h2>TFC – Final Fortress League</h2><p>Version 15 · <time datetime="2026-11-14">November 14, 2026</time> · KingOfPests</p><p><strong>Startup: Week 1 will be <time datetime="2026-12-04">December 4, 2026</time> – <time datetime="2026-12-10">December 10, 2026</time>.</strong></p></header>
-<section aria-labelledby="details-servers"><h2 id="details-servers">Supporting servers</h2><dl class="league-servers"><dt>OST</dt><dd><code>192.169.81.61:27015</code><span>Contact: Suicide_Kid</span></dd><dt>PIP / Aron</dt><dd><code>74.91.122.114:27015</code><span>Contact: Pip</span><span>HLTV: <code>162.248.93.191:27020</code></span></dd><dt>Planet Iodine</dt><dd><code>192.169.81.179:27015</code><span>Contact: Renegade</span><span>HLTV: <code>192.169.81.179:27019</code></span></dd></dl></section>
-<section aria-labelledby="details-ringers"><h2 id="details-ringers">Ringers and player addition</h2><p>Ringers may be used if both teams are in agreement. A clan / team may only have 1 ringer. If a clan has less than 4 players (including ringers) the team forfeits the match.</p><p>New players to the league can be added to clans after discussion with Ricky and captains.</p></section>
-<section aria-labelledby="details-classes"><h2 id="details-classes">Class limits and mp_teamplay</h2><div class="table-frame"><table class="class-limits"><thead><tr><th scope="col">Class</th><th scope="col">Default limit</th><th scope="col">7v7 limit</th></tr></thead><tbody><tr><th scope="row">HW</th><td>1</td><td>2</td></tr><tr><th scope="row">Demo</th><td>1</td><td>1</td></tr><tr><th scope="row">Sniper</th><td>1</td><td>2</td></tr><tr><th scope="row">Engy</th><td>2</td><td>3</td></tr><tr><th scope="row">Soldier</th><td>4</td><td>5</td></tr><tr><th scope="row">Medic</th><td>4</td><td>4</td></tr></tbody></table></div><ul><li><strong>CTF:</strong> Team Kill (<code>mp_teamplay 11</code>)</li><li><strong>ADL:</strong> Armor strip (<code>mp_teamplay 21</code>)</li></ul><p>CTF: By default it is 5O VS 5D, however if both teams decide, it can be 3D VS 2O. It will remain 2 matches in either format.</p></section>
-<section aria-labelledby="details-time"><h2 id="details-time">Time limits</h2><ul><li><strong>ADL:</strong> Default (no pre-match, use live on restart)</li><li><strong>CTF:</strong> 20 minutes</li></ul><p>For ADL, two rounds will be played. The first team will be on offense round 1 and the second team will be offense on round 2.</p><p>There should be a small break in between matches (5–10 minutes) to allow player switchover.</p><p>If start time or the break time exceeds 20 minutes, a forfeit can be requested.</p></section>
-<section aria-labelledby="details-ties"><h2 id="details-ties">Tie breakers</h2><p>Team that was on D will go O on restart. After they cap the round will restart with the alternate team being O / D.</p><p>The team that captures the flag (CTF) or the first capture point (ADL) quickest wins (in seconds).</p><p><strong>If both teams do not have time to play this out, logs will be used to determine by second who capped quickest on the final cap.</strong></p></section>
-<section aria-labelledby="details-match-times"><h2 id="details-match-times">Match times</h2><p>The standard times will be <strong>8:00 PM Eastern on Sunday</strong> and <strong>Saturday 3:00 PM Eastern</strong> (this time will rotate). There are currently 3 servers that will be used for this: PIP, OST, and IODINE.</p><p>This time can be rescheduled to anytime Friday–Thursday, it just has to be agreed upon by all teams.</p></section>
-<section aria-labelledby="details-cheating"><h2 id="details-cheating">Cheating and abusing</h2><ul><li><strong>Speed hack:</strong> Removal from league.</li><li><strong>Suspected auto-aim / wall hacker:</strong> 1st violation: banned for 3 weeks / 2nd violation: removal from league.</li><li><strong>Chop Hop:</strong> 1st violation: warning / 2nd violation: banned for 1 week / 3rd violation: banned for 3 weeks / 4th violation: removal from league.</li></ul><p><strong>1 duck is allowed for doing ramp slides.</strong></p><p><strong>In CTF, unless the enemy has the flag / you are defending flag, you cannot attack offense beyond the mid way mark of the map. Repeated violations will result in short term player bans.</strong></p><p><strong>If a player cheats or if a chop hop violation results in a cap, the other team automatically wins.</strong></p></section>
-<section aria-labelledby="details-conduct"><h2 id="details-conduct">Respect, racism, and orderly conduct</h2><p>All players are asked to show respect to each other. We want to avoid constant cussing, all racism, and purposely wrecking the quality of the game by trolling and treating others poorly. These matches will be streamed, so we want to keep things clean.</p><p>The following issues will be voted on by the community:</p><ul><li><strong>Blatant racism:</strong> 1st violation: removal from match and banned for 1 additional week / 2nd violation: banned for 5 weeks / 3rd violation: removal from league.</li><li><strong>Trolling / constantly disrespecting:</strong> 1st violation: banned for 1 week / 2nd violation: banned for 3 weeks / 3rd violation: removal from league.</li></ul></section>
+<section aria-labelledby="details-servers">
+  <h2 id="details-servers">Supporting servers</h2>
+  <div class="table-frame">
+    <table aria-labelledby="details-servers">
+      <thead><tr><th scope="col">Server</th><th scope="col">Addresses</th><th scope="col">Contact</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">OST</th><td>Game <code>192.169.81.61:27015</code></td><td>Suicide_Kid</td></tr>
+        <tr><th scope="row">PIP / Aron</th><td>Game <code>74.91.122.114:27015</code><br>HLTV <code>162.248.93.191:27020</code></td><td>Pip</td></tr>
+        <tr><th scope="row">Planet Iodine</th><td>Game <code>192.169.81.179:27015</code><br>HLTV <code>192.169.81.179:27019</code></td><td>Renegade</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section aria-labelledby="details-ringers">
+  <h2 id="details-ringers">Ringers and player addition</h2>
+  <div class="table-frame">
+    <table aria-labelledby="details-ringers">
+      <thead><tr><th scope="col">Topic</th><th scope="col">Rule</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Approval</th><td>Both teams must agree to use ringers.</td></tr>
+        <tr><th scope="row">Ringer limit</th><td>One ringer per team.</td></tr>
+        <tr><th scope="row">Minimum players</th><td>A team forfeits if it has fewer than four players, including ringers.</td></tr>
+        <tr><th scope="row">New players</th><td>New players can be added to teams after discussion with Ricky and captains.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section aria-labelledby="details-classes">
+  <h2 id="details-classes">Class limits and mp_teamplay</h2>
+  <div class="table-frame">
+    <table aria-labelledby="details-classes">
+      <thead><tr><th scope="col">Class</th><th scope="col">Default limit</th><th scope="col">7v7 limit</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">HW</th><td>1</td><td>2</td></tr>
+        <tr><th scope="row">Demo</th><td>1</td><td>1</td></tr>
+        <tr><th scope="row">Sniper</th><td>1</td><td>2</td></tr>
+        <tr><th scope="row">Engy</th><td>2</td><td>3</td></tr>
+        <tr><th scope="row">Soldier</th><td>4</td><td>5</td></tr>
+        <tr><th scope="row">Medic</th><td>4</td><td>4</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="details-modes">Game settings</h3>
+  <div class="table-frame">
+    <table aria-labelledby="details-modes">
+      <thead><tr><th scope="col">Mode</th><th scope="col">Friendly fire</th><th scope="col">Setting</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">CTF</th><td>Team kill</td><td><code>mp_teamplay 11</code></td></tr>
+        <tr><th scope="row">ADL</th><td>Armor strip</td><td><code>mp_teamplay 21</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>CTF format:</strong> 5O vs 5D by default. If both teams agree, they can play 3D vs 2O. Either format uses two matches.</p>
+</section>
+<section aria-labelledby="details-time">
+  <h2 id="details-time">Time limits</h2>
+  <div class="table-frame">
+    <table aria-labelledby="details-time">
+      <thead><tr><th scope="col">Topic</th><th scope="col">Rule</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">ADL</th><td>Default time limit. Skip pre-match and go live on restart. Play two rounds, with the first team on offense in round 1 and the second team on offense in round 2.</td></tr>
+        <tr><th scope="row">CTF</th><td>20 minutes.</td></tr>
+        <tr><th scope="row">Break between matches</th><td>Allow 5–10 minutes for players to switch over.</td></tr>
+        <tr><th scope="row">Forfeit request</th><td>A team can request a forfeit if the start or break time exceeds 20 minutes.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section aria-labelledby="details-ties">
+  <h2 id="details-ties">Tie breakers</h2>
+  <div class="table-frame">
+    <table aria-labelledby="details-ties">
+      <thead><tr><th scope="col">Step</th><th scope="col">Rule</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">First attempt</th><td>The team that was on defense goes on offense at restart.</td></tr>
+        <tr><th scope="row">Second attempt</th><td>After the first capture, restart and swap offense and defense.</td></tr>
+        <tr><th scope="row">Winner</th><td>The team that captures the flag (CTF) or the first capture point (ADL) in the fewest seconds wins.</td></tr>
+        <tr><th scope="row">If teams are out of time</th><td>If both teams lack time to play the tiebreaker, use the logs to determine which team made its final capture fastest, measured in seconds.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section aria-labelledby="details-match-times">
+  <h2 id="details-match-times">Match times</h2>
+  <div class="table-frame">
+    <table aria-labelledby="details-match-times">
+      <thead><tr><th scope="col">When</th><th scope="col">Time (Eastern)</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Saturday</th><td>3:00 PM (rotates)</td></tr>
+        <tr><th scope="row">Sunday</th><td>8:00 PM</td></tr>
+        <tr><th scope="row">Rescheduled matches</th><td>Any time Friday–Thursday if all teams agree.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Matches use the PIP, OST, and Planet Iodine servers.</p>
+</section>
+<section aria-labelledby="details-cheating">
+  <h2 id="details-cheating">Cheating and abusing</h2>
+  <div class="table-frame">
+    <table aria-labelledby="details-cheating">
+      <thead><tr><th scope="col">Topic</th><th scope="col">Rule or penalty</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Speed hack</th><td>Removal from the league.</td></tr>
+        <tr><th scope="row">Suspected auto-aim / wall hacking</th><td><ol><li>Banned for 3 weeks</li><li>Removal from the league</li></ol></td></tr>
+        <tr><th scope="row">Chop hop</th><td><ol><li>Warning</li><li>Banned for 1 week</li><li>Banned for 3 weeks</li><li>Removal from the league</li></ol></td></tr>
+        <tr><th scope="row">Ramp slides</th><td>One duck is allowed.</td></tr>
+        <tr><th scope="row">CTF midfield rule</th><td>Players cannot attack offense beyond midfield unless the enemy has the flag or they are defending the flag. Repeated violations result in short-term player bans.</td></tr>
+        <tr><th scope="row">Automatic match loss</th><td>If a player cheats or a chop hop violation results in a cap, the other team automatically wins.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section aria-labelledby="details-conduct">
+  <h2 id="details-conduct">Respect, racism, and orderly conduct</h2>
+  <p>Players are expected to treat each other with respect and avoid constant cussing, racism, and trolling that disrupts matches. Matches will be streamed.</p>
+  <p>The community votes on the following violations.</p>
+  <div class="table-frame">
+    <table aria-labelledby="details-conduct">
+      <thead><tr><th scope="col">Violation</th><th scope="col">Penalty by offense</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Blatant racism</th><td><ol><li>Removal from the match and a ban for 1 additional week</li><li>Banned for 5 weeks</li><li>Removal from the league</li></ol></td></tr>
+        <tr><th scope="row">Trolling / constant disrespect</th><td><ol><li>Banned for 1 week</li><li>Banned for 3 weeks</li><li>Removal from the league</li></ol></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
 </article>
 <section id="roster-view" aria-label="Player roster" hidden>
 <div class="toolbar"><div class="segments" role="group" aria-label="Participation filter"><button data-filter="all" aria-pressed="true">All players</button><button data-filter="regular" aria-pressed="false">Regular</button><button data-filter="ringer" aria-pressed="false">Ringers</button></div><div class="search-tools"><label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span class="sr-only">Search players</span><input id="search" placeholder="Search players…" type="search"></label><label><span class="sr-only">Filter by captain role</span><select id="role-filter"><option value="all">All roles</option><option value="captain">Captains</option><option value="coCaptain">Co-captains</option></select></label><button id="export-button" class="subtle" title="Download roster as CSV">Export CSV</button></div></div>
