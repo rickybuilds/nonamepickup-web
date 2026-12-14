@@ -12,6 +12,8 @@ npm run dev
 
 For a local production bundle run `npm run build` then `npm run preview`. Both servers read the public homepage feeds listed in [API.md](API.md). No local database or bot credentials required. The build alone needs a host with those same /api paths.
 
+See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the main site.
+
 ## December 13, 2026 · Phases 0–2
 
 - Finished the [repository audit](AUDIT.md) across [40 HTML files](FEATURE-INVENTORY.md), [118 mounted Express paths](API.md), [database ownership](DATABASE.md), calculations, delivery and access boundaries. Deployment-specific verification is deferred to release.

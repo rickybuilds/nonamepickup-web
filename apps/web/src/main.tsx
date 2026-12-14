@@ -17,7 +17,11 @@ function Navigation() {
   return (
     <header>
       <div className={s.wrap}>
-        <a href="/" className={s.brand} aria-label="NoName Pickups home">
+        <a
+          href={import.meta.env.BASE_URL}
+          className={s.brand}
+          aria-label="NoName Pickups home"
+        >
           <svg width="55" height="32" viewBox="0 0 55 32" aria-hidden="true">
             <path
               fill="currentColor"
@@ -41,7 +45,7 @@ function Navigation() {
           data-open={open}
           onClick={() => setOpen(false)}
         >
-          <a href="/" aria-current="page">
+          <a href={import.meta.env.BASE_URL} aria-current="page">
             Home
           </a>
           {["Matches", "Players", "Analytics", "Speedruns", "Predictions"].map(
