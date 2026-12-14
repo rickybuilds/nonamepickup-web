@@ -10,13 +10,12 @@ npm ci
 npm run dev
 ```
 
-For a local production bundle run `npm run build` then `npm run preview`. Both servers use the public site for queue and match reads. No local database or bot credentials required. The build alone needs a host with those same /api paths.
+For a local production bundle run `npm run build` then `npm run preview`. Both servers read the public homepage feeds listed in [API.md](API.md). No local database or bot credentials required. The build alone needs a host with those same /api paths.
 
-## December 13, 2026
+## December 13, 2026 · Phases 0–2
 
-- Created the isolated app, [design system](DESIGN-SYSTEM.md) and [architecture](ARCHITECTURE.md).
-- Built the first homepage with queue, active match count, twenty recent pickups, local filtering, selected rosters and links to the current site.
-- Recorded a static [feature inventory](FEATURE-INVENTORY.md), [API index](API.md) and [storage map](DATABASE.md). These describe source at the branch point. Dynamic routes and external databases still need review.
-- TypeScript and Vite built successfully. Desktop preview displayed real matches and queue. Mobile visual review and detailed behavior checks remain open. No tests run under repository instructions.
+- Finished the [repository audit](AUDIT.md) across [40 HTML files](FEATURE-INVENTORY.md), [118 mounted Express paths](API.md), [database ownership](DATABASE.md), calculations, delivery and access boundaries. Deployment-specific verification is deferred to release.
+- Built the isolated [web app](ARCHITECTURE.md) and [design system](DESIGN-SYSTEM.md). Added queue and live scores, activity windows, match search, team rosters, newswire, spotlight, Elo changes, MVPs, map rankings, legends, daily records and a directory. Existing pages and the backend remain in place.
+- TypeScript and Vite built successfully with third-party module directive warnings. Reviewed desktop and phone layouts with public data. No automated tests run under repository instructions.
 
-Next work follows the [roadmap](ROADMAP.md). Record changes of direction in [decisions](DECISIONS.md).
+Next on the [roadmap](ROADMAP.md) is player search, rankings and profiles. Read [decisions](DECISIONS.md) before working on identity or Elo.

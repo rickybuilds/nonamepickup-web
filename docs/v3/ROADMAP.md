@@ -13,4 +13,4 @@
 | 8 · Services | Consolidate shared backend logic | Document clients of each changed contract including Discord |
 | 9 · Release | Explicitly authorized production cutover | Review redirects, backups, rollback, performance and parity first |
 
-The first homepage is a preview during the audit. No existing page is retired. Resolve ownership of adjacent tools before including them in a migration.
+The repository audit and homepage preview are complete through phase 2. Phase 3 is next. Production-only checks remain release dependencies in [the audit](AUDIT.md). No existing page is retired. Resolve ownership of adjacent tools before including them in a migration.

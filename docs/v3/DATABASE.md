@@ -13,7 +13,9 @@ api/src/server.js opens ELO_DB via better-sqlite3. db/index.js enables WAL and f
 
 ## Schema evidence
 
-These literal CREATE TABLE declarations under api/src cover only part of the system. The base ratings schema, externally maintained tables, production indexes, retention settings and upstream writers require a separate comparison. No database contents were copied.
+The base SQLite snapshot is [elo-schema.sql](../database/elo-schema.sql). It contains 88 index declarations. Runtime db/schema.js also creates indexes on match status/time, map/status/time, rating history by player and match, player/round statistics and NN MVP keys. It rebuilds the canonical view on startup. The table below lists literal unquoted table declarations found in api/src JavaScript, including separate stores. It is not a migration script.
+
+[The audit](AUDIT.md) covers schema dependencies and external writers. Production index state, deployed overrides and retention history cannot be inferred from a source snapshot. No database contents were copied.
 
 | Table | Source |
 | --- | --- |

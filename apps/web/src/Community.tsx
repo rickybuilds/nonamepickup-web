@@ -1,0 +1,388 @@
+import { useState } from "react";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  RadioTower,
+  Trophy,
+} from "lucide-react";
+import { type Person, useFeed } from "./communityFeeds";
+import { site } from "./feeds";
+import { MapImage } from "./Results";
+import h from "./home.module.css";
+import s from "./community.module.css";
+
+function Player({ person }: { person: Person }) {
+  return person.id ? (
+    <a href={site + "/player.html?id=" + encodeURIComponent(person.id)}>
+      {person.player}
+    </a>
+  ) : (
+    <span>{person.player}</span>
+  );
+}
+const mapLink = (map: string) =>
+  site + "/map.html?map=" + encodeURIComponent(map);
+const signed = (n: number) => (n > 0 ? "+" : "") + n.toLocaleString();
+const periods = {
+  "1d": "24 hours",
+  "7d": "7 days",
+  "30d": "30 days",
+  all: "All time",
+} as const;
+
+export function Activity() {
+  const home = useFeed("home");
+  const [period, setPeriod] = useState<keyof typeof periods>("7d");
+  const summary = home.data?.summary;
+  if (!summary)
+    return (
+      <div className={h.wrap}>
+        {home.isError ? (
+          <button onClick={() => home.refetch()}>Reload activity</button>
+        ) : (
+          <p>Loading activity…</p>
+        )}
+      </div>
+    );
+  const first = summary.firstMatchAt && new Date(summary.firstMatchAt * 1000);
+  const games =
+    period === "all" ? summary.totalMatches : summary[`matches${period}`];
+  const players =
+    period === "all"
+      ? summary.uniquePlayers
+      : summary[`uniquePlayers${period}`];
+  return (
+    <section className={s.strip} aria-label="Community activity">
+      <div className={h.wrap}>
+        <div className={s.totals} aria-live="polite">
+          <span>
+            <b>{games.toLocaleString()}</b> matches
+          </span>
+          <span>
+            <b>{players.toLocaleString()}</b>{" "}
+            {period === "all" ? "rated players" : "players"}
+          </span>
+        </div>
+        <div className={s.switches}>
+          {(Object.keys(periods) as (keyof typeof periods)[]).map((key) => (
+            <button
+              key={key}
+              aria-pressed={key === period}
+              onClick={() => setPeriod(key)}
+            >
+              {periods[key]}
+            </button>
+          ))}
+        </div>
+        {first ? (
+          <span className={s.since}>
+            Playing since{" "}
+            {first.toLocaleDateString(undefined, {
+              month: "long",
+              year: "numeric",
+            })}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function Maps() {
+  const { data, isError, refetch } = useFeed("mapaverages");
+  const [all, show] = useState(false);
+  const maps = data?.filter((row) => row.map) ?? [];
+  return (
+    <section>
+      <div className={h.heading}>
+        <h2>Most played maps</h2>
+        <small>All time</small>
+      </div>
+      {isError ? (
+        <button onClick={() => refetch()}>Reload maps</button>
+      ) : !data ? (
+        <p>Loading maps…</p>
+      ) : !maps.length ? (
+        <p>No maps recorded.</p>
+      ) : null}
+      {maps.slice(0, all ? undefined : 6).map((row, i) => (
+        <a key={row.map} className={s.map} href={mapLink(row.map)}>
+          <small>{String(i + 1).padStart(2, "0")}</small>
+          <MapImage name={row.map} />
+          <div>
+            <strong>{row.map}</strong>
+            <div className={s.track}>
+              <div
+                style={{
+                  width: (100 * row.games) / Math.max(1, maps[0].games) + "%",
+                }}
+              />
+            </div>
+          </div>
+          <b>
+            {row.games.toLocaleString()} <small>games</small>
+          </b>
+        </a>
+      ))}
+      {maps.length > 6 && (
+        <button
+          className={h.expand}
+          aria-expanded={all}
+          onClick={() => show(!all)}
+        >
+          {all ? "Show fewer maps" : "Show all " + maps.length + " maps"}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Legends({ rocket }: { rocket?: Person & { delta: number } }) {
+  const home = useFeed("home");
+  const record = useFeed("stats/mostGamesAndTies");
+  const streak = useFeed("stats/streaks").data?.currentStreakLeaders[0];
+  const legends =
+    home.data?.playerLegends.filter(
+      (p) => p.unit !== "Elo" && p.label !== "The Hot Hand",
+    ) ?? [];
+  return (
+    <section className={s.legends}>
+      <div className={h.heading}>
+        <h2>Player legends</h2>
+        <Trophy size={22} color="var(--accent)" />
+      </div>
+      {home.isError && (
+        <button onClick={() => home.refetch()}>Reload legends</button>
+      )}
+      {home.data && !legends.length && <p>No player records yet.</p>}
+      {legends.map((row) => (
+        <div key={row.label} className={s.line}>
+          <small>{row.label}</small>
+          <Player person={row} />
+          <strong>
+            {row.display || row.value.toLocaleString() + " " + row.unit}
+          </strong>
+        </div>
+      ))}
+      {streak && (
+        <div className={s.line}>
+          <small>The Hot Hand</small>
+          <Player person={streak} />
+          <strong>{streak.wins} wins</strong>
+        </div>
+      )}
+      {rocket && rocket.delta > 0 && (
+        <div className={s.line}>
+          <small>The Rocket</small>
+          <Player person={rocket} />
+          <strong>
+            {signed(rocket.delta)} Elo<small>30 days</small>
+          </strong>
+        </div>
+      )}
+      {record.isError && (
+        <button onClick={() => record.refetch()}>Reload daily records</button>
+      )}
+      {record.data?.mostGames.map((row) => (
+        <div key={row.id + row.date} className={s.line}>
+          <small>Daily record</small>
+          <Player person={row} />
+          <strong>
+            {row.count} games<small>{row.date} · UTC−6</small>
+          </strong>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export function Community() {
+  const active = useFeed("stats/players");
+  const streak = useFeed("stats/streaks");
+  const elo = useFeed("topplayers?days=30");
+  const mvp = useFeed("stats/mvps?limit=5");
+  const maps = useFeed("mapaverages");
+  const sources = [active, streak, elo, mvp, maps];
+  const failed = sources.filter((feed) => feed.isError);
+  const risers = elo.data?.filter((p) => !p.hidden && p.delta != null) ?? [];
+  const players = active.data?.topActiveList ?? [];
+  const winners = streak.data?.currentStreakLeaders ?? [];
+  const leaders = mvp.data?.leaders ?? [];
+  const rate = mvp.data?.rateLeader;
+  const topMap = maps.data?.find((row) => row.map);
+  const news = [
+    players[0] && (
+      <>
+        <Player person={players[0]} /> played {players[0].games} matches in the
+        last 30 days.
+      </>
+    ),
+    winners[0] && (
+      <>
+        <Player person={winners[0]} /> has won {winners[0].wins} straight.
+      </>
+    ),
+    risers[0] && (
+      <>
+        <Player person={risers[0]} /> leads public Elo changes at{" "}
+        {signed(risers[0].delta)} over 30 days.
+      </>
+    ),
+    leaders[0] && (
+      <>
+        <Player person={leaders[0]} /> leads with {leaders[0].mvp_games} career
+        MVPs.
+      </>
+    ),
+    rate && (
+      <>
+        <Player person={rate} /> earned MVP in {rate.mvp_games} of {rate.games}{" "}
+        games ({rate.mvp_pct}%).
+      </>
+    ),
+    topMap && (
+      <>
+        <a href={mapLink(topMap.map)}>{topMap.map}</a> tops the rotation with{" "}
+        {topMap.games} games.
+      </>
+    ),
+  ].filter(Boolean);
+  const [story, setStory] = useState(0);
+  const [tab, setTab] = useState(0);
+  const groups = [
+    [
+      ...players.map((p, i) => ({
+        label: i ? "Runner-up · 30d" : "Most active · 30d",
+        p,
+        value: p.games + " games",
+      })),
+      ...winners.map((p, i) => ({
+        label: i ? "Second streak" : "Win streak",
+        p,
+        value: p.wins + " wins",
+      })),
+      ...(rate
+        ? [
+            {
+              label: "MVP rate · 25+ games",
+              p: rate,
+              value: rate.mvp_pct + "%",
+            },
+          ]
+        : []),
+    ],
+    risers
+      .slice(0, 10)
+      .map((p) => ({ label: p.record, p, value: signed(p.delta) + " Elo" })),
+    leaders.map((p, i) => ({
+      label: "#" + (i + 1),
+      p,
+      value: p.mvp_games + " MVPs",
+    })),
+  ];
+  return (
+    <div className={h.wrap}>
+      {news.length > 0 && (
+        <section aria-label="NoName Newswire" className={s.wire}>
+          <b>
+            <RadioTower size={18} /> Newswire
+          </b>
+          <div aria-live="polite">{news[story % news.length]}</div>
+          {news.length > 1 && (
+            <div>
+              <button
+                aria-label="Previous story"
+                onClick={() =>
+                  setStory((story + news.length - 1) % news.length)
+                }
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                aria-label="Next story"
+                onClick={() => setStory((story + 1) % news.length)}
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {failed.length > 0 && (
+        <p>
+          Some community stats are unavailable.{" "}
+          <button onClick={() => failed.forEach((feed) => feed.refetch())}>
+            Retry
+          </button>
+        </p>
+      )}
+      <div className={s.columns}>
+        <section>
+          <div className={h.heading}>
+            <h2>Community spotlight</h2>
+            <a href={site + "/leaderboard.html"}>
+              Players <ArrowRight size={16} />
+            </a>
+          </div>
+          <div className={s.switches}>
+            {["Form", "Elo · 30 days", "Career MVPs"].map((name, i) => (
+              <button
+                key={name}
+                aria-pressed={i === tab}
+                onClick={() => setTab(i)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {tab === 1 && <small>Wins–losses–ties · public ratings only</small>}
+          {!groups[tab].length && (
+            <p>
+              {sources.some((f) => f.isPending)
+                ? "Loading leaders…"
+                : "No leaders available."}
+            </p>
+          )}
+          {groups[tab].map(({ label, p, value }) => (
+            <div className={s.line} key={label + p.id}>
+              <small>{label}</small>
+              <Player person={p} />
+              <strong>{value}</strong>
+            </div>
+          ))}
+        </section>
+        <Maps />
+      </div>
+      <Legends rocket={risers[0]} />
+    </div>
+  );
+}
+
+const links = [
+  ["Compare players", "compare.html"],
+  ["Defense IQ", "defense-iq.html"],
+  ["Missed votes", "kicked.html"],
+  ["Community honors", "coolest-dude.html"],
+  ["MVP breakdown", "mvp-breakdown.html"],
+  ["Identity history", "tracker.html"],
+  ["Browser spectator", "live/"],
+  ["Analytics", "analytics.html"],
+];
+export function Directory() {
+  return (
+    <footer id="directory" tabIndex={-1} className={s.footer}>
+      <div className={h.wrap}>
+        <h2>More from NoName</h2>
+        <div>
+          {links.map(([name, path]) => (
+            <a key={path} href={site + "/" + path}>
+              {name}
+            </a>
+          ))}
+        </div>
+        <a href="#">Back to top ↑</a>
+      </div>
+    </footer>
+  );
+}

@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 
-// Only forward the two public feeds used by this preview.
+// Only forward the public feeds used by this preview.
 const feed = {
   target: "https://nonamepickup.servehalflife.com",
   changeOrigin: true,
@@ -14,6 +14,9 @@ const feed = {
 export default defineConfig({
   server: {
     fs: { allow: [".", "../../assets/images"] },
-    proxy: { "^/api/(queue|matches)([?]|$)": feed },
+    proxy: {
+      "^/api/(queue|matches|home|stats/(players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
+        feed,
+    },
   },
 });

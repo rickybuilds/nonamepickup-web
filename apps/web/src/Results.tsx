@@ -14,8 +14,10 @@ const date = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-function MapImage({ name }: { name: string }) {
-  const src = maps["../../../assets/images/maps/" + name + ".webp"];
+export function MapImage({ name }: { name: string }) {
+  const src =
+    maps["../../../assets/images/maps/" + name + ".webp"] ??
+    maps["../../../assets/images/maps/NoMap.webp"];
   return src ? (
     <img loading="lazy" src={src} alt="" />
   ) : (
@@ -30,7 +32,7 @@ function Report({ match }: { match: Match }) {
         <MapImage name={match.map_name} />
         <div>
           <small>Match #{match.id}</small>
-          <h3>{match.map_name}</h3>
+          <h3>{match.map_name || "Unknown map"}</h3>
         </div>
       </div>
       <div className={s.teams}>
@@ -66,6 +68,7 @@ function Report({ match }: { match: Match }) {
 export function Results() {
   const { data, isError, refetch } = useResults();
   const [selected, select] = useState<string>();
+  const [expanded, expand] = useState(false);
   const [term, search] = useState("");
   const rows =
     data?.filter((m) =>
@@ -74,7 +77,8 @@ export function Results() {
         .toLowerCase()
         .includes(term.trim().toLowerCase()),
     ) ?? [];
-  const current = rows.find((m) => m.id === selected) ?? rows[0];
+  const visible = expanded || term.trim() ? rows : rows.slice(0, 5);
+  const current = visible.find((m) => m.id === selected) ?? visible[0];
 
   return (
     <section className={s.wrap}>
@@ -98,7 +102,7 @@ export function Results() {
               <input
                 type="search"
                 aria-label="Search recent matches"
-                placeholder="Find a player, map or match ID"
+                placeholder="Search last 20 by player, map or ID"
                 value={term}
                 onChange={(e) => search(e.target.value)}
               />
@@ -110,7 +114,7 @@ export function Results() {
                   : "No completed pickups yet."}
               </p>
             )}
-            {rows.map((m) => (
+            {visible.map((m) => (
               <div key={m.id}>
                 <button
                   className={s.row}
@@ -119,7 +123,7 @@ export function Results() {
                 >
                   <MapImage name={m.map_name} />
                   <span>
-                    <b>{m.map_name}</b>
+                    <b>{m.map_name || "Unknown map"}</b>
                     <small>
                       {m.created_at
                         ? date.format(
@@ -152,6 +156,17 @@ export function Results() {
                 )}
               </div>
             ))}
+            {!term.trim() && rows.length > 5 && (
+              <button
+                className={s.expand}
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                {expanded
+                  ? "Show fewer matches"
+                  : "Show all " + rows.length + " recent matches"}
+              </button>
+            )}
           </div>
           {current && (
             <div className={s.side}>

@@ -1,15 +1,19 @@
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ArrowUpRight, Radio, UsersRound } from "lucide-react";
+import { Radio, UsersRound, Menu, X } from "lucide-react";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource-variable/ibm-plex-sans";
 import { site, useQueue } from "./feeds";
+import { Activity, Community, Directory } from "./Community";
+import { LiveBoard } from "./LiveBoard";
 import { Results } from "./Results";
 import s from "./home.module.css";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
 function Navigation() {
+  const [open, setOpen] = useState(false);
   return (
     <header>
       <div className={s.wrap}>
@@ -22,7 +26,21 @@ function Navigation() {
           </svg>
           NoName
         </a>
-        <nav aria-label="Primary">
+        <button
+          className={s.menu}
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-controls="primary"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X size={21} /> : <Menu size={21} />}
+        </button>
+        <nav
+          aria-label="Primary"
+          id="primary"
+          data-open={open}
+          onClick={() => setOpen(false)}
+        >
           <a href="/" aria-current="page">
             Home
           </a>
@@ -41,6 +59,7 @@ function Navigation() {
               </a>
             ),
           )}
+          <a href="#directory">More ↓</a>
         </nav>
         <a href={site + "/live.html"} className={s.live}>
           <Radio size={18} /> Watch live
@@ -74,12 +93,14 @@ function PickupQueue() {
       </div>
       <p>
         {data.players.map((player) => player.name).join(" · ") ||
-          "Waiting for players on Discord"}
+          (data.count ? "Players queued" : "Waiting for players on Discord")}
       </p>
-      {data.liveMatches.length > 0 && (
-        <a className={s.action} href={site + "/live.html"}>
-          Watch live ({data.liveMatches.length}) <ArrowUpRight size={18} />
-        </a>
+      {data.count > 0 && (
+        <small>
+          {data.count >= data.max
+            ? "Ready for team selection"
+            : data.max - data.count + " more needed"}
+        </small>
       )}
     </>
   );
@@ -92,17 +113,23 @@ function Home() {
       <main>
         <section className={s.hero}>
           <div className={s.wrap}>
-            <div className={s.label}>
-              Team Fortress Classic &nbsp; / &nbsp; 4v4
+            <div>
+              <div className={s.label}>
+                Team Fortress Classic &nbsp; / &nbsp; 4v4
+              </div>
+              <h1>
+                NoName <em>Pickups</em>
+              </h1>
+              <PickupQueue />
             </div>
-            <h1>
-              NoName <em>Pickups</em>
-            </h1>
-            <PickupQueue />
+            <LiveBoard />
           </div>
         </section>
+        <Activity />
         <Results />
+        <Community />
       </main>
+      <Directory />
     </>
   );
 }
