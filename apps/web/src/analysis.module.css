@@ -1,0 +1,398 @@
+.page {
+  padding-bottom: 60px;
+  overflow-wrap: anywhere;
+}
+.hero {
+  background:
+    linear-gradient(90deg, #0a1019 5%, #0a101977 63%, #0a1019e6),
+    url("../../../assets/images/home/home-hero.webp") center 45% / cover;
+}
+.hero > div,
+.row,
+.winner,
+.focus,
+.formula {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.hero > div {
+  min-height: 156px;
+  padding-block: 28px;
+}
+.page h1 {
+  font-size: clamp(38px, 6vw, 70px);
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.page em {
+  font-style: normal;
+  color: var(--accent);
+}
+.page h2 {
+  font-size: 32px;
+  margin: 0;
+}
+.page h3 {
+  font-size: 23px;
+  margin: 20px 0 10px;
+}
+.page p,
+.page small,
+.hero a,
+.recent,
+.controls label {
+  color: var(--soft);
+  font-size: 14px;
+}
+.page p {
+  margin: 14px 0 22px;
+}
+.page small {
+  display: block;
+  font-size: 13px;
+}
+.page p a,
+.row a,
+.focus a,
+.page a:hover {
+  color: var(--accent);
+}
+.tabs,
+.controls,
+.recent {
+  display: flex;
+  gap: 6px 20px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tabs {
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+  gap: 0 24px;
+}
+.tabs a {
+  padding: 16px 0 13px;
+  color: var(--soft);
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.tabs a[aria-current] {
+  border-color: var(--accent);
+  color: #fff;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--line);
+  gap: 18px;
+  margin: 18px 0 30px;
+  padding-bottom: 24px;
+}
+.totals > div,
+.formula span {
+  color: var(--soft);
+  font-size: 14px;
+}
+.totals strong,
+.formula b,
+.winner strong {
+  display: block;
+  font: 700 36px/1.2 var(--display);
+  color: white;
+}
+.split,
+.grid {
+  display: grid;
+  gap: 24px 48px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 18px 0 38px;
+}
+.split {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+.split h2 {
+  line-height: 44px;
+}
+.bars {
+  height: 230px;
+  display: grid;
+  align-items: end;
+  gap: clamp(2px, 0.6vw, 10px);
+  background: repeating-linear-gradient(
+    to top,
+    var(--line) 0 1px,
+    transparent 1px 23%
+  );
+  margin: 18px 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+.bars > div {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  text-align: center;
+  gap: 7px;
+}
+.bars b {
+  color: #fff;
+  font-weight: 500;
+}
+.bars i {
+  background: #79bbff;
+}
+.bars > div:last-child i,
+.bars > div:hover i {
+  background: var(--accent);
+}
+.board h3 {
+  color: var(--soft);
+  font-weight: 600;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 14px;
+  text-transform: none;
+  margin: 15px 0;
+}
+.rank {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  position: relative;
+  padding: 10px 0;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.rank > span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.rank i {
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  background: #548dc2;
+  z-index: 1;
+}
+.rank:first-of-type i {
+  background: var(--accent);
+}
+.rank strong {
+  font: 700 23px var(--display);
+}
+.rank small {
+  font-weight: 400;
+}
+.page select,
+.controls input,
+.controls > button {
+  display: block;
+  max-width: 100%;
+  font-weight: 500;
+  font-family: inherit;
+  font-size: 15px;
+  color: white;
+  background: #151d26;
+  border: 1px solid #435160;
+  padding: 9px 12px;
+  min-height: 43px;
+}
+.controls {
+  align-items: end;
+  margin-block: 22px;
+  gap: 12px;
+}
+.controls label {
+  max-width: 100%;
+  flex: 1 1 145px;
+}
+.controls select,
+.controls input {
+  width: 100%;
+  margin-top: 5px;
+}
+.controls > button {
+  background: var(--accent);
+  color: #101217;
+  font-weight: 700;
+  cursor: pointer;
+}
+.controls > button:hover {
+  background: #ffc48e;
+}
+.focus,
+.winner,
+.formula {
+  background: #151d26;
+  border-left: 3px solid var(--accent);
+  padding: 18px 22px;
+  margin: 18px 0;
+}
+.focus h3,
+.winner p {
+  margin: 0;
+}
+.focus div {
+  color: var(--soft);
+  font-size: 14px;
+}
+.focus b {
+  color: white;
+}
+.scroll {
+  overflow: auto;
+  max-height: 510px;
+  margin: 12px 0 30px;
+}
+.page table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.page td,
+.page th {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.page th {
+  background: #151d26;
+  color: var(--soft);
+  font-size: 14px;
+  position: sticky;
+  top: 0;
+}
+.page td:first-child,
+.page th:first-child,
+.page tr > *:has(button[aria-pressed]),
+.page tr th:nth-child(2) {
+  text-align: left;
+}
+.page td:first-child {
+  color: var(--soft);
+}
+.page table button {
+  padding: 0;
+  color: inherit;
+  font-weight: 600;
+}
+.page table button:hover,
+.page button[aria-pressed="true"],
+.recent [aria-current] {
+  color: var(--accent);
+}
+.page tr:hover,
+.page tr[data-active="true"] {
+  background: #1a222c;
+}
+.page [data-tone="1"] {
+  color: #80d7b2;
+}
+.page [data-tone="-1"] {
+  color: #ff9693;
+}
+.charts summary {
+  font: 700 26px var(--display);
+  cursor: pointer;
+  text-transform: uppercase;
+}
+.charts svg,
+.charts input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.charts .bars {
+  height: 190px;
+}
+.winner {
+  background: linear-gradient(100deg, #1d2631, #121821);
+}
+.winner b {
+  color: var(--accent);
+}
+.winner h2,
+.winner strong {
+  font-size: 44px;
+  margin: 6px 0;
+}
+.winner small {
+  display: inline;
+  font-size: 21px;
+}
+.recent {
+  margin-bottom: 32px;
+}
+.formula b {
+  font-size: 28px;
+}
+@media (max-width: 950px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .tabs a {
+    padding: 10px 0;
+  }
+  .tabs {
+    gap: 0 16px;
+  }
+  .bars {
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .hero > div {
+    min-height: auto;
+  }
+  .totals {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .page h2 {
+    font-size: 27px;
+  }
+  .page h1 {
+    font-size: 38px;
+  }
+  .page td,
+  .page th {
+    padding: 10px 8px;
+    font-size: 14px;
+  }
+  .tabs a {
+    font-size: 14px;
+  }
+  .formula {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 14px;
+  }
+  .controls > button {
+    width: 100%;
+  }
+  .page .bars {
+    height: 182px;
+    font-size: clamp(10px, 2.9vw, 13px);
+  }
+  .page .bars > div {
+    min-width: 0;
+    overflow-wrap: normal;
+  }
+  .winner h2 {
+    font-size: 36px;
+  }
+  .winner {
+    padding: 14px;
+  }
+  .page .scroll {
+    max-height: 410px;
+  }
+}

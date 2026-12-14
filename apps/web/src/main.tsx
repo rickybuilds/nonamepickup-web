@@ -11,6 +11,8 @@ import { LiveBoard } from "./LiveBoard";
 import { Results } from "./Results";
 import s from "./home.module.css";
 
+const Analytics = lazy(() => import("./Analytics"));
+const Breakdown = lazy(() => import("./Breakdown"));
 const Archive = lazy(() => import("./Archive"));
 const MatchReport = lazy(() => import("./MatchReport"));
 const Maps = lazy(() => import("./Maps"));
@@ -18,6 +20,7 @@ const Standings = lazy(() => import("./Standings"));
 const Profile = lazy(() => import("./Profile"));
 const Compare = lazy(() => import("./Compare"));
 const page = location.pathname.split("/").pop();
+const analysis = page === "analytics.html" || page === "mvp-breakdown.html";
 const matchPage = ["matches.html", "match.html", "map.html"].includes(
   page ?? "",
 );
@@ -62,7 +65,7 @@ function Navigation() {
         >
           <a
             href={import.meta.env.BASE_URL}
-            aria-current={players || matchPage ? undefined : "page"}
+            aria-current={analysis || players || matchPage ? undefined : "page"}
           >
             Home
           </a>
@@ -71,17 +74,20 @@ function Navigation() {
               <a
                 key={label}
                 aria-current={
+                  (analysis && label === "Analytics") ||
                   (players && label === "Players") ||
                   (matchPage && label === "Matches")
                     ? "page"
                     : undefined
                 }
                 href={
-                  label === "Players"
-                    ? "leaderboard.html"
-                    : label === "Matches"
-                      ? "matches.html"
-                      : site + "/" + label.toLowerCase() + ".html"
+                  label === "Analytics"
+                    ? "analytics.html"
+                    : label === "Players"
+                      ? "leaderboard.html"
+                      : label === "Matches"
+                        ? "matches.html"
+                        : site + "/" + label.toLowerCase() + ".html"
                 }
               >
                 {label}
@@ -165,7 +171,11 @@ createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <Navigation />
     <Suspense fallback={<p className={s.wrap}>Loading…</p>}>
-      {page === "matches.html" ? (
+      {page === "analytics.html" ? (
+        <Analytics />
+      ) : page === "mvp-breakdown.html" ? (
+        <Breakdown />
+      ) : page === "matches.html" ? (
         <Archive />
       ) : page === "match.html" ? (
         <MatchReport />

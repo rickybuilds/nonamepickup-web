@@ -13,7 +13,7 @@ LiveBoard.tsx combines the queue snapshot and pending results. Results.tsx keeps
 
 ## Player pages
 
-Vite builds seven HTML entries sharing main.tsx. Relative leaderboard.html, player.html?id= and compare.html?p1=&p2= links stay under the selected base path. The player screens load in separate chunks. Query state is shared within a page and recreated on navigation.
+Vite builds nine HTML entries sharing main.tsx. Relative leaderboard.html, player.html?id= and compare.html?p1=&p2= links stay under the selected base path. The player screens load in separate chunks. Query state is shared within a page and recreated on navigation.
 
 - players.ts reads /api/leaderboard?limit=2000&days=0. Compute the same visible ranks on both pages after filtering hidden Elo and fewer than ten games. Preserve ties in API order. Search the full response by player name, Discord ID, primary Steam name or Steam ID. Search never reassigns rank. The server supplies 30-day activity and trend history. Inactive standings omit win rate, form and record.
 - Profile.tsx consumes /api/player/:id/v3. Trust server aggregation across linked Steam accounts. Suppress peak, changes and history whenever ratings.hidden is true. Do not use the API profile rank, which includes players below ten games.
@@ -26,3 +26,9 @@ Vite builds seven HTML entries sharing main.tsx. Relative leaderboard.html, play
 - matches.html loads 20 matches per page. Search, filtering and alternate sorts fetch the full archive in batches of up to 5,000. The URL stores the filters and page.
 - match.html?id= uses /api/match/:id. Roster links use player IDs. Game logs show recorded names separately. The playback viewer stays on the main site.
 - map.html lists maps from /api/mapaverages. map.html?map= requests player records and up to 5,000 matches per map. The existing /assets/js/map-flag-deaths.js viewer loads on demand.
+
+## Analysis
+
+- Analytics.tsx preserves the analytics.html fragments. Overview and records use /api/analytics?limit=5. The rating tabs request /api/stats/capture-ratings or /api/stats/defense-ratings independently. ReportUI.tsx checks cache and refresh headers.
+- Capture samples use linked games. Estimated defense samples use class and map team-rounds. The minimum applies to player rankings only. Map charts count team outcomes once.
+- Breakdown.tsx reads the match API for the requested ID or latest match. The API owns rankings, formula version, raw components, display scores and the historical award source.

@@ -379,7 +379,12 @@ export function Directory() {
             <a
               key={path}
               href={
-                ["compare.html", "map.html"].includes(path)
+                [
+                  "compare.html",
+                  "map.html",
+                  "analytics.html",
+                  "mvp-breakdown.html",
+                ].includes(path)
                   ? path
                   : site + "/" + path
               }

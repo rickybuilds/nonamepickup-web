@@ -22,6 +22,8 @@ export default defineConfig({
         "matches.html",
         "match.html",
         "map.html",
+        "analytics.html",
+        "mvp-breakdown.html",
       ],
     },
   },
@@ -30,7 +32,7 @@ export default defineConfig({
     proxy: {
       "^/assets/(js/map-flag-deaths[.]js|tfc/overviews/[-a-zA-Z0-9_]+[.](webp|json|txt))$":
         feed,
-      "^/api/(leaderboard|compare|supporters|player/[^/?]+/(v3|recent|granular|granular/events)|queue|match/[^/?]+|map/[^/?]+/(players|matches|flag-deaths|kills)|pickup-replays/viewer/[^/?]+/[12]/availability|matches|home|stats/(players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
+      "^/api/(analytics|leaderboard|compare|supporters|player/[^/?]+/(v3|recent|granular|granular/events)|queue|match/[^/?]+|map/[^/?]+/(players|matches|flag-deaths|kills)|pickup-replays/viewer/[^/?]+/[12]/availability|matches|home|stats/(capture-ratings|defense-ratings|players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
         feed,
     },
   },

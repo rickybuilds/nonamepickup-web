@@ -433,6 +433,9 @@ export default function MatchReport() {
             {m.status === "in_progress" && (
               <a href={site + "/live.html"}>Watch live ↗</a>
             )}
+            <a href={"mvp-breakdown.html?id=" + encodeURIComponent(m.id)}>
+              MVP breakdown →
+            </a>
             {m.hampalyzer_url && <a href={m.hampalyzer_url}>Hampalyzer ↗</a>}
             {m.tfcstats_url && <a href={m.tfcstats_url}>TFCStats ↗</a>}
             <a href={site + "/match.html?id=" + encodeURIComponent(m.id)}>

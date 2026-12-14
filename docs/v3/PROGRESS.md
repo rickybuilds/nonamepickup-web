@@ -31,4 +31,8 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 - Added the searchable match archive, game reports with round stats and capture timelines, and a map directory with player records and rivalries.
 - Restored the 💎 supporter badge. Linked the new pages from home and player views. Replay links and map layers use the existing viewers.
 
-Next on the [roadmap](ROADMAP.md) is Phase 5 covering ratings, MVP and analytics.
+## Phase 5 · Analysis
+
+- Added the analytics overview, career and per-game records, map and weapon rankings, capture and estimated defense ratings, and per-player MVP scoring details.
+- Reconciled PKZCKG with the report. The base of 50 plus 74.04, −4.89, 18.69 and 4.31 gives 142.15 raw. The four display categories sum to 80.7. On phantom_lg the capture sample for davjs scored 8.143 and conceded 5.857 per game, giving +2.29 net over seven games.
+- Follow up on missing match report details separately. Phase 6 on the [roadmap](ROADMAP.md) covers spectating.
