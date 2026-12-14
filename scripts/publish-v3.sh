@@ -3,8 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 target=/var/www/tfcbot/v3
+if [[ "$(pwd -P)/" == "$(realpath /var/www/tfcbot)/"* ]]; then
+  echo 'Use the separate checkout outside /var/www/tfcbot.' >&2
+  exit 1
+fi
 if [[ $(git branch --show-current) != v3 ]]; then
-  echo 'Run this from the v3 branch.' >&2
+  echo 'Run this from the separate v3 branch checkout.' >&2
   exit 1
 fi
 if [[ ! -d /var/www/tfcbot || -L "$target" || -L "$target/assets" ]]; then
@@ -13,6 +17,14 @@ if [[ ! -d /var/www/tfcbot || -L "$target" || -L "$target/assets" ]]; then
 fi
 if [[ -e "$target" && ! -f "$target/.noname-v3" ]]; then
   echo 'The preview path already exists and is not managed by this script.' >&2
+  exit 1
+fi
+
+if [[ ${1:-} == --update ]]; then
+  git pull --ff-only origin v3
+  exec bash scripts/publish-v3.sh
+elif (( $# )); then
+  echo 'Usage: bash scripts/publish-v3.sh [--update]' >&2
   exit 1
 fi
 

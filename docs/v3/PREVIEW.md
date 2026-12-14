@@ -13,10 +13,10 @@ bash scripts/publish-v3.sh
 
 ## Refresh after a push
 
+Run this from any directory as the user who created the clone. The script checks the checkout location and branch before pulling. If the script is missing, use the first publication commands above. Never pull v3 in /var/www/tfcbot. For clones created before --update was added, first run `git -C "$HOME/noname-v3" pull --ff-only origin v3` after confirming that checkout is on v3.
+
 ```bash
-cd "$HOME/noname-v3" &&
-git pull --ff-only origin v3 &&
-bash scripts/publish-v3.sh
+bash "$HOME/noname-v3/scripts/publish-v3.sh" --update
 ```
 
 Open [the preview](https://nonamepickup.servehalflife.com/v3/). Anyone who can access that URL can see it. The production homepage stays at /. A pull alone updates source only. Publishing builds into dist-v3, copies the hashed assets first and switches leaderboard.html, player.html and compare.html before index.html. It preserves older assets for cached pages. The local development and preview commands still use /.
