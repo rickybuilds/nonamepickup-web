@@ -1,4 +1,4 @@
-# Publish the V3 homepage alongside production
+# Publish the V3 pages alongside production
 
 The separate checkout belongs outside the public directory. Use a server account with repository access, Node.js 24, npm, Bash and permission to install static files under /var/www/tfcbot. The script requests sudo for file installation when run by a regular user. The existing site must serve static directories with index.html and the same-origin /api/ endpoints.
 
@@ -19,6 +19,8 @@ git pull --ff-only origin v3 &&
 bash scripts/publish-v3.sh
 ```
 
-Open [the preview](https://nonamepickup.servehalflife.com/v3/). Anyone who can access that URL can see it. The production homepage stays at /. A pull alone updates source only. Publishing builds into dist-v3, copies the hashed assets first and switches index.html last. It preserves older assets for cached pages. The local development and preview commands still use /.
+Open [the preview](https://nonamepickup.servehalflife.com/v3/). Anyone who can access that URL can see it. The production homepage stays at /. A pull alone updates source only. Publishing builds into dist-v3, copies the hashed assets first and switches leaderboard.html, player.html and compare.html before index.html. It preserves older assets for cached pages. The local development and preview commands still use /.
 
 If the script reports an existing unmanaged directory, inspect that path before proceeding. If the URL returns the existing homepage or a 404 after publication, check the active Nginx root, index and location rules for /v3/ before changing the site configuration. No service restart is part of this publication.
+
+After publication, open [standings](https://nonamepickup.servehalflife.com/v3/leaderboard.html), [Ricky’s profile](https://nonamepickup.servehalflife.com/v3/player.html?id=255834576742645761) or [compare players](https://nonamepickup.servehalflife.com/v3/compare.html). The original sparse checkout includes all required paths.

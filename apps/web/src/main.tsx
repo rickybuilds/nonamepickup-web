@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -9,6 +10,14 @@ import { Activity, Community, Directory } from "./Community";
 import { LiveBoard } from "./LiveBoard";
 import { Results } from "./Results";
 import s from "./home.module.css";
+
+const Standings = lazy(() => import("./Standings"));
+const Profile = lazy(() => import("./Profile"));
+const Compare = lazy(() => import("./Compare"));
+const page = location.pathname.split("/").pop();
+const players = ["leaderboard.html", "player.html", "compare.html"].includes(
+  page ?? "",
+);
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
@@ -45,18 +54,23 @@ function Navigation() {
           data-open={open}
           onClick={() => setOpen(false)}
         >
-          <a href={import.meta.env.BASE_URL} aria-current="page">
+          <a
+            href={import.meta.env.BASE_URL}
+            aria-current={players ? undefined : "page"}
+          >
             Home
           </a>
           {["Matches", "Players", "Analytics", "Speedruns", "Predictions"].map(
             (label) => (
               <a
                 key={label}
+                aria-current={
+                  players && label === "Players" ? "page" : undefined
+                }
                 href={
-                  site +
-                  "/" +
-                  (label === "Players" ? "leaderboard" : label.toLowerCase()) +
-                  ".html"
+                  label === "Players"
+                    ? "leaderboard.html"
+                    : site + "/" + label.toLowerCase() + ".html"
                 }
               >
                 {label}
@@ -113,7 +127,6 @@ function PickupQueue() {
 function Home() {
   return (
     <>
-      <Navigation />
       <main>
         <section className={s.hero}>
           <div className={s.wrap}>
@@ -133,13 +146,24 @@ function Home() {
         <Results />
         <Community />
       </main>
-      <Directory />
     </>
   );
 }
 
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
-    <Home />
+    <Navigation />
+    <Suspense fallback={<p className={s.wrap}>Loading players…</p>}>
+      {page === "leaderboard.html" ? (
+        <Standings />
+      ) : page === "player.html" ? (
+        <Profile />
+      ) : page === "compare.html" ? (
+        <Compare />
+      ) : (
+        <Home />
+      )}
+    </Suspense>
+    <Directory />
   </QueryClientProvider>,
 );

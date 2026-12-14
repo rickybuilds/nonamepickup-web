@@ -1,0 +1,220 @@
+import { useState } from "react";
+import { ArrowLeftRight } from "lucide-react";
+import {
+  type Shared,
+  type Standing,
+  usePlayers,
+  useData,
+  profile,
+  query,
+  matches,
+  compare,
+  date,
+} from "./players";
+import { site } from "./feeds";
+import { Name, Failure } from "./PlayerUI";
+import h from "./home.module.css";
+import s from "./players.module.css";
+
+function Picker({
+  side,
+  players,
+  id,
+  other,
+  choose,
+}: {
+  side: string;
+  players: Standing[];
+  id: string;
+  other: string;
+  choose: (v: string) => void;
+}) {
+  const [term, set] = useState("");
+  const selected = players.find((p) => p.id === id);
+  if (selected)
+    return (
+      <div className={s.picked}>
+        <div>
+          <Name person={selected} />
+          <small>
+            {selected.hidden || selected.elo == null
+              ? "Elo private"
+              : selected.elo + " Elo"}{" "}
+            · {selected.games} games
+          </small>
+        </div>
+        <button onClick={() => choose("")}>Change</button>
+      </div>
+    );
+  const choices = players.filter((p) => p.id !== other && matches(p, term));
+  return (
+    <div className={s.picker}>
+      <input
+        type="search"
+        aria-label={side}
+        placeholder={side}
+        value={term}
+        onChange={(e) => set(e.target.value)}
+      />
+      {term.trim() ? (
+        <div className={s.choices}>
+          {choices.length ? (
+            choices.slice(0, 8).map((p) => (
+              <button
+                key={p.id}
+                onClick={() => {
+                  set("");
+                  choose(p.id);
+                }}
+              >
+                <span>{p.player}</span>
+                <small>{p.id.slice(-5)}</small>
+              </button>
+            ))
+          ) : (
+            <p>No matches.</p>
+          )}
+        </div>
+      ) : (
+        <select
+          aria-label={"Choose a player"}
+          value=""
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">Browse players</option>
+          {choices.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.player} · {p.id.slice(-5)}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+export default function Compare() {
+  const roster = usePlayers();
+  const [a, setA] = useState(query.get("p1") ?? ""),
+    [b, setB] = useState(query.get("p2") ?? "");
+  const ready = !!a && !!b && a !== b;
+  const { data, isError, refetch } = useData<Shared>(
+    "compare?" + new URLSearchParams({ p1: a, p2: b }),
+    ready,
+  );
+  function update(x: string, y: string) {
+    setA(x);
+    setB(y);
+    history.replaceState(null, "", compare(x, y));
+  }
+  const team = data?.stats.teammate,
+    vs = data?.stats.opponent;
+  return (
+    <main className={s.page}>
+      <div className={s.mast}>
+        <div className={h.wrap}>
+          <a className={h.label} href="leaderboard.html">
+            ← Leaderboard
+          </a>
+          <h1>
+            Compare <em>players</em>
+          </h1>
+        </div>
+      </div>
+      <div className={h.wrap}>
+        {roster.isError ? (
+          <Failure retry={roster.refetch} what="players" />
+        ) : roster.data ? (
+          <div className={s.duel}>
+            <Picker
+              side="Search first player"
+              players={roster.data.all}
+              id={a}
+              other={b}
+              choose={(v) => update(v, b)}
+            />
+            <button aria-label="Swap players" onClick={() => update(b, a)}>
+              <ArrowLeftRight size={22} />
+            </button>
+            <Picker
+              side="Search second player"
+              players={roster.data.all}
+              id={b}
+              other={a}
+              choose={(v) => update(a, v)}
+            />
+          </div>
+        ) : (
+          <p>Loading players…</p>
+        )}
+        {!ready ? (
+          <p>Choose two different players to see their shared history.</p>
+        ) : isError ? (
+          <Failure retry={refetch} what="shared matches" />
+        ) : data && team && vs ? (
+          <>
+            <div className={s.split}>
+              <section>
+                <h2>As teammates</h2>
+                <p>
+                  {team.gp} matches ·{" "}
+                  {team.w + team.l ? team.win_pct + "% wins" : "No decisions"}
+                </p>
+                <div className={s.figures}>
+                  <span>{team.w} wins</span>
+                  <span>{team.l} losses</span>
+                  <span>{team.t} ties</span>
+                </div>
+              </section>
+              <section>
+                <h2>Head to head</h2>
+                <p>
+                  {vs.gp} matches · {vs.t} ties
+                </p>
+                {[data.players.p1, data.players.p2].map((p, i) => (
+                  <a className={s.bar} key={p.id} href={profile(p.id)}>
+                    <b>{p.name}</b>
+                    <meter
+                      min={0}
+                      max={vs.gp || 1}
+                      value={i ? vs.p2_w : vs.p1_w}
+                    />
+                    <strong>
+                      {i ? vs.p2_w : vs.p1_w} wins{" "}
+                      {vs.p1_w + vs.p2_w > 0 && (
+                        <small>
+                          {i ? vs.p2_win_pct : vs.p1_win_pct}% decided
+                        </small>
+                      )}
+                    </strong>
+                  </a>
+                ))}
+              </section>
+            </div>
+            <h2>Shared matches</h2>
+            <p>
+              {data.matches.length} most recent of {data.count}
+            </p>
+            {data.matches.map((m) => (
+              <a
+                className={s.row}
+                key={m.id}
+                href={site + "/match.html?id=" + encodeURIComponent(m.id)}
+              >
+                <small>{date(m.created_at)}</small>
+                <b>{m.map_name}</b>
+                <span>{m.relation}</span>
+                <span>{m.result}</span>
+                <strong>
+                  <span className={s.blue}>{m.score_blue ?? "—"}</span> :{" "}
+                  <span className={s.red}>{m.score_red ?? "—"}</span>
+                </strong>
+              </a>
+            ))}
+          </>
+        ) : (
+          <p>Loading comparison…</p>
+        )}
+      </div>
+    </main>
+  );
+}

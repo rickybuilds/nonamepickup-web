@@ -1,0 +1,236 @@
+import { useState } from "react";
+import { type Game, useData, profile, date, signed, compare } from "./players";
+import { Failure } from "./PlayerUI";
+import { MapImage } from "./Results";
+import { site } from "./feeds";
+import s from "./players.module.css";
+
+function team(m: Game, id: string) {
+  return m.blueTeam.some((p) => p.id === id)
+    ? "BLUE"
+    : m.redTeam.some((p) => p.id === id)
+      ? "RED"
+      : null;
+}
+function outcome(m: Game, id: string) {
+  const side = team(m, id);
+  if (!side) return "—";
+  return m.winner === "TIE"
+    ? "T"
+    : !["BLUE", "RED"].includes(m.winner)
+      ? "—"
+      : m.winner === side
+        ? "W"
+        : "L";
+}
+type RecordRow = { name: string; id: string; W: number; L: number; T: number };
+function group(games: Game[], id: string, mode: "maps" | "against" | "with") {
+  const rows = new Map<string, RecordRow>();
+  for (const game of games) {
+    const result = outcome(game, id);
+    if (result === "—") continue;
+    const blue = team(game, id) === "BLUE";
+    const members =
+      mode === "maps"
+        ? [{ id: game.map_name, name: game.map_name }]
+        : blue === (mode === "with")
+          ? game.blueTeam
+          : game.redTeam;
+    for (const p of members) {
+      if (!p.id || p.id === id) continue;
+      const row = rows.get(p.id) ?? { ...p, W: 0, L: 0, T: 0 };
+      row[result]++;
+      rows.set(p.id, row);
+    }
+  }
+  return [...rows.values()].sort((a, b) =>
+    mode === "with"
+      ? b.W - a.W
+      : mode === "against"
+        ? b.L - a.L
+        : b.W + b.L + b.T - a.W - a.L - a.T,
+  );
+}
+function Activity({ games }: { games: Game[] }) {
+  const grid = Array.from({ length: 7 }, () => Array<number>(12).fill(0));
+  for (const game of games) {
+    const d = new Date(game.created_at * 1000);
+    if (Number.isFinite(+d)) grid[d.getDay()][Math.floor(d.getHours() / 2)]++;
+  }
+  const max = Math.max(...grid.flat(), 1);
+  return (
+    <>
+      <h2>Activity</h2>
+      <p>Matches by local start time · Two-hour intervals</p>
+      <div className={s.heat}>
+        <span />
+        {grid[0].map((_, i) => (
+          <small key={i}>{i * 2}</small>
+        ))}
+        {grid.map((cells, d) => (
+          <div key={d}>
+            <small>
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]}
+            </small>
+            {cells.map((n, i) => (
+              <span
+                key={i}
+                title={n + " matches"}
+                style={{
+                  background:
+                    "rgb(255 158 81 / " + (0.05 + (0.9 * n) / max) + ")",
+                }}
+              >
+                {n || ""}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+export function HistoryPanel({
+  id,
+  hidden,
+  tab,
+}: {
+  id: string;
+  hidden: boolean;
+  tab: number;
+}) {
+  const [term, search] = useState(""),
+    [limit, more] = useState(20);
+  const { data, isError, refetch } = useData<Game[]>(
+    "player/" +
+      encodeURIComponent(id) +
+      "/recent?limit=" +
+      (tab === 0 ? 15 : 5000),
+  );
+  if (!data)
+    return isError ? (
+      <Failure retry={refetch} what="match history" />
+    ) : (
+      <p>Loading matches…</p>
+    );
+  const games = data.filter((m) => m.status === "completed");
+  if (!games.length) return <p>No completed matches.</p>;
+  if (tab >= 2)
+    return (
+      <>
+        <p>
+          {games.length} completed matches · Records shown from this player’s
+          perspective
+        </p>
+        {tab === 2 && <Activity games={games} />}
+        <div className={tab === 3 ? s.split : ""}>
+          {(["maps", "with", "against"] as const)
+            .filter((k) => (tab === 2 ? k === "maps" : k !== "maps"))
+            .map((mode) => (
+              <section key={mode}>
+                <h2>
+                  {
+                    {
+                      maps: "Map records",
+                      with: "Most wins together",
+                      against: "Most losses against",
+                    }[mode]
+                  }
+                </h2>
+                <div className={s.between}>
+                  <small>{mode === "maps" ? "Map" : "Player"}</small>
+                  <small>W–L–T / Win rate</small>
+                </div>
+                {group(games, id, mode)
+                  .slice(0, mode === "maps" ? undefined : 20)
+                  .map((row) => (
+                    <div className={s.bar} key={row.id}>
+                      <a
+                        href={
+                          mode === "maps"
+                            ? site +
+                              "/map.html?map=" +
+                              encodeURIComponent(row.id)
+                            : profile(row.id)
+                        }
+                      >
+                        {mode === "maps" && <MapImage name={row.id} />}
+                        {row.name}
+                      </a>
+                      {mode === "maps" ? (
+                        <span />
+                      ) : (
+                        <a href={compare(id, row.id)}>Compare</a>
+                      )}
+                      <span>
+                        {row.W}–{row.L}–{row.T} ·{" "}
+                        {row.W + row.L
+                          ? Math.round((row.W * 100) / (row.W + row.L)) + "%"
+                          : "—"}
+                      </span>
+                    </div>
+                  ))}
+              </section>
+            ))}
+        </div>
+      </>
+    );
+  const filtered = games.filter((m) =>
+    [
+      m.map_name,
+      m.id,
+      m.server_name,
+      ...m.blueTeam.concat(m.redTeam).map((p) => p.name),
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(term.trim().toLowerCase()),
+  );
+  return (
+    <section>
+      <h2>{tab === 0 ? "Recent matches" : "Match history"}</h2>
+      {tab === 1 && (
+        <input
+          className={s.field}
+          aria-label="Filter match history"
+          placeholder="Player, map, server or match ID"
+          type="search"
+          value={term}
+          onChange={(e) => {
+            search(e.target.value);
+            more(20);
+          }}
+        />
+      )}
+      {filtered.slice(0, tab === 0 ? 5 : limit).map((m) => (
+        <a
+          className={s.row}
+          href={site + "/match.html?id=" + encodeURIComponent(m.id)}
+          key={m.id}
+        >
+          <small>{date(m.created_at)}</small>
+          <b>
+            <MapImage name={m.map_name} />
+            {m.map_name}
+          </b>
+          <span data-result={outcome(m, id)}>
+            {outcome(m, id)} {m.is_mvp ? "★ MVP" : ""}
+          </span>
+          <span>
+            <span className={s.blue}>{m.score_blue ?? "—"}</span> :{" "}
+            <span className={s.red}>{m.score_red ?? "—"}</span>
+          </span>
+          <strong>
+            {!hidden && m.after != null ? signed(m.delta) + " Elo" : ""}
+          </strong>
+        </a>
+      ))}
+      {!filtered.length && <p>No matching games.</p>}
+      {tab === 1 && filtered.length > limit && (
+        <button className={s.cta} onClick={() => more(limit + 30)}>
+          Show more · {filtered.length - limit} remaining
+        </button>
+      )}
+    </section>
+  );
+}

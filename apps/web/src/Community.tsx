@@ -14,7 +14,7 @@ import s from "./community.module.css";
 
 function Player({ person }: { person: Person }) {
   return person.id ? (
-    <a href={site + "/player.html?id=" + encodeURIComponent(person.id)}>
+    <a href={"player.html?id=" + encodeURIComponent(person.id)}>
       {person.player}
     </a>
   ) : (
@@ -321,7 +321,7 @@ export function Community() {
         <section>
           <div className={h.heading}>
             <h2>Community spotlight</h2>
-            <a href={site + "/leaderboard.html"}>
+            <a href="leaderboard.html">
               Players <ArrowRight size={16} />
             </a>
           </div>
@@ -376,7 +376,10 @@ export function Directory() {
         <h2>More from NoName</h2>
         <div>
           {links.map(([name, path]) => (
-            <a key={path} href={site + "/" + path}>
+            <a
+              key={path}
+              href={path === "compare.html" ? path : site + "/" + path}
+            >
               {name}
             </a>
           ))}

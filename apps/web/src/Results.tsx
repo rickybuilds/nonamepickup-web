@@ -47,7 +47,7 @@ function Report({ match }: { match: Match }) {
             {match[team === "blue" ? "blueTeam" : "redTeam"].map((player) => (
               <a
                 key={player.id}
-                href={site + "/player.html?id=" + encodeURIComponent(player.id)}
+                href={"player.html?id=" + encodeURIComponent(player.id)}
               >
                 {player.name}
               </a>

@@ -20,4 +20,10 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 - Built the isolated [web app](ARCHITECTURE.md) and [design system](DESIGN-SYSTEM.md). Added queue and live scores, activity windows, match search, team rosters, newswire, spotlight, Elo changes, MVPs, map rankings, legends, daily records and a directory. Existing pages and the backend remain in place.
 - TypeScript and Vite built successfully with third-party module directive warnings. Reviewed desktop and phone layouts with public data. No automated tests run under repository instructions.
 
-Next on the [roadmap](ROADMAP.md) is player search, rankings and profiles. Read [decisions](DECISIONS.md) before working on identity or Elo.
+## Phase 3 · Player pages
+
+- Added searchable standings, a shareable profile and two-player comparisons. Homepage links now enter the V3 player pages. Matches, maps and speedruns still open the established pages.
+- Built at both / and /v3/. Reviewed desktop and mobile layouts with public data. The production web server was not changed. No tests run under repository instructions.
+- The V3 event tab provides summary data, aliases, role time, rivals, filters and a paged log. Keep the classic profile link available for the original detailed breakdowns. Before cutover review data parity, including empty history, linked IDs, restricted ratings, unclassified events and the 5,000-row ceiling.
+
+Next on the [roadmap](ROADMAP.md) is the archive, match detail and map pages.

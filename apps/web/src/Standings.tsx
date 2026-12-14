@@ -1,0 +1,278 @@
+import { useState } from "react";
+import { ArrowDownUp, ArrowLeftRight, Search } from "lucide-react";
+import {
+  matches,
+  compare,
+  profile,
+  signed,
+  usePlayers,
+  type Standing,
+} from "./players";
+import { Avatar, Failure, Line, Name, useSupporters } from "./PlayerUI";
+import h from "./home.module.css";
+import s from "./players.module.css";
+
+const medals = import.meta.glob<string>(
+  "../../../assets/images/icons/webp/nn-rank-*.webp",
+  { eager: true, import: "default" },
+);
+const rate = (p: Standing) =>
+  p.wins + p.losses ? Math.round((p.wins * 100) / (p.wins + p.losses)) : null;
+const sorts = {
+  Elo: (p: Standing) => p.elo,
+  Trend: (p: Standing) => (p.elo_trend.length ? p.elo_delta_recent : null),
+  Games: (p: Standing) => p.games,
+  "Win %": (p: Standing) => (p.is_active ? rate(p) : null),
+};
+type Sort = keyof typeof sorts;
+export default function Standings() {
+  const { data, isError, refetch } = usePlayers();
+  const supporters = useSupporters();
+  const [term, search] = useState("");
+  const [active, toggle] = useState(false);
+  const [sort, order] = useState<Sort>("Elo");
+  const [desc, reverse] = useState(true);
+  const rows = data?.ranked ?? [];
+  const filtered = rows
+    .filter((p) => matches(p, term) && (!active || p.is_active))
+    .sort((a, b) => {
+      const val = sorts[sort],
+        x = val(a),
+        y = val(b);
+      return x == null
+        ? Number(y != null)
+        : y == null
+          ? -1
+          : desc
+            ? y - x
+            : x - y;
+    });
+  const others = term.trim()
+    ? (data?.all.filter(
+        (p) =>
+          !data.ranks.has(p.id) && matches(p, term) && (!active || p.is_active),
+      ) ?? [])
+    : [];
+  const playing = rows.filter((p) => p.is_active);
+  const highlights = [
+    {
+      label: "Best active win %",
+      p: playing
+        .filter((p) => rate(p) != null)
+        .sort((a, b) => rate(b)! - rate(a)! || b.games - a.games)[0],
+      value: (p: Standing) => rate(p) + "%",
+    },
+    {
+      label: "Wins · active",
+      p: [...playing].sort((a, b) => b.wins - a.wins)[0],
+      value: (p: Standing) => p.wins,
+    },
+    {
+      label: "Most games",
+      p: [...rows].sort((a, b) => b.games - a.games)[0],
+      value: (p: Standing) => p.games,
+    },
+  ];
+  function heading(key: Sort) {
+    return (
+      <th
+        aria-sort={sort === key ? (desc ? "descending" : "ascending") : "none"}
+      >
+        <button
+          onClick={() => {
+            reverse(sort === key ? !desc : true);
+            order(key);
+          }}
+        >
+          {key} {sort === key ? desc ? "↓" : "↑" : <ArrowDownUp size={12} />}
+        </button>
+      </th>
+    );
+  }
+  return (
+    <main className={s.page}>
+      <div className={s.mast}>
+        <div className={h.wrap}>
+          <div className={h.label}>Players / All time</div>
+          <div className={s.between}>
+            <h1>
+              Elo <em>leaderboard</em>
+            </h1>
+            <a className={s.cta} href="compare.html">
+              <ArrowLeftRight size={16} /> Compare players
+            </a>
+          </div>
+          <p>
+            {data && rows.length + " ranked players · "}10+ matches · Public Elo
+          </p>
+        </div>
+      </div>
+      <div className={h.wrap}>
+        {isError ? (
+          <Failure retry={refetch} what="the standings" />
+        ) : !data ? (
+          <p>Loading standings…</p>
+        ) : (
+          <>
+            <section className={s.stage} aria-label="Elo leaders">
+              <div className={s.podium}>
+                {rows.slice(0, 3).map((p, i) => (
+                  <a key={p.id} href={profile(p.id)}>
+                    <img
+                      className={s.medal}
+                      src={
+                        medals[
+                          "../../../assets/images/icons/webp/nn-rank-" +
+                            (i + 1) +
+                            ".webp"
+                        ]
+                      }
+                      alt=""
+                    />
+                    <Avatar person={p} name={p.player} />
+                    <span className={s.place}>#{i + 1}</span>
+                    <b>{p.player}</b>
+                    <strong>
+                      {p.elo} <small>Elo</small>
+                    </strong>
+                    <small>
+                      {p.games} games ·{" "}
+                      {p.is_active && rate(p) != null
+                        ? rate(p) + "% wins"
+                        : p.is_active
+                          ? "—"
+                          : "Inactive"}
+                    </small>
+                  </a>
+                ))}
+              </div>
+              <div className={s.highlights}>
+                <h2>Ranked highlights</h2>
+                {highlights.map(
+                  ({ label, p, value }) =>
+                    p && (
+                      <a key={label} href={profile(p.id)}>
+                        <small>{label}</small>
+                        <b>{p.player}</b>
+                        <strong>{value(p)}</strong>
+                      </a>
+                    ),
+                )}
+              </div>
+            </section>
+            <div className={s.tools}>
+              <label className={h.search}>
+                <Search size={18} />
+                <input
+                  type="search"
+                  placeholder="Find a player, Steam name or ID"
+                  aria-label="Search all players"
+                  value={term}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={(e) => toggle(e.target.checked)}
+                />{" "}
+                Active only
+              </label>
+              <small>{filtered.length} ranked</small>
+            </div>
+            {others.length > 0 && (
+              <section className={s.other}>
+                <small>Outside the standings</small>
+                {others.map((p) => (
+                  <Name key={p.id} person={p} />
+                ))}
+              </section>
+            )}
+            <div className={s.scroll}>
+              <table className={s.board}>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Player</th>
+                    {heading("Elo")}
+                    {heading("Trend")}
+                    {heading("Games")}
+                    {heading("Win %")}
+                    <th>W–L–T</th>
+                    <th>Last 10</th>
+                    <th>Compare</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((p) => (
+                    <tr key={p.id}>
+                      <td>{data.ranks.get(p.id)}</td>
+                      <td>
+                        <Name person={p} support={supporters?.has(p.id)} />
+                      </td>
+                      <td>
+                        <strong>{p.elo}</strong>
+                      </td>
+                      <td>
+                        {p.elo_trend.length ? (
+                          <span
+                            className={s.trend}
+                            data-down={(p.elo_delta_recent ?? 0) < 0}
+                          >
+                            <Line values={p.elo_trend} />
+                            {signed(p.elo_delta_recent)}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td>{p.games}</td>
+                      {p.is_active ? (
+                        <>
+                          <td>{rate(p) == null ? "—" : rate(p) + "%"}</td>
+                          <td>{p.record}</td>
+                          <td>
+                            <div className={s.form}>
+                              {[...p.recent_form].reverse().map((f, i) => (
+                                <span
+                                  key={i}
+                                  data-result={f.result}
+                                  title={f.is_mvp ? "MVP" : undefined}
+                                >
+                                  {f.result}
+                                  {f.is_mvp && <sup>★</sup>}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                        </>
+                      ) : (
+                        <td colSpan={3}>
+                          <small>Inactive</small>
+                        </td>
+                      )}
+                      <td>
+                        <a
+                          aria-label={"Compare " + p.player}
+                          href={compare(p.id)}
+                        >
+                          <ArrowLeftRight size={16} />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!filtered.length && <p>No ranked players match these filters.</p>}
+            <p>
+              Active players have played in the last 30 days. Trends cover up to
+              20 games. Win rate excludes ties. Latest result first. ★ MVP
+            </p>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

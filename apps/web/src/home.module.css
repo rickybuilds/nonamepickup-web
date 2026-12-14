@@ -195,12 +195,12 @@ h3 {
 .search:focus-within {
   border-color: var(--accent);
 }
-input {
+.search input {
   width: 100%;
   padding: 11px 0;
   caret-color: var(--accent);
 }
-input:focus-visible {
+.search input:focus-visible {
   outline: none;
 }
 input::placeholder {

@@ -12,10 +12,15 @@ const feed = {
   },
 };
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      input: ["index.html", "leaderboard.html", "player.html", "compare.html"],
+    },
+  },
   server: {
     fs: { allow: [".", "../../assets/images"] },
     proxy: {
-      "^/api/(queue|matches|home|stats/(players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
+      "^/api/(leaderboard|compare|supporters|player/[^/?]+/(v3|recent|granular|granular/events)|queue|matches|home|stats/(players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
         feed,
     },
   },
