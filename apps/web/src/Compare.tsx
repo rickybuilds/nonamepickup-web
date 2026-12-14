@@ -11,7 +11,7 @@ import {
   compare,
   date,
 } from "./players";
-import { site } from "./feeds";
+
 import { Name, Failure } from "./PlayerUI";
 import h from "./home.module.css";
 import s from "./players.module.css";
@@ -198,7 +198,7 @@ export default function Compare() {
               <a
                 className={s.row}
                 key={m.id}
-                href={site + "/match.html?id=" + encodeURIComponent(m.id)}
+                href={"match.html?id=" + encodeURIComponent(m.id)}
               >
                 <small>{date(m.created_at)}</small>
                 <b>{m.map_name}</b>

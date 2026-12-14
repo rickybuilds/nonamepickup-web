@@ -1,8 +1,21 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type Identity, type Standing, profile } from "./players";
-import { Heart } from "lucide-react";
+
 import s from "./players.module.css";
+
+export function Gem() {
+  return (
+    <span
+      title="Server Supporter"
+      aria-label="Server supporter"
+      role="img"
+      className={s.gem}
+    >
+      💎
+    </span>
+  );
+}
 
 export function Avatar({ person, name }: { person?: Identity; name: string }) {
   const [failed, setFailed] = useState("");
@@ -46,9 +59,7 @@ export function Name({
     <a className={s.name} href={profile(person.id)}>
       <Avatar person={person} name={person.player} />
       <strong>{person.player}</strong>
-      {support && (
-        <Heart aria-label="Supporter" size={13} fill="currentColor" />
-      )}
+      {support && <Gem />}
     </a>
   );
 }

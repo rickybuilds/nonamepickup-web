@@ -13,4 +13,4 @@
 | 8 · Services | Consolidate shared backend logic | Document clients of each changed contract including Discord |
 | 9 · Release | Explicitly authorized production cutover | Review redirects, backups, rollback, performance and parity first |
 
-The preview now includes phases 0–3. Phase 4 covers matches and maps. Keep legacy pages available until release review. Production-only checks are listed in [the audit](AUDIT.md).
+The preview now includes phases 0–4. Phase 5 covers ratings, MVP and analytics. Keep legacy pages available until release review. Production-only checks are listed in [the audit](AUDIT.md).

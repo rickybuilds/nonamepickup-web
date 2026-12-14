@@ -8,7 +8,7 @@ import {
   usePlayers,
   type Standing,
 } from "./players";
-import { Avatar, Failure, Line, Name, useSupporters } from "./PlayerUI";
+import { Gem, Avatar, Failure, Line, Name, useSupporters } from "./PlayerUI";
 import h from "./home.module.css";
 import s from "./players.module.css";
 
@@ -131,7 +131,9 @@ export default function Standings() {
                     />
                     <Avatar person={p} name={p.player} />
                     <span className={s.place}>#{i + 1}</span>
-                    <b>{p.player}</b>
+                    <b>
+                      {p.player} {supporters?.has(p.id) && <Gem />}
+                    </b>
                     <strong>
                       {p.elo} <small>Elo</small>
                     </strong>
@@ -153,7 +155,9 @@ export default function Standings() {
                     p && (
                       <a key={label} href={profile(p.id)}>
                         <small>{label}</small>
-                        <b>{p.player}</b>
+                        <b>
+                          {p.player} {supporters?.has(p.id) && <Gem />}
+                        </b>
                         <strong>{value(p)}</strong>
                       </a>
                     ),
@@ -185,7 +189,7 @@ export default function Standings() {
               <section className={s.other}>
                 <small>Outside the standings</small>
                 {others.map((p) => (
-                  <Name key={p.id} person={p} />
+                  <Name key={p.id} person={p} support={supporters?.has(p.id)} />
                 ))}
               </section>
             )}

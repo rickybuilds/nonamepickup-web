@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, ArrowUpRight, Heart } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight } from "lucide-react";
 import {
   type PlayerData,
   type Point,
@@ -10,7 +10,7 @@ import {
   date,
   compare,
 } from "./players";
-import { Avatar, Failure, useSupporters } from "./PlayerUI";
+import { Gem, Avatar, Failure, useSupporters } from "./PlayerUI";
 import { HistoryPanel } from "./HistoryPanel";
 import { Events } from "./Events";
 import { site } from "./feeds";
@@ -268,10 +268,7 @@ export default function Profile() {
             <Avatar person={p} name={p.name} />
             <div>
               <h1>
-                {p.name}{" "}
-                {support?.has(id) && (
-                  <Heart aria-label="Supporter" size={20} fill="currentColor" />
-                )}
+                {p.name} {support?.has(id) && <Gem />}
               </h1>
               <small>
                 {r.is_active ? "Active" : "Inactive"} · Last match{" "}

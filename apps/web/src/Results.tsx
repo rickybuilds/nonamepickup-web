@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, ChevronRight, Search } from "lucide-react";
-import { type Match, site, useResults } from "./feeds";
+import { type Match, useResults } from "./feeds";
 import s from "./home.module.css";
 
 const maps = import.meta.glob<string>("../../../assets/images/maps/*.webp", {
@@ -57,7 +57,7 @@ function Report({ match }: { match: Match }) {
       </div>
       <a
         className={s.action}
-        href={site + "/match.html?id=" + encodeURIComponent(match.id)}
+        href={"match.html?id=" + encodeURIComponent(match.id)}
       >
         Full match report <ArrowRight size={18} />
       </a>
@@ -84,7 +84,7 @@ export function Results() {
     <section className={s.wrap}>
       <div className={s.heading}>
         <h2>Recent matches</h2>
-        <a href={site + "/matches.html"}>
+        <a href={"matches.html"}>
           All matches <ArrowRight size={16} />
         </a>
       </div>

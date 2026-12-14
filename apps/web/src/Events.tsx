@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useData } from "./players";
 import { Failure } from "./PlayerUI";
-import { site } from "./feeds";
+
 import s from "./players.module.css";
 
 type Detail = {
@@ -138,7 +138,7 @@ export function Events({ path }: { path: string }) {
               <a
                 className={s.row}
                 key={e.id}
-                href={site + "/match.html?id=" + encodeURIComponent(e.matchId)}
+                href={"match.html?id=" + encodeURIComponent(e.matchId)}
               >
                 <small>{e.matchId}</small>
                 <b>{e.map}</b>

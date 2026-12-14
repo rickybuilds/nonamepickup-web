@@ -21,8 +21,7 @@ function Player({ person }: { person: Person }) {
     <span>{person.player}</span>
   );
 }
-const mapLink = (map: string) =>
-  site + "/map.html?map=" + encodeURIComponent(map);
+const mapLink = (map: string) => "map.html?map=" + encodeURIComponent(map);
 const signed = (n: number) => (n > 0 ? "+" : "") + n.toLocaleString();
 const periods = {
   "1d": "24 hours",
@@ -360,6 +359,7 @@ export function Community() {
 }
 
 const links = [
+  ["Map directory", "map.html"],
   ["Compare players", "compare.html"],
   ["Defense IQ", "defense-iq.html"],
   ["Missed votes", "kicked.html"],
@@ -378,7 +378,11 @@ export function Directory() {
           {links.map(([name, path]) => (
             <a
               key={path}
-              href={path === "compare.html" ? path : site + "/" + path}
+              href={
+                ["compare.html", "map.html"].includes(path)
+                  ? path
+                  : site + "/" + path
+              }
             >
               {name}
             </a>

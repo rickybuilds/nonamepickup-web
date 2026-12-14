@@ -13,10 +13,16 @@ LiveBoard.tsx combines the queue snapshot and pending results. Results.tsx keeps
 
 ## Player pages
 
-Vite builds four HTML entries sharing main.tsx. Relative leaderboard.html, player.html?id= and compare.html?p1=&p2= links stay under the selected base path. The player screens load in separate chunks. Query state is shared within a page and recreated on navigation.
+Vite builds seven HTML entries sharing main.tsx. Relative leaderboard.html, player.html?id= and compare.html?p1=&p2= links stay under the selected base path. The player screens load in separate chunks. Query state is shared within a page and recreated on navigation.
 
 - players.ts reads /api/leaderboard?limit=2000&days=0. Compute the same visible ranks on both pages after filtering hidden Elo and fewer than ten games. Preserve ties in API order. Search the full response by player name, Discord ID, primary Steam name or Steam ID. Search never reassigns rank. The server supplies 30-day activity and trend history. Inactive standings omit win rate, form and record.
 - Profile.tsx consumes /api/player/:id/v3. Trust server aggregation across linked Steam accounts. Suppress peak, changes and history whenever ratings.hidden is true. Do not use the API profile rank, which includes players below ten games.
 - HistoryPanel.tsx reads /recent?limit=15 for the overview and requests up to 5,000 rows for the extended views. Exclude admin adjustments from game records. Missing team membership stays unresolved and is excluded from group results. Count games by local start time. Order teammates by shared wins and opponents by losses against them. Win percentages exclude ties.
 - Events.tsx requests /granular and /granular/events when the event view is open. The event log uses 20-row offset pages. Filters are exact server values. Imported data coverage can differ from rated match totals.
 - Compare.tsx uses /api/compare with two distinct text IDs. The server provides lifetime shared totals separately from the last 25 shared matches. /api/supporters has its own envelope.
+
+## Matches and maps
+
+- matches.html loads 20 matches per page. Search, filtering and alternate sorts fetch the full archive in batches of up to 5,000. The URL stores the filters and page.
+- match.html?id= uses /api/match/:id. Roster links use player IDs. Game logs show recorded names separately. The playback viewer stays on the main site.
+- map.html lists maps from /api/mapaverages. map.html?map= requests player records and up to 5,000 matches per map. The existing /assets/js/map-flag-deaths.js viewer loads on demand.

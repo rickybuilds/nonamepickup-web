@@ -26,4 +26,9 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 - Built at both / and /v3/. Reviewed desktop and mobile layouts with public data. The production web server was not changed. No tests run under repository instructions.
 - The V3 event tab provides summary data, aliases, role time, rivals, filters and a paged log. Keep the classic profile link available for the original detailed breakdowns. Before cutover review data parity, including empty history, linked IDs, restricted ratings, unclassified events and the 5,000-row ceiling.
 
-Next on the [roadmap](ROADMAP.md) is the archive, match detail and map pages.
+## Phase 4 · Matches and maps
+
+- Added the searchable match archive, game reports with round stats and capture timelines, and a map directory with player records and rivalries.
+- Restored the 💎 supporter badge. Linked the new pages from home and player views. Replay links and map layers use the existing viewers.
+
+Next on the [roadmap](ROADMAP.md) is Phase 5 covering ratings, MVP and analytics.

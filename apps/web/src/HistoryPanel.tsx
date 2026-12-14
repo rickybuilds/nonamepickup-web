@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type Game, useData, profile, date, signed, compare } from "./players";
 import { Failure } from "./PlayerUI";
 import { MapImage } from "./Results";
-import { site } from "./feeds";
+
 import s from "./players.module.css";
 
 function team(m: Game, id: string) {
@@ -148,9 +148,7 @@ export function HistoryPanel({
                       <a
                         href={
                           mode === "maps"
-                            ? site +
-                              "/map.html?map=" +
-                              encodeURIComponent(row.id)
+                            ? "map.html?map=" + encodeURIComponent(row.id)
                             : profile(row.id)
                         }
                       >
@@ -205,7 +203,7 @@ export function HistoryPanel({
       {filtered.slice(0, tab === 0 ? 5 : limit).map((m) => (
         <a
           className={s.row}
-          href={site + "/match.html?id=" + encodeURIComponent(m.id)}
+          href={"match.html?id=" + encodeURIComponent(m.id)}
           key={m.id}
         >
           <small>{date(m.created_at)}</small>
