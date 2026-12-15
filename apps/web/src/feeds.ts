@@ -1,14 +1,43 @@
 import { useQuery } from "@tanstack/react-query";
 
 export const site = "https://nonamepickup.servehalflife.com";
-type Player = { id: string; name: string };
+export type Player = { id: string; name: string };
 type Queue = {
   count: number;
   max: number;
   players: Player[];
   liveMatches: Live[];
 };
-export type Live = {
+type LivePlayer =
+  | string
+  | {
+      id?: string;
+      discord_id?: string;
+      player_id?: string;
+      name?: string;
+      player?: string;
+      display_name?: string;
+    };
+type Sides = Partial<Record<"blue" | "red" | "team1" | "team2", LivePlayer[]>>;
+type Capture = {
+  player?: string;
+  text?: string;
+  scoreValue?: number;
+  teamLabel?: string;
+  ts?: number;
+  capNumber?: number;
+};
+export type Live = Sides & {
+  active?: boolean;
+  updated_at?: number;
+  blueTeam?: LivePlayer[];
+  redTeam?: LivePlayer[];
+  teams?: Sides;
+  rosters?: Sides;
+  players?: LivePlayer[];
+  events?: Capture[];
+  lastCap?: Capture;
+  liveCaps?: number;
   match_id?: string;
   map?: string;
   serverKey?: string;
@@ -40,11 +69,11 @@ export async function read<T>(url: string, signal: AbortSignal): Promise<T> {
   return body;
 }
 
-export function useQueue() {
+export function useQueue(interval = 15000) {
   return useQuery({
     queryKey: ["queue"],
     queryFn: ({ signal }) => read<Queue>("/api/queue", signal),
-    refetchInterval: 15000,
+    refetchInterval: interval,
   });
 }
 
@@ -57,16 +86,16 @@ export function useResults() {
   });
 }
 
-export function usePending() {
+export function usePending(interval = 30000) {
   return useQuery({
     queryKey: ["recent-with-live"],
     queryFn: async ({ signal }) =>
       (
         await read<{ data: Match[] }>(
-          "/api/matches?limit=20&includePending=1",
+          "/api/matches?limit=50&includePending=1",
           signal,
         )
       ).data.filter((row) => row.status === "in_progress"),
-    refetchInterval: 30000,
+    refetchInterval: interval,
   });
 }

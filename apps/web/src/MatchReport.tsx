@@ -1,3 +1,4 @@
+import { sessions, waiting } from "./liveData";
 import Dashboard from "./Dashboard";
 import { usePlayers, matches, profile, query } from "./players";
 import { useState, useEffect } from "react";
@@ -25,38 +26,12 @@ function clock(t: number) {
 function QueueNotice() {
   const { data } = useQueue();
   if (!data) return null;
-  const active = new Set<string>();
-  function collect(value: unknown) {
-    if (Array.isArray(value)) {
-      value.forEach(collect);
-      return;
-    }
-    if (!value || typeof value !== "object") return;
-    for (const [key, id] of Object.entries(value)) {
-      if (["id", "discord_id", "player_id"].includes(key) && id != null)
-        active.add(String(id));
-    }
-  }
-  for (const live of data.liveMatches ?? []) {
-    for (const [key, value] of Object.entries(live)) {
-      if (
-        [
-          "blue",
-          "red",
-          "team1",
-          "team2",
-          "blueTeam",
-          "redTeam",
-          "players",
-        ].includes(key)
-      )
-        collect(value);
-      if (key === "rosters" && value) Object.values(value).forEach(collect);
-    }
-  }
-  const ready = data.players.filter((p) => !active.has(String(p.id))).length;
+  const ready = waiting(
+    data.players,
+    sessions(data.liveMatches ?? [], []),
+  ).length;
   return ready >= 5 ? (
-    <a className="report-alert" href={site + "/live.html"}>
+    <a className="report-alert" href="live.html">
       <b>🔥 Queue heating up</b>
       {ready}/{data.max} players ready
     </a>
@@ -188,7 +163,14 @@ export default function MatchReport() {
           </div>
           <div className={p.links}>
             {m.status === "in_progress" && (
-              <a href={site + "/live.html"}>Watch live ↗</a>
+              <a href={"live.html?match=" + encodeURIComponent(m.id)}>
+                Watch live →
+              </a>
+            )}
+            {m.status === "completed" && (
+              <a href={"round-playback.html?match=" + encodeURIComponent(m.id)}>
+                Round playback →
+              </a>
             )}
             <a href={"mvp-breakdown.html?id=" + encodeURIComponent(m.id)}>
               MVP breakdown →

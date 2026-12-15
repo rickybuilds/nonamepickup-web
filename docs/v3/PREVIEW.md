@@ -19,7 +19,7 @@ Run this from any directory as the user who created the clone. The script checks
 bash "$HOME/noname-v3/scripts/publish-v3.sh" --update
 ```
 
-Open [the preview](https://nonamepickup.servehalflife.com/v3/). Anyone who can access that URL can see it. The production homepage stays at /. A pull alone updates source only. Publishing builds into dist-v3, copies the hashed assets first and switches leaderboard.html, player.html, compare.html, matches.html, match.html, map.html, analytics.html and mvp-breakdown.html before index.html. It preserves older assets for cached pages. The local development and preview commands still use /.
+Open [the preview](https://nonamepickup.servehalflife.com/v3/). Anyone who can access that URL can see it. The production homepage stays at /. A pull alone updates source only. Publishing builds into dist-v3, copies the hashed assets first and switches leaderboard.html, player.html, compare.html, matches.html, match.html, map.html, analytics.html, mvp-breakdown.html, live.html and round-playback.html before index.html. It preserves older assets for cached pages. The local development and preview commands still use /.
 
 If the script reports an existing unmanaged directory, inspect that path before proceeding. If the URL returns the existing homepage or a 404 after publication, check the active Nginx root, index and location rules for /v3/ before changing the site configuration. No service restart is part of this publication.
 
@@ -32,3 +32,5 @@ Use the same update command to publish [the archive](https://nonamepickup.serveh
 ## Analysis
 
 The update command publishes [analytics](https://nonamepickup.servehalflife.com/v3/analytics.html), [capture ratings](https://nonamepickup.servehalflife.com/v3/analytics.html#capture-ratings), [defense ratings](https://nonamepickup.servehalflife.com/v3/analytics.html#defense-ratings) and [MVP breakdowns](https://nonamepickup.servehalflife.com/v3/mvp-breakdown.html?id=PKZCKG).
+
+The same update publishes [Watch live](https://nonamepickup.servehalflife.com/v3/live.html) and [Recorded pickups](https://nonamepickup.servehalflife.com/v3/round-playback.html). Open [2NNEMT round 1](https://nonamepickup.servehalflife.com/v3/round-playback.html?match=2NNEMT&round=1) for a recorded example.

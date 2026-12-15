@@ -41,4 +41,10 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 - Restored the eight original dashboard views, including filtered CSV, full JSON, class playtime, building details and recorded Map Vision playback. Removed the duplicate rating list, capture timeline and scoreboard below the dashboard. Player / Class shows the full-match Elo change next to each name when public.
 - Compared 2NNEMT against the original. The 29:58 match shows 261 and 227 kills, 43,732 and 39,850 damage and a 100–80 score. The scoreboard docks outside the replay area by default. Layers includes the option to float it again.
 
-Phase 6 on the [roadmap](ROADMAP.md) covers spectating.
+## Phase 6 · Spectating
+
+- Added live.html for GameWatchParty, live scores, captures, rosters and the waiting queue. The player loads on request. The broadcast is shared across scoreboards.
+- Added round-playback.html with recent matches, round availability and match ID lookup. The standalone viewer shares the report's Map Vision renderer.
+- Reviewed the active siege match GFMMDQ and the GameWatchParty embed locally. Reviewed 2NNEMT round 1 on desktop and mobile. Multiple simultaneous matches still need review.
+
+Phase 7 on the [roadmap](ROADMAP.md) covers speedruns, predictions and league integration.

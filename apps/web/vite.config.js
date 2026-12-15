@@ -22,6 +22,8 @@ export default defineConfig({
         "matches.html",
         "match.html",
         "map.html",
+        "live.html",
+        "round-playback.html",
         "analytics.html",
         "mvp-breakdown.html",
       ],

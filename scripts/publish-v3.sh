@@ -43,7 +43,7 @@ if (( EUID != 0 )); then admin=(sudo); fi
 "${admin[@]}" install -d -m 755 "$target" "$target/assets"
 "${admin[@]}" install -m 644 /dev/null "$target/.noname-v3"
 "${admin[@]}" install -m 644 dist-v3/assets/* "$target/assets/"
-for page in leaderboard player compare matches match map analytics mvp-breakdown index; do
+for page in leaderboard player compare matches match map analytics mvp-breakdown live round-playback index; do
   "${admin[@]}" install -m 644 "dist-v3/$page.html" "$target/$page.html.next"
   "${admin[@]}" mv -fT "$target/$page.html.next" "$target/$page.html"
 done

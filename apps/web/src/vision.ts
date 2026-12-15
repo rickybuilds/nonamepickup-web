@@ -1,5 +1,9 @@
 // Keep the replay renderer in charge of coordinates, timing and player selection.
-export function prepareVision(host: HTMLElement, compare: HTMLAnchorElement) {
+export function prepareVision(
+  host: HTMLElement,
+  compare: HTMLAnchorElement,
+  scroll = true,
+) {
   const find = (selector: string) => host.querySelector<HTMLElement>(selector)!;
   const toolbar = find(".playback-toolbar");
   const layers = find(".stage-tools");
@@ -60,5 +64,5 @@ export function prepareVision(host: HTMLElement, compare: HTMLAnchorElement) {
       update();
     }
   };
-  host.scrollIntoView({ block: "start" });
+  if (scroll) host.scrollIntoView({ block: "start" });
 }

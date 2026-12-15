@@ -4,6 +4,9 @@
 // summed from round records only when every recorded round is present.
 // The classic page provides globals. V3 passes its own identity and rendering helpers.
 window.matchDashboard = {
+  replay(host,match,round,helpers) {
+    return createDashboard(helpers).replay(host,match,round);
+  },
   mount(root, match, helpers) {
     const api = helpers || {
       ...window.nnHelpers, findStatsForPlayer, roundRowMatchesPlayer, playerKeys,
@@ -253,6 +256,38 @@ function createDashboard({
     return panel("Downloads & Match Sources",`<div class="analytics-download-links"><button type="button" data-export="json">Match data · JSON ↓</button><button type="button" data-export="csv">Player statistics · CSV ↓</button>${data.match.hampalyzer_url?`<a href="${attr(data.match.hampalyzer_url)}" target="_blank" rel="noopener noreferrer">Hampalyzer ↗</a>`:""}${data.match.tfcstats_url?`<a href="${attr(data.match.tfcstats_url)}" target="_blank" rel="noopener noreferrer">TFCStats ↗</a>`:""}</div><div data-replay-links></div>`,"JSON contains the full API response; CSV uses the current team and round selection.",true);
   }
 
+  function mountVision(host,data,matchId,roundFilter,scroll) {
+    host.innerHTML=window.nnRoundPlayback.markup();
+    const compareLink=document.createElement("a");
+    compareLink.className="map-vision-compare-link";
+    compareLink.href=classicSite+"/map-vision-compare.html?a="+encodeURIComponent(matchId);
+    compareLink.textContent="Compare matches (prototype)";
+    host.before(compareLink);
+    prepareVision?.(host, compareLink, scroll);
+    const pace=flagPaceRounds(data),round=pace.rounds.find(r=>r.id===Number(roundFilter));
+    const scoreboard=round?{
+      duration:round.duration,
+      tracks:data.teams.map(team=>{
+        const scoreKey=team.color==="blue"?"team1_score":"team2_score";
+        const attacking=data.rounds.filter(r=>capTeamClass(r.offense_team)===team.color);
+        // Older records may lack side metadata. Use a unique scoring round
+        // as evidence, never assume Team 1 attacks first or is in-game blue.
+        const scoring=data.rounds.filter(r=>num(r[scoreKey])>0||pace.rounds.some(p=>p.id===Number(r.round_num)&&p.events.some(e=>capTeamClass(e.team)===team.color)));
+        const source=attacking.length===1?attacking[0]:attacking.length===0&&scoring.length===1?scoring[0]:null;
+        const timeline=source&&pace.rounds.find(r=>r.id===Number(source.round_num));
+        const earlier=source?data.rounds.filter(r=>Number(r.round_num)<Number(source.round_num)):[];
+        return {
+          label:team.label,round:timeline?.id??null,
+          events:timeline?timeline.events.filter(e=>capTeamClass(e.team)===team.color):[],
+          finalScore:source?num(source[scoreKey]):null,
+          previousScore:earlier.length?sum(earlier,scoreKey):0,
+          playerIds:team.players.flatMap(p=>playerKeys(p.player,p.stats))
+        };
+      })
+    }:null;
+    return window.nnRoundPlayback.mount(host,{matchId,round:Number(roundFilter),updateUrl:false,scoreboard,expanded:!!prepareVision});
+  }
+
   function mount(root,match) {
     root.mapVisionCleanup?.();
     const lifecycle=new AbortController();let playback=null;
@@ -305,35 +340,7 @@ function createDashboard({
       if(active==="vision"){
         content.innerHTML='<section class="analytics-panel analytics-wide map-vision-panel"><div data-map-vision-player></div></section>';
         const host=content.querySelector('[data-map-vision-player]');
-        host.innerHTML=window.nnRoundPlayback.markup();
-        const compareLink=document.createElement("a");
-        compareLink.className="map-vision-compare-link";
-        compareLink.href=classicSite+"/map-vision-compare.html?a="+encodeURIComponent(matchId);
-        compareLink.textContent="Compare matches (prototype)";
-        host.before(compareLink);
-        prepareVision?.(host, compareLink);
-        const pace=flagPaceRounds(data),round=pace.rounds.find(r=>r.id===Number(roundFilter));
-        const scoreboard=round?{
-          duration:round.duration,
-          tracks:data.teams.map(team=>{
-            const scoreKey=team.color==="blue"?"team1_score":"team2_score";
-            const attacking=data.rounds.filter(r=>capTeamClass(r.offense_team)===team.color);
-            // Older records may lack side metadata. Use a unique scoring round
-            // as evidence, never assume Team 1 attacks first or is in-game blue.
-            const scoring=data.rounds.filter(r=>num(r[scoreKey])>0||pace.rounds.some(p=>p.id===Number(r.round_num)&&p.events.some(e=>capTeamClass(e.team)===team.color)));
-            const source=attacking.length===1?attacking[0]:attacking.length===0&&scoring.length===1?scoring[0]:null;
-            const timeline=source&&pace.rounds.find(r=>r.id===Number(source.round_num));
-            const earlier=source?data.rounds.filter(r=>Number(r.round_num)<Number(source.round_num)):[];
-            return {
-              label:team.label,round:timeline?.id??null,
-              events:timeline?timeline.events.filter(e=>capTeamClass(e.team)===team.color):[],
-              finalScore:source?num(source[scoreKey]):null,
-              previousScore:earlier.length?sum(earlier,scoreKey):0,
-              playerIds:team.players.flatMap(p=>playerKeys(p.player,p.stats))
-            };
-          })
-        }:null;
-        playback=window.nnRoundPlayback.mount(host,{matchId,round:Number(roundFilter),updateUrl:false,scoreboard,expanded:!!prepareVision});
+        playback=mountVision(host,data,matchId,roundFilter,true);
       }
     }
     root.addEventListener("click",event=>{
@@ -398,5 +405,5 @@ function createDashboard({
       if(location.hash==="#map-vision"&&replays.length)followLocation();else renderReplays();
     });
   }
-  return {mount};
+  return {mount, replay: (host,match,round) => mountVision(host,model(match),match.id,round,false)};
 }

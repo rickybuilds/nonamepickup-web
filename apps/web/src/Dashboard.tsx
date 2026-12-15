@@ -22,11 +22,21 @@ type Player = {
   player_key?: string;
   profileurl?: string;
 };
-type Game = { blueTeam: Player[]; redTeam: Player[]; player_stats: Player[] };
+export type Game = {
+  blueTeam: Player[];
+  redTeam: Player[];
+  player_stats: Player[];
+};
 type Host = HTMLDivElement & { mapVisionCleanup?: () => void };
 declare global {
   interface Window {
     matchDashboard: {
+      replay: (
+        host: HTMLElement,
+        game: Game & { id: string },
+        round: number,
+        helpers: ReturnType<typeof bindings>,
+      ) => { destroy: () => void };
       mount: (
         root: Host,
         game: Game,
@@ -149,7 +159,7 @@ function renderEngineerBuildings(rows: Building[]) {
   `;
 }
 
-function bindings(game: Game, support: () => Set<string> | undefined) {
+export function bindings(game: Game, support: () => Set<string> | undefined) {
   const roster = [...game.blueTeam, ...game.redTeam];
   const claimed = new Set<Player>();
   const links = new Map<Player, Player>();

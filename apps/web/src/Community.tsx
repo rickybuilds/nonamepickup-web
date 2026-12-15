@@ -366,7 +366,7 @@ const links = [
   ["Community honors", "coolest-dude.html"],
   ["MVP breakdown", "mvp-breakdown.html"],
   ["Identity history", "tracker.html"],
-  ["Browser spectator", "live/"],
+  ["Recorded pickups", "round-playback.html"],
   ["Analytics", "analytics.html"],
 ];
 export function Directory() {
@@ -380,6 +380,7 @@ export function Directory() {
               key={path}
               href={
                 [
+                  "round-playback.html",
                   "compare.html",
                   "map.html",
                   "analytics.html",

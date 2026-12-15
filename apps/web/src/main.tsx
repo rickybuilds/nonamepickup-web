@@ -11,6 +11,8 @@ import { LiveBoard } from "./LiveBoard";
 import { Results } from "./Results";
 import s from "./home.module.css";
 
+const LivePage = lazy(() => import("./LivePage"));
+const Playback = lazy(() => import("./Playback"));
 const Analytics = lazy(() => import("./Analytics"));
 const Breakdown = lazy(() => import("./Breakdown"));
 const Archive = lazy(() => import("./Archive"));
@@ -20,6 +22,7 @@ const Standings = lazy(() => import("./Standings"));
 const Profile = lazy(() => import("./Profile"));
 const Compare = lazy(() => import("./Compare"));
 const page = location.pathname.split("/").pop();
+const watching = page === "live.html" || page === "round-playback.html";
 const analysis = page === "analytics.html" || page === "mvp-breakdown.html";
 const matchPage = ["matches.html", "match.html", "map.html"].includes(
   page ?? "",
@@ -65,7 +68,9 @@ function Navigation() {
         >
           <a
             href={import.meta.env.BASE_URL}
-            aria-current={analysis || players || matchPage ? undefined : "page"}
+            aria-current={
+              watching || analysis || players || matchPage ? undefined : "page"
+            }
           >
             Home
           </a>
@@ -96,7 +101,11 @@ function Navigation() {
           )}
           <a href="#directory">More ↓</a>
         </nav>
-        <a href={site + "/live.html"} className={s.live}>
+        <a
+          href="live.html"
+          aria-current={watching ? "page" : undefined}
+          className={s.live}
+        >
           <Radio size={18} /> Watch live
         </a>
       </div>
@@ -171,7 +180,11 @@ createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <Navigation />
     <Suspense fallback={<p className={s.wrap}>Loading…</p>}>
-      {page === "analytics.html" ? (
+      {page === "live.html" ? (
+        <LivePage />
+      ) : page === "round-playback.html" ? (
+        <Playback />
+      ) : page === "analytics.html" ? (
         <Analytics />
       ) : page === "mvp-breakdown.html" ? (
         <Breakdown />

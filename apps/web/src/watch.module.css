@@ -1,0 +1,378 @@
+.page {
+  width: min(1240px, 92%);
+  margin: auto;
+  padding: 36px 0 70px;
+}
+.cinema:has(:global(#match-analytics)) {
+  width: min(1840px, 96%);
+}
+.row,
+.caption,
+.event,
+.teams h3,
+.pager,
+.rounds,
+.play,
+.lookup,
+.eyebrow,
+.cta,
+.play a,
+.caption a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row,
+.caption,
+.event,
+.teams h3 {
+  justify-content: space-between;
+}
+.row,
+.rounds,
+.play,
+.lookup {
+  flex-wrap: wrap;
+}
+.row {
+  margin-bottom: 20px;
+  gap: 14px;
+}
+.row h1 {
+  font: 700 clamp(42px, 5vw, 64px)/1 var(--display);
+  margin: 0;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.row h1 em,
+.eyebrow,
+.row > a,
+.row > div > a,
+.caption a,
+.pager a,
+.play a {
+  color: var(--accent);
+  font-style: normal;
+}
+.row h2,
+.teams h3,
+.board > h3,
+.cover strong {
+  font: 700 29px/1.1 var(--display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.row > a,
+.caption,
+.play,
+.rounds,
+.pager,
+.lookup {
+  font-size: 14px;
+  font-weight: 650;
+}
+.row a:hover,
+.play a:hover,
+.caption a:hover,
+.pager a:hover {
+  text-decoration: underline;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.45fr) minmax(310px, 1fr);
+  gap: 24px;
+}
+.stream {
+  position: relative;
+  aspect-ratio: 16/9;
+  min-height: 300px;
+  background: #141b23 url("../../../assets/images/home/home-hero.webp")
+    center/cover;
+}
+.stream img,
+.stream iframe,
+.overlay,
+.cover img,
+.cover:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+}
+.overlay {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: clamp(18px, 4vw, 44px);
+  background: linear-gradient(15deg, #070c12 5%, #0a1118cf 35%, #080c121a 90%);
+}
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.overlay h2 {
+  font: 700 clamp(32px, 4.2vw, 58px)/1.05 var(--display);
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.overlay p {
+  margin: 0;
+  color: #d8e0e8;
+}
+.cta,
+.lookup button {
+  background: var(--accent);
+  color: #100e0c;
+  padding: 12px 18px;
+  font-weight: 700;
+}
+.cta {
+  margin-top: 22px;
+}
+.cta:hover,
+.lookup button:hover {
+  background: #ffb879;
+  color: #100e0c;
+}
+.caption {
+  padding: 13px 0;
+  color: var(--soft);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.queue,
+.board {
+  background: #131b24;
+  padding: 20px;
+  border-top: 2px solid var(--accent);
+}
+.layout > div .queue {
+  margin-top: 22px;
+}
+.queue .row,
+.board .row {
+  margin-bottom: 12px;
+}
+.queue strong {
+  font: 700 28px/1 var(--display);
+  color: var(--accent);
+}
+.queue span,
+.queue small,
+.layout p,
+.board small,
+.films small,
+.play span,
+.page > p {
+  color: var(--soft);
+}
+.queue p,
+.board p {
+  margin: 10px 0 16px;
+}
+.meter {
+  display: flex;
+  gap: 4px;
+}
+.meter i {
+  height: 5px;
+  background: #34414f;
+  flex: 1;
+}
+.meter i[data-filled="true"] {
+  background: var(--accent);
+}
+.queue ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.queue li,
+.event {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+.queue li > span:first-child {
+  font-size: 12px;
+}
+.queue small,
+.films small,
+.board small {
+  font-size: 14px;
+}
+.queue a,
+.teams a {
+  font-weight: 650;
+}
+.teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0 30px;
+}
+.teams > div {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.teams h3,
+.board > h3 {
+  font-size: 22px;
+  padding-bottom: 8px;
+}
+.teams h3 {
+  color: #7ebeff;
+  border-bottom: 2px solid;
+}
+.teams > div + div h3 {
+  color: #ff8a88;
+}
+.event small {
+  display: block;
+}
+.event > small {
+  white-space: nowrap;
+}
+.recordings {
+  margin-top: 42px;
+}
+.films {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+.films article {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  aspect-ratio: 1.86;
+  padding: 16px;
+  margin-bottom: 10px;
+  background: #18212b;
+  overflow: hidden;
+}
+.cover:after {
+  content: "";
+  background: linear-gradient(transparent, #060b12ed);
+}
+.cover:hover img {
+  filter: brightness(1.25);
+}
+.cover strong,
+.cover span {
+  position: relative;
+  z-index: 1;
+}
+.cover span {
+  font-size: 13px;
+}
+.play {
+  margin-top: 10px;
+  gap: 18px;
+}
+.pager {
+  justify-content: center;
+  gap: 24px;
+  margin-top: 24px;
+}
+.lookup {
+  gap: 0;
+}
+.cinema > .lookup {
+  margin-top: 28px;
+}
+.lookup input {
+  background: #141e28;
+  border: 1px solid var(--line);
+  padding: 11px;
+  width: 150px;
+}
+.rounds {
+  margin: 14px 0;
+}
+.rounds a,
+.rounds button {
+  padding: 9px 14px;
+  background: #17202b;
+  color: white;
+  border-bottom: 2px solid transparent;
+}
+.rounds a[aria-current],
+.rounds button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.rounds button:hover {
+  color: var(--accent);
+}
+@media (max-width: 980px) {
+  .films {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .layout:has(.board) > div {
+    display: contents;
+  }
+  .layout:has(.board) .queue {
+    order: 3;
+    margin: 0;
+  }
+  .layout:has(.board) > div > p {
+    margin: 0;
+  }
+}
+@media (max-width: 550px) {
+  .page {
+    padding-top: 24px;
+  }
+  .films {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row h2 {
+    font-size: 26px;
+  }
+  .lookup input {
+    width: 132px;
+  }
+  .lookup button {
+    padding-inline: 12px;
+  }
+  .queue,
+  .board {
+    padding: 16px;
+  }
+  .recordings {
+    margin-top: 28px;
+  }
+  .caption {
+    font-size: 13px;
+  }
+  .stream {
+    aspect-ratio: auto;
+  }
+}
+@media (min-width: 981px) {
+  .layout > div .queue ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 28px;
+  }
+}
