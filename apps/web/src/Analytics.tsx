@@ -1,3 +1,4 @@
+import { names } from "./weaponNames";
 import { useEffect, useState } from "react";
 import { Gem, Failure, useSupporters } from "./PlayerUI";
 import { profile } from "./players";
@@ -44,38 +45,7 @@ type Report = Record<
   maps: { details: Detail[]; leaders: Row[] };
   weapons: { totals: Detail[]; leaders: Row[]; maps: Row[] };
 };
-const names: Record<string, string> = {
-  suicide: "Suicides",
-  ...{
-    "weapon-1": "Grenade",
-    "weapon-2": "Nailgren",
-    "weapon-3": "MIRV",
-    "weapon-4": "EMP",
-    "weapon-5": "Super Nailgun",
-    "weapon-6": "Nails",
-    "weapon-7": "Crowbar",
-    "weapon-8": "Spanner",
-    "weapon-9": "Medkit",
-    "weapon-10": "Single Shotgun",
-    "weapon-11": "Super Shotgun",
-    "weapon-12": "Rocket Launcher",
-    "weapon-13": "Assault Cannon",
-    "weapon-14": "Railgun",
-    "weapon-15": "Sentry Gun",
-    "weapon-16": "Dispenser",
-    "weapon-18": "Yellow Gren Launcher",
-    "weapon-19": "Blue Gren Launcher",
-    "weapon-20": "DetPack",
-    "weapon-21": "Flamethrower",
-    "weapon-22": "Napalm Grenade",
-    "weapon-24": "Hallucination Grenade",
-    "weapon-25": "Knife",
-    "weapon-26": "Headshot Sniper Rifle",
-    "weapon-27": "Sniper Rifle",
-    "weapon-28": "Auto Sniper Rifle",
-    "weapon-29": "Infection",
-  },
-};
+
 const mapLink = (name: string) => "map.html?map=" + encodeURIComponent(name);
 function Leaders({
   rows,

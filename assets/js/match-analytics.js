@@ -2,14 +2,30 @@
 
 // Match-only UI. Aggregate fields come from player_stats; CK and SG are
 // summed from round records only when every recorded round is present.
-window.matchDashboard = (() => {
+// The classic page provides globals. V3 passes its own identity and rendering helpers.
+window.matchDashboard = {
+  mount(root, match, helpers) {
+    const api = helpers || {
+      ...window.nnHelpers, findStatsForPlayer, roundRowMatchesPlayer, playerKeys,
+      matchNormName, rowsForPlayer, renderEngineerBuildings, deltaText, playerLabel,
+      pageSupporterBadge, capTeamClass, capTeamLabel
+    };
+    return createDashboard(api).mount(root, match);
+  }
+};
+
+function createDashboard({
+  escapeHtml, escapeAttr, weaponName, findStatsForPlayer, roundRowMatchesPlayer,
+  playerKeys, matchNormName, rowsForPlayer, renderEngineerBuildings, deltaText,
+  playerLabel, pageSupporterBadge, capTeamClass, capTeamLabel, prepareVision, classicSite = ""
+}) {
   const num = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
   const sum = (rows,key) => rows.length && rows.every(r=>num(r[key])!==null) ? rows.reduce((n,r)=>n+Number(r[key]),0) : null;
   const divide = (a,b) => a===null||b===null?null:b>0?a/b:a>0?Infinity:0;
   const format = (v,digits=0) => v==null?"—":v===Infinity?"∞":Number(v).toLocaleString(undefined,{minimumFractionDigits:digits,maximumFractionDigits:digits});
   const clock = v => v===null?"—":`${Math.floor(v/60)}:${String(Math.floor(v%60)).padStart(2,"0")}`;
-  const esc = v => window.nnHelpers.escapeHtml(v);
-  const attr = v => window.nnHelpers.escapeAttr(v);
+  const esc = v => escapeHtml(v);
+  const attr = v => escapeAttr(v);
   const empty = v => `<p class="analytics-empty">${esc(v)}</p>`;
   const fields = [
     ["kills","K","Enemy kills"],["deaths","D","Enemy and team deaths; suicides excluded"],["kd","K/D","Enemy kills / enemy and team deaths; suicides excluded"],
@@ -19,9 +35,9 @@ window.matchDashboard = (() => {
   ];
   const classFiles = {scout:"Scout",sniper:"Sniper",soldier:"Soldier",demoman:"Demoman",medic:"Medic",hwguy:"Heavy",heavy:"Heavy",hvyweapon:"Heavy",engineer:"Engineer",pyro:"Pyro",spy:"Spy",civilian:"Civilian"};
   const classLabel = k => classFiles[String(k).toLowerCase()]||String(k||"Unknown");
-  const classIcon = k => classFiles[String(k).toLowerCase()]?`<img class="analytics-class-icon" src="assets/images/classes/${classFiles[String(k).toLowerCase()]}old_tfc.webp" alt="" loading="lazy">`:"";
+  const classIcon = k => classFiles[String(k).toLowerCase()]?`<img class="analytics-class-icon" src="/assets/images/classes/${classFiles[String(k).toLowerCase()]}old_tfc.webp" alt="" loading="lazy">`:"";
   const weaponIcon = k => `<i aria-hidden="true" class="weapon-icon ${attr(/^weapon-\d+$/.test(k)?k:"")}"></i>`;
-  const weaponLabel = k => window.nnHelpers.weaponName(k);
+  const weaponLabel = k => weaponName(k);
   const metric = (r,key) => key==="flag_time_seconds"?clock(r[key]):format(r[key],key==="kd"?2:0);
   const legend = '<div class="analytics-legend"><span class="blue">Team 1</span><span class="red">Team 2</span></div>';
   const panel = (title,body,note="",wide=false) => `<section class="analytics-panel ${wide?"analytics-wide":""}"><header><h2>${title}</h2>${legend}</header>${note?`<p class="analytics-note">${note}</p>`:""}${body}</section>`;
@@ -108,7 +124,7 @@ window.matchDashboard = (() => {
     const extras=["conced_kills","team_kills","sentry_kills","enemy_damage","team_damage","conc_jumps","flag_captures","flag_touches","initial_touches"];
     return `<div class="analytics-player-detail"><div class="analytics-detail-grid"><section><h3>Class playtime</h3>${p.classes.length?p.classes.map(c=>`<div class="analytics-detail-line"><span>${classIcon(c.class_name)}${esc(classLabel(c.class_name))}</span><b>${clock(num(c.seconds))}</b></div>`).join(""):empty(p.roundOnly?"Class playtime is only available for the full match":"No class records")}</section><section><h3>Recorded weapon kills</h3>${p.weapons.length?p.weapons.map(w=>`<div class="analytics-detail-line"><span>${weaponIcon(w.weapon)}${esc(weaponLabel(w.weapon))}</span><b>${format(num(w.kills))}</b></div>`).join(""):empty(p.roundOnly?p.weaponComplete?"No enemy weapon kills in this round":"Complete weapon kill events are unavailable for this round":"No weapon records")}</section></div>
       ${renderEngineerBuildings(p.buildings)}
-      <div class="analytics-table-scroll" tabindex="0" role="region" aria-label="Player round details"><table class="analytics-detail-table"><caption>Round performance · deaths = enemy / team / suicide</caption><thead><tr><th>Round / role</th><th>K</th><th>Deaths E/T/S</th><th>K/D</th><th>CK</th><th>TK</th><th>SG</th><th>Enemy DMG</th><th>Team DMG</th><th>CJ</th><th>Caps</th><th>Touch</th><th>Initial</th><th>Flag time</th><th>Taken E/T/Self</th><th>Objectives</th><th>Toss %</th></tr></thead><tbody>${p.rounds.map(r=>`<tr><th>R${format(r.round_num)} · ${esc(r.role||"—")}</th><td>${format(num(r.kills))}</td><td>${[r.deaths_by_enemy,r.deaths_by_team,r.suicides].map(v=>format(num(v))).join(" / ")}</td><td>${format(roundKd(r),2)}</td>${extras.map(k=>`<td>${format(num(r[k]))}</td>`).join("")}<td>${clock(num(r.flag_time_seconds))}</td><td>${[r.damage_taken_enemy,r.damage_taken_team,r.self_damage].map(v=>format(num(v))).join(" / ")}</td><td>${format(num(r.objectives))}</td><td>${format(num(r.toss_percent),1)}</td></tr>`).join("")||'<tr><td colspan="17">No round records</td></tr>'}</tbody></table></div><p class="analytics-note">Damage taken: ${format(p.metrics.damage_taken)} · Initial touches: ${format(p.metrics.initial_touches)} · Full-match rating change: ${p.player.delta==null?"—":deltaText(p.player.delta)}</p></div>`;
+      <div class="analytics-table-scroll" tabindex="0" role="region" aria-label="Player round details"><table class="analytics-detail-table"><caption>Round performance · deaths = enemy / team / suicide</caption><thead><tr><th>Round / role</th><th>K</th><th>Deaths E/T/S</th><th>K/D</th><th>CK</th><th>TK</th><th>SG</th><th>Enemy DMG</th><th>Team DMG</th><th>CJ</th><th>Caps</th><th>Touch</th><th>Initial</th><th>Flag time</th><th>Taken E/T/Self</th><th>Objectives</th><th>Toss %</th></tr></thead><tbody>${p.rounds.map(r=>`<tr><th>R${format(r.round_num)} · ${esc(r.role||"—")}</th><td>${format(num(r.kills))}</td><td>${[r.deaths_by_enemy,r.deaths_by_team,r.suicides].map(v=>format(num(v))).join(" / ")}</td><td>${format(roundKd(r),2)}</td>${extras.map(k=>`<td>${format(num(r[k]))}</td>`).join("")}<td>${clock(num(r.flag_time_seconds))}</td><td>${[r.damage_taken_enemy,r.damage_taken_team,r.self_damage].map(v=>format(num(v))).join(" / ")}</td><td>${format(num(r.objectives))}</td><td>${format(num(r.toss_percent),1)}</td></tr>`).join("")||'<tr><td colspan="17">No round records</td></tr>'}</tbody></table></div><p class="analytics-note">Damage taken: ${format(p.metrics.damage_taken)} · Initial touches: ${format(p.metrics.initial_touches)} · Full-match rating change: ${p.player.hidden?"Private":p.player.delta==null?"—":deltaText(p.player.delta)}</p></div>`;
   }
 
   function playerTeam(team) {
@@ -292,9 +308,10 @@ window.matchDashboard = (() => {
         host.innerHTML=window.nnRoundPlayback.markup();
         const compareLink=document.createElement("a");
         compareLink.className="map-vision-compare-link";
-        compareLink.href="map-vision-compare.html?a="+encodeURIComponent(matchId);
+        compareLink.href=classicSite+"/map-vision-compare.html?a="+encodeURIComponent(matchId);
         compareLink.textContent="Compare matches (prototype)";
         host.before(compareLink);
+        prepareVision?.(host, compareLink);
         const pace=flagPaceRounds(data),round=pace.rounds.find(r=>r.id===Number(roundFilter));
         const scoreboard=round?{
           duration:round.duration,
@@ -316,7 +333,7 @@ window.matchDashboard = (() => {
             };
           })
         }:null;
-        playback=window.nnRoundPlayback.mount(host,{matchId,round:Number(roundFilter),updateUrl:false,scoreboard});
+        playback=window.nnRoundPlayback.mount(host,{matchId,round:Number(roundFilter),updateUrl:false,scoreboard,expanded:!!prepareVision});
       }
     }
     root.addEventListener("click",event=>{
@@ -359,7 +376,7 @@ window.matchDashboard = (() => {
     function followLocation() {
       if(location.hash==="#map-vision"&&replays.length){
         active="vision";roundFilter=new URLSearchParams(location.search).get("round")||"1";
-        selectVisionRound();syncUrl();render();root.scrollIntoView({block:"start"});
+        selectVisionRound();syncUrl();render();if(!prepareVision)root.scrollIntoView({block:"start"});
       } else if(active==="vision"&&location.hash!=="#map-vision"){active="overview";render();}
     }
     window.addEventListener("hashchange",followLocation,{signal:lifecycle.signal});
@@ -368,7 +385,7 @@ window.matchDashboard = (() => {
       fetch("/assets/tfc/overviews/manifest.json",{signal:lifecycle.signal}).then(r=>r.ok?r.json():{}).catch(()=>({})),
       Promise.all([1,2].map(async round=>{
         try{
-          const response=await fetch(`api/pickup-replays/viewer/${encodeURIComponent(matchId)}/${round}/availability`,{signal:lifecycle.signal,cache:"no-cache"});
+          const response=await fetch(`/api/pickup-replays/viewer/${encodeURIComponent(matchId)}/${round}/availability`,{signal:lifecycle.signal,cache:"no-cache"});
           if(!response.ok)return null;const result=await response.json();
           return result.available?{round,map:result.map}:null;
         }catch{return null;}
@@ -382,4 +399,4 @@ window.matchDashboard = (() => {
     });
   }
   return {mount};
-})();
+}

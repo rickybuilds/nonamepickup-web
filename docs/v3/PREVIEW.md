@@ -7,7 +7,7 @@ The separate checkout belongs outside the public directory. Use a server account
 ```bash
 git clone --depth 1 --single-branch --branch v3 --sparse "$(git -C /var/www/tfcbot remote get-url origin)" "$HOME/noname-v3" &&
 cd "$HOME/noname-v3" &&
-git sparse-checkout set apps/web assets/images scripts &&
+git sparse-checkout set apps/web assets/images assets/js assets/css scripts &&
 bash scripts/publish-v3.sh
 ```
 
@@ -23,7 +23,7 @@ Open [the preview](https://nonamepickup.servehalflife.com/v3/). Anyone who can a
 
 If the script reports an existing unmanaged directory, inspect that path before proceeding. If the URL returns the existing homepage or a 404 after publication, check the active Nginx root, index and location rules for /v3/ before changing the site configuration. No service restart is part of this publication.
 
-After publication, open [standings](https://nonamepickup.servehalflife.com/v3/leaderboard.html), [Ricky’s profile](https://nonamepickup.servehalflife.com/v3/player.html?id=255834576742645761) or [compare players](https://nonamepickup.servehalflife.com/v3/compare.html). The original sparse checkout includes all required paths.
+After publication, open [standings](https://nonamepickup.servehalflife.com/v3/leaderboard.html), [Ricky’s profile](https://nonamepickup.servehalflife.com/v3/player.html?id=255834576742645761) or [compare players](https://nonamepickup.servehalflife.com/v3/compare.html). The publisher adds assets/js and assets/css to older sparse checkouts before building. The server continues to serve class artwork and map overviews from /assets/.
 
 ## Matches and maps
 

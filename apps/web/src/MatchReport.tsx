@@ -1,3 +1,6 @@
+import Dashboard from "./Dashboard";
+import { usePlayers, matches } from "./players";
+import { useQueue } from "./feeds";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
@@ -363,6 +366,98 @@ function Scores({ m }: { m: Detail }) {
     </section>
   );
 }
+function QueueNotice() {
+  const { data } = useQueue();
+  if (!data) return null;
+  const active = new Set<string>();
+  function collect(value: unknown) {
+    if (Array.isArray(value)) {
+      value.forEach(collect);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    for (const [key, id] of Object.entries(value)) {
+      if (["id", "discord_id", "player_id"].includes(key) && id != null)
+        active.add(String(id));
+    }
+  }
+  for (const live of data.liveMatches ?? []) {
+    for (const [key, value] of Object.entries(live)) {
+      if (
+        [
+          "blue",
+          "red",
+          "team1",
+          "team2",
+          "blueTeam",
+          "redTeam",
+          "players",
+        ].includes(key)
+      )
+        collect(value);
+      if (key === "rosters" && value) Object.values(value).forEach(collect);
+    }
+  }
+  const ready = data.players.filter((p) => !active.has(String(p.id))).length;
+  return ready >= 5 ? (
+    <a className="report-alert" href={site + "/live.html"}>
+      <b>🔥 Queue heating up</b>
+      {ready}/{data.max} players ready
+    </a>
+  ) : null;
+}
+function MatchTools() {
+  const [term, set] = useState("");
+  const { data: queue } = useQueue();
+  return (
+    <div className="report-tools">
+      <a href="matches.html" className={h.label}>
+        ← Match archive
+      </a>
+      {queue && (
+        <a className="report-queue" href={import.meta.env.BASE_URL}>
+          Pickup queue · {queue.count}/{queue.max}
+        </a>
+      )}
+      <div className="report-lookup">
+        <input
+          type="search"
+          placeholder="Search players…"
+          aria-label="Search players"
+          value={term}
+          onChange={(e) => set(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") set("");
+          }}
+        />
+        {term.trim() && <Found term={term.trim()} />}
+      </div>
+    </div>
+  );
+}
+function Found({ term }: { term: string }) {
+  const { data, isError, refetch } = usePlayers();
+  const rows = data?.all
+    .filter((p) => matches(p, term.toLowerCase()))
+    .slice(0, 6);
+  return (
+    <div>
+      {isError ? (
+        <Failure what="players" retry={refetch} />
+      ) : !rows ? (
+        "Searching…"
+      ) : !rows.length ? (
+        "No player found"
+      ) : (
+        rows.map((p) => (
+          <a key={p.id} href={profile(p.id)}>
+            {p.player}
+          </a>
+        ))
+      )}
+    </div>
+  );
+}
 export default function MatchReport() {
   const id = query.get("id")?.trim() || "";
   const {
@@ -398,21 +493,27 @@ export default function MatchReport() {
         )}
       </main>
     );
+  const duration =
+    m.rounds.length &&
+    m.rounds.every(
+      (r) => r.duration_seconds != null && Number.isFinite(+r.duration_seconds),
+    )
+      ? m.rounds.reduce((total, r) => total + Number(r.duration_seconds), 0)
+      : null;
   return (
-    <main className={p.page}>
-      <div className={s.hero}>
+    <main className="report-main">
+      <div className={s.hero + " report-hero"}>
         <MapImage name={m.map_name} />
-        <div className={h.wrap}>
-          <a href="matches.html" className={h.label}>
-            ← Match archive
-          </a>
+        <div className="report-width">
+          <MatchTools />
           <div className={s.head}>
             <div>
               <h1>
                 <a href={arena(m.map_name)}>{m.map_name || "Unknown map"} ↗</a>
               </h1>
               <p>
-                #{m.id} · {when(m.created_at)}
+                #{m.id} · {when(m.created_at)} · {m.status.replaceAll("_", " ")}{" "}
+                {duration != null && <> · Duration {clock(duration)}</>}
               </p>
             </div>
             <div className={s.score}>
@@ -444,7 +545,7 @@ export default function MatchReport() {
           </div>
         </div>
       </div>
-      <div className={h.wrap}>
+      <div className="report-width">
         {m.match_mvps.length > 0 && (
           <div className={s.award}>
             <Trophy size={19} />
@@ -459,12 +560,17 @@ export default function MatchReport() {
             ))}
           </div>
         )}
-        <div className={s.teams}>
-          <Team members={m.blueTeam} blue />
-          <Team members={m.redTeam} blue={false} />
+        <Dashboard game={m} />
+        <QueueNotice />
+        <div className={h.wrap + " report-extra"}>
+          <h2>Rating changes</h2>
+          <div className={s.teams}>
+            <Team members={m.blueTeam} blue />
+            <Team members={m.redTeam} blue={false} />
+          </div>
+          <Timeline m={m} />
+          <Scores m={m} />
         </div>
-        <Timeline m={m} />
-        <Scores m={m} />
       </div>
     </main>
   );

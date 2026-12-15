@@ -35,4 +35,10 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 
 - Added the analytics overview, career and per-game records, map and weapon rankings, capture and estimated defense ratings, and per-player MVP scoring details.
 - Reconciled PKZCKG with the report. The base of 50 plus 74.04, −4.89, 18.69 and 4.31 gives 142.15 raw. The four display categories sum to 80.7. On phantom_lg the capture sample for davjs scored 8.143 and conceded 5.857 per game, giving +2.29 net over seven games.
-- Follow up on missing match report details separately. Phase 6 on the [roadmap](ROADMAP.md) covers spectating.
+
+## Match detail follow-up
+
+- Restored the eight original dashboard views, including filtered CSV, full JSON, class playtime, building details and recorded Map Vision playback. Retained the V3 rating history, capture log and sortable scoreboard below the dashboard.
+- Compared 2NNEMT against the original. The 29:58 match shows 261 and 227 kills, 43,732 and 39,850 damage and a 100–80 score. The scoreboard docks outside the replay area by default. Layers includes the option to float it again.
+
+Phase 6 on the [roadmap](ROADMAP.md) covers spectating.

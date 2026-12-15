@@ -28,6 +28,11 @@ elif (( $# )); then
   exit 1
 fi
 
+# Include shared match rendering and playback sources in older sparse clones.
+if [[ ! -f assets/js/match-analytics.js || ! -f assets/css/map-vision.css ]]; then
+  git sparse-checkout add assets/js assets/css
+fi
+
 cd apps/web
 npm ci --include=dev
 npm run build -- --base=/v3/ --outDir=dist-v3

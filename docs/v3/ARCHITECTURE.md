@@ -24,7 +24,7 @@ Vite builds nine HTML entries sharing main.tsx. Relative leaderboard.html, playe
 ## Matches and maps
 
 - matches.html loads 20 matches per page. Search, filtering and alternate sorts fetch the full archive in batches of up to 5,000. The URL stores the filters and page.
-- match.html?id= uses /api/match/:id. Roster links use player IDs. Game logs show recorded names separately. The playback viewer stays on the main site.
+- match.html?id= uses /api/match/:id. Roster links use player IDs. Game logs show recorded names separately. Dashboard.tsx mounts the shared match analytics and replay renderer on a dedicated DOM node. IDs take priority over unique name matches. vision.ts docks scores next to the map and groups optional controls under Layers. The standalone playback and prototype comparison links stay on the main site.
 - map.html lists maps from /api/mapaverages. map.html?map= requests player records and up to 5,000 matches per map. The existing /assets/js/map-flag-deaths.js viewer loads on demand.
 
 ## Analysis

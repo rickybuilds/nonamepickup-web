@@ -147,7 +147,11 @@
     }
     const controlsHeight = controlsBottom - rect.bottom;
     const availableHeight = Math.max(180, innerHeight - Math.max(0, rect.top) - controlsHeight - 24);
-    const height = Math.min(viewport.clientWidth * background.height / background.width, innerHeight * .72, availableHeight);
+    // An embedded report can start below a tall match header. Reserve a stable
+    // stage independent of page scroll and keep transport controls in reach.
+    const expandedHeight = Math.max(240, innerHeight - 154);
+    const height = Math.min(viewport.clientWidth * background.height / background.width,
+      options.expanded ? expandedHeight : Math.min(innerHeight * .72, availableHeight));
     viewport.style.height = height + "px";
     positionScoreboard();
     const sidebar = $("viewer").querySelector("aside");
@@ -452,6 +456,21 @@
         ctx.restore();
       }
     }
+    // Keep names readable against the edges without moving the actual markers.
+    function drawLabel(label, x, y) {
+      if (options.expanded) {
+        const left = (surfaceRect.left - sceneRect.left) * unit;
+        const top = (surfaceRect.top - sceneRect.top) * unit;
+        const right = left + surfaceRect.width * unit;
+        const bottom = top + surfaceRect.height * unit;
+        if (x < left || x > right || y < top || y > bottom + 40 * unit) return;
+        const pad = ctx.measureText(label).width / 2 + 4 * unit;
+        x = Math.max(left + pad, Math.min(right - pad, x));
+        y = Math.min(y, bottom - 5 * unit);
+      }
+      ctx.strokeText(label, x, y);
+      ctx.fillText(label, x, y);
+    }
     const sorted = [...data.players].sort((a, b) => Number(a.id === Number(selected)) - Number(b.id === Number(selected)));
     for (const player of sorted) {
       const frame = frameAt(player, time);
@@ -472,7 +491,7 @@
       ctx.fillStyle = ratio > .5 ? "#7fe5a7" : ratio > .25 ? "#f8cf75" : "#ff7886"; ctx.fillRect(x - barWidth / 2, barY, barWidth * ratio, 4 * unit);
       ctx.textAlign = "center"; ctx.font = `600 ${11 * unit}px Inter, sans-serif`; ctx.lineWidth = 3 * unit; ctx.strokeStyle = "#060c15"; ctx.fillStyle = "#fff";
       const label = player.name.length > 22 ? player.name.slice(0, 21) + "…" : player.name;
-      ctx.strokeText(label, x, y + size * .95); ctx.fillText(label, x, y + size * .95);
+      drawLabel(label, x, y + size * .95);
       if (player.id === Number(selected)) { ctx.font = `${10 * unit}px Inter, sans-serif`; ctx.strokeText(`${hp} HP · ${Math.max(0, frame[7])} armor`, x, y + size * 1.5); ctx.fillText(`${hp} HP · ${Math.max(0, frame[7])} armor`, x, y + size * 1.5); }
       ctx.globalAlpha = 1;
     }
@@ -502,7 +521,7 @@
       if (!frame.carrier) {
         ctx.textAlign = "center"; ctx.font = `600 ${11 * unit}px Inter, sans-serif`; ctx.lineWidth = 3 * unit; ctx.fillStyle = "#fff3ce"; ctx.strokeStyle = "#10151c";
         const label = flagLabel(flag) + (frame.state === 2 ? " · dropped" : " · base");
-        ctx.strokeText(label, x, y + 13 * unit); ctx.fillText(label, x, y + 13 * unit);
+        drawLabel(label, x, y + 13 * unit);
       }
     }
   }
@@ -601,6 +620,15 @@
   $("back").onclick = () => seek(time - 5000); $("forward").onclick = () => seek(time + 5000);
   $("timeline").oninput = () => { pause(); seek(Number($("timeline").value)); };
   $("life").onchange = lifeChange; $("previous-life").onclick = () => stepLife(-1); $("next-life").onclick = () => stepLife(1);
+  if (options.expanded) {
+    $("zoom-in").onclick = () => setZoom(viewScale * 1.35);
+    $("zoom-out").onclick = () => setZoom(viewScale / 1.35);
+
+    document.addEventListener("fullscreenchange", () => {
+      fittedWidth = 0;
+      fitViewport();
+    }, {signal: lifecycle.signal});
+  }
   $("reset-view").onclick = () => fitViewport(true);
   $("effects").onchange = $("trail").onchange = $("flags").onchange = () => { dirty = true; };
   $("heatmap").onchange = () => { dirty = true; updateUI(); };
@@ -610,6 +638,7 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); }, { signal: lifecycle.signal });
   const resizeObserver = new ResizeObserver(() => { fitViewport(); dirty = true; });
   resizeObserver.observe(root === document ? document.body : root);
+  if (options.expanded) resizeObserver.observe(viewport);
   function tick(now) {
     if (destroyed) return;
     const elapsed = Math.min(250, now - lastTick); lastTick = now;
