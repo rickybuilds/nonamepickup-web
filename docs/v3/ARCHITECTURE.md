@@ -40,7 +40,7 @@ Vite builds sixteen HTML entries sharing main.tsx. Relative leaderboard.html, pl
 
 ## Speedruns
 
-- Vite takes the main element from the five root speedrun HTML files at build time. Keep these shared templates in the checkout. React renders the V3 navigation and footer outside the timer-owned DOM. speedHelpers.ts supplies map previews and optional supporter badges without starting the classic navigation.
+- The five speedrun pages own their markup in apps/web so sparse builds can omit the root HTML files. Keep their element IDs aligned with the shared timer and replay scripts. React renders the V3 navigation and footer outside the timer-owned DOM. speedHelpers.ts supplies map previews and optional supporter badges without starting the classic navigation.
 - The timer UI keeps its existing public feeds and identifiers. speedruns.css applies V3 styles over the shared layout. The replay entry alone bundles Three.js 0.165.0 and its matching GLTFLoader. Maps, player models and sprites retain the production asset paths at the site root.
 - Replay times use integer milliseconds for formatting. Recorded checkpoint timing and frame-derived splits remain separately labelled. Neither the database nor the Discord bot needs an update.
 

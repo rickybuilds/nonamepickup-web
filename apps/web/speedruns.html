@@ -9,7 +9,137 @@
   </head>
   <body class="speedruns-page timed" data-speedruns-view="home">
     <div id="root"></div>
-    <main id="speedrun-content"></main>
+    <main class="speedrun-main">
+    <section class="speedrun-shell">
+      <section class="speedrun-hub-hero" aria-labelledby="speedrun-title">
+        <div class="speedrun-hub-hero-image" aria-hidden="true"></div>
+        <div class="speedrun-hub-hero-shade" aria-hidden="true"></div>
+        <div class="speedrun-hub-hero-copy">
+          <p id="speedrun-status" class="speedrun-map-v2-breadcrumb">Loading speedrun records...</p>
+          <h1 id="speedrun-title">Speedruns</h1>
+          <p class="speedrun-subtitle">World records, active runners, and the latest competitive runs.</p>
+          <div class="speedrun-hub-actions">
+            <a class="speedrun-map-v2-button primary" href="speedrun-maps.html">Explore Maps</a>
+            <a class="speedrun-map-v2-button" href="#recent-runs">Latest Runs <span aria-hidden="true">↓</span></a>
+          </div>
+        </div>
+        <section class="speedrun-hub-hero-stats" aria-label="Speedrun summary">
+          <article><span>Available maps</span><strong id="sr-enabled">-</strong></article>
+          <article><span>Completed runs</span><strong id="sr-runs">-</strong></article>
+          <article><span>Unique runners</span><strong id="sr-runners">-</strong></article>
+          <article><span>Current records</span><strong id="sr-records">-</strong></article>
+        </section>
+      </section>
+
+      <div id="speedrun-error" class="speedrun-error" hidden></div>
+
+      <section class="speedrun-featured-section" aria-labelledby="sr-featured-heading">
+        <div class="speedrun-section-heading">
+          <div>
+            <span class="speedrun-panel-icon gold" aria-hidden="true">◆</span>
+            <div><h2 id="sr-featured-heading">Current World Records</h2><p>Five maps with active NoName world records.</p></div>
+          </div>
+          <a class="speedrun-text-action" href="speedrun-maps.html">Browse every map <span aria-hidden="true">→</span></a>
+        </div>
+        <div id="sr-featured-records" class="speedrun-featured-grid" aria-live="polite"></div>
+      </section>
+
+      <div class="speedrun-home-grid speedrun-discovery-grid">
+        <section class="speedrun-hub-panel speedrun-maps-panel" aria-labelledby="sr-maps-heading">
+          <div class="speedrun-hub-heading speedrun-maps-heading">
+            <div class="speedrun-hub-title">
+              <span class="speedrun-panel-icon" aria-hidden="true">◆</span>
+              <div>
+                <h2 id="sr-maps-heading">Map Leaderboard</h2>
+                <p>Browse maps, records, activity, and runners</p>
+              </div>
+            </div>
+            <div class="speedrun-filters">
+              <a class="speedrun-button" href="speedrun-maps.html">All Maps</a>
+              <input id="sr-map-search" type="search" placeholder="Search maps" autocomplete="off" aria-label="Search maps">
+              <select id="sr-map-class" aria-label="Filter maps by class">
+                <option value="">All Classes</option>
+                <option value="1">Scout</option>
+                <option value="2">Sniper</option>
+                <option value="3">Soldier</option>
+                <option value="4">Demoman</option>
+                <option value="5">Medic</option>
+                <option value="6">Heavy</option>
+                <option value="7">Pyro</option>
+                <option value="8">Spy</option>
+                <option value="9">Engineer</option>
+                <option value="civilian">Civilian</option>
+              </select>
+            </div>
+          </div>
+          <div id="sr-map-grid" class="speedrun-map-browser" aria-live="polite"></div>
+          <div class="speedrun-panel-footer speedrun-pagination" aria-label="Map leaderboard pagination">
+            <button id="sr-map-previous" class="speedrun-text-action" type="button">
+              <span aria-hidden="true">←</span> Previous
+            </button>
+            <span id="sr-map-page-status" class="speedrun-page-status" aria-live="polite">Page 1</span>
+            <button id="sr-map-next" class="speedrun-text-action" type="button">
+              Next <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </section>
+
+        <aside class="speedrun-hub-panel speedrun-insights-panel" aria-labelledby="sr-top-maps-heading">
+          <div class="speedrun-hub-heading">
+            <div class="speedrun-hub-title">
+              <span class="speedrun-panel-icon" aria-hidden="true">★</span>
+              <div>
+                <h2 id="sr-top-maps-heading">Top Maps by Runs</h2>
+                <p>Most active maps in the timer</p>
+              </div>
+            </div>
+          </div>
+          <div id="sr-top-maps" class="speedrun-ranked-maps"></div>
+          <div class="speedrun-panel-footer">
+            <a class="speedrun-text-action" href="speedrun-maps.html">View full map stats <span aria-hidden="true">→</span></a>
+          </div>
+        </aside>
+      </div>
+
+      <section class="speedrun-lower-grid speedrun-activity-grid" aria-label="Speedrun activity">
+        <section id="recent-runs" class="speedrun-hub-panel speedrun-recent-panel" aria-labelledby="sr-recent-heading">
+          <div class="speedrun-hub-heading compact">
+            <div class="speedrun-hub-title">
+              <span class="speedrun-panel-icon" aria-hidden="true">◷</span>
+              <div><h2 id="sr-recent-heading">Recent Runs</h2><p>Latest timer completions</p></div>
+            </div>
+          </div>
+          <div class="speedrun-table-wrap speedrun-hub-table-wrap">
+            <table class="speedrun-table speedrun-hub-runs-table">
+              <thead><tr><th>Map</th><th>Player</th><th>Class</th><th>Time</th><th>Date</th><th>Replay</th></tr></thead>
+              <tbody id="sr-recent-runs"></tbody>
+            </table>
+          </div>
+          <div class="speedrun-panel-footer"><a class="speedrun-text-action" href="speedrun-maps.html">Explore map activity <span aria-hidden="true">→</span></a></div>
+        </section>
+
+        <section class="speedrun-hub-panel speedrun-runners-panel" aria-labelledby="sr-runners-heading">
+          <div class="speedrun-hub-heading compact">
+            <div class="speedrun-hub-title">
+              <span class="speedrun-panel-icon gold" aria-hidden="true">♛</span>
+              <div><h2 id="sr-runners-heading">Top Runners</h2><p>Current records held</p></div>
+            </div>
+          </div>
+          <div id="sr-top-runners" class="speedrun-dashboard-list"></div>
+        </section>
+
+        <section class="speedrun-hub-panel" aria-labelledby="sr-world-records-heading">
+          <div class="speedrun-hub-heading compact">
+            <div class="speedrun-hub-title">
+              <span class="speedrun-panel-icon gold" aria-hidden="true">♦</span>
+              <div><h2 id="sr-world-records-heading">Recent World Records</h2><p>Newest current map records</p></div>
+            </div>
+          </div>
+          <div id="sr-recent-world-records" class="speedrun-dashboard-list"></div>
+        </section>
+      </section>
+    </section>
+  </main>
     <div id="speedrun-footer"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script type="module" src="/src/speedruns.ts"></script>

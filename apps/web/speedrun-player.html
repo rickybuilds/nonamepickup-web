@@ -9,7 +9,112 @@
   </head>
   <body class="speedruns-page timed" data-speedruns-view="player">
     <div id="root"></div>
-    <main id="speedrun-content"></main>
+    <main class="speedrun-main">
+    <section class="speedrun-shell speedrun-player-dashboard">
+      <section class="speedrun-player-hero">
+        <div class="speedrun-player-identity">
+          <div class="speedrun-player-mark-wrap">
+            <div id="sr-player-mark" class="speedrun-player-mark nn-avatar nn-avatar-lg"><span class="nn-avatar-fallback">?</span></div>
+            <span class="speedrun-online-dot"></span>
+          </div>
+          <div class="speedrun-player-copy">
+            <p class="speedrun-kicker">RUNNER PROFILE</p>
+            <h1 id="sr-player-title">Speedrun Runner</h1>
+            <p id="sr-player-subtitle" class="speedrun-subtitle">Loading runner activity...</p>
+            <p id="speedrun-status" class="speedrun-updated"><a href="speedruns.html">Speedruns</a></p>
+            <div id="sr-player-profile-links" class="speedrun-profile-links"></div>
+          </div>
+        </div>
+
+        <section class="speedrun-player-stat-grid" aria-label="Runner summary">
+          <article><span>Total Runs</span><strong id="sr-player-runs">-</strong><small>All attempts</small></article>
+          <article><span>Maps Completed</span><strong id="sr-player-maps">-</strong><small id="sr-player-map-total">PB maps</small></article>
+          <article><span>Personal Bests</span><strong id="sr-player-records">-</strong><small>Current PBs</small></article>
+          <article><span>World Records</span><strong id="sr-player-world-records">-</strong><small>Rank #1 PBs</small></article>
+          <article class="accent"><span>Best Rank</span><strong id="sr-player-best-rank">-</strong><small>Best map/class</small></article>
+          <article><span>Global Rank</span><strong id="sr-player-global-rank">-</strong><small id="sr-player-global-total">Speedrun runners</small></article>
+        </section>
+      </section>
+
+      <div id="speedrun-error" class="speedrun-error" hidden></div>
+
+      <section class="speedrun-player-main-grid">
+        <section class="speedrun-dashboard-card speedrun-player-pb-card">
+          <div class="speedrun-section-heading">
+            <div><h2>Personal Bests</h2></div>
+            <div class="speedrun-filters">
+              <select id="sr-player-class-filter" aria-label="Filter personal bests by class">
+                <option value="">All Classes</option>
+              </select>
+              <select id="sr-player-category-filter" aria-label="Filter personal bests by category">
+                <option value="">All Categories</option>
+              </select>
+              <select id="sr-player-rank-filter" aria-label="Filter personal bests by rank">
+                <option value="">All Ranks</option>
+                <option value="wr">WR</option>
+                <option value="not-wr">Not WR</option>
+                <option value="top3">Top 3</option>
+                <option value="top10">Top 10</option>
+              </select>
+            </div>
+          </div>
+          <div class="speedrun-table-wrap leaderboard-table-wrap">
+            <table class="speedrun-table speedrun-player-pb-table">
+              <thead>
+                <tr>
+                  <th>Map</th>
+                  <th>Class</th>
+                  <th>PB Time</th>
+                  <th class="speedrun-replay-heading">Replay</th>
+                  <th>Rank</th>
+                  <th>Total</th>
+                  <th>Attempts</th>
+                  <th>WR Gap</th>
+                  <th>Improvement</th>
+                  <th>Set</th>
+                </tr>
+              </thead>
+              <tbody id="sr-player-pbs"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="speedrun-player-side">
+          <section class="speedrun-dashboard-card">
+            <div class="speedrun-section-heading compact"><div><h2>Statistics</h2></div></div>
+            <div id="sr-player-statistics" class="speedrun-mini-stat-grid"></div>
+          </section>
+          <section class="speedrun-dashboard-card">
+            <div class="speedrun-section-heading compact"><div><h2>Class Breakdown</h2></div></div>
+            <div id="sr-player-class-breakdown" class="speedrun-class-bars"></div>
+          </section>
+        </aside>
+      </section>
+
+      <section class="speedrun-player-lower-grid">
+        <section class="speedrun-dashboard-card">
+          <div class="speedrun-section-heading compact"><div><h2>World Records</h2></div></div>
+          <div id="sr-player-record-list" class="speedrun-list"></div>
+        </section>
+        <section class="speedrun-dashboard-card">
+          <div class="speedrun-section-heading compact">
+            <div><h2>Map Progress</h2></div>
+            <button id="sr-player-download-incomplete" class="speedrun-progress-download" type="button" disabled>Download Unplayed Map List</button>
+          </div>
+          <div id="sr-player-map-progress" class="speedrun-map-progress"></div>
+        </section>
+        <section class="speedrun-dashboard-card">
+            <div class="speedrun-section-heading compact"><div><h2>All Runs</h2></div></div>
+          <div id="sr-player-recent" class="speedrun-list"></div>
+        </section>
+      </section>
+
+      <section class="speedrun-dashboard-card speedrun-career-strip">
+        <h2>Career Bests</h2>
+        <div id="sr-player-career-bests" class="speedrun-career-grid"></div>
+      </section>
+    </section>
+  </main>
     <div id="speedrun-footer"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script type="module" src="/src/speedruns.ts"></script>

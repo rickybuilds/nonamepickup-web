@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
+
 import { fileURLToPath } from "node:url";
 const speedPages = [
   "speedruns.html",
@@ -25,21 +24,7 @@ export default defineConfig({
   resolve: { dedupe: ["three"] },
   plugins: [
     {
-      name: "speedrun-pages",
-      // Keep the IDs used by the timer and replay scripts in one shared template.
-      transformIndexHtml(html, ctx) {
-        const page = basename(ctx.filename);
-        if (!speedPages.includes(page)) return html;
-        const source = readFileSync(
-          new URL("../../" + page, import.meta.url),
-          "utf8",
-        );
-        const body = source.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
-        if (!body) throw Error("Missing speedrun markup in " + page);
-        return html.replace('<main id="speedrun-content"></main>', () =>
-          body.replaceAll('src="assets/', 'src="/assets/'),
-        );
-      },
+      name: "speedrun-replay-loader",
       // The classic viewer loads its matching Three.js loader from a CDN.
       // Bundle the same loader locally so the viewer uses one Three.js instance.
       resolveId(id) {

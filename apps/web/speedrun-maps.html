@@ -9,7 +9,53 @@
   </head>
   <body class="speedruns-page timed" data-speedruns-view="maps">
     <div id="root"></div>
-    <main id="speedrun-content"></main>
+    <main class="speedrun-main">
+    <section class="speedrun-shell">
+      <div class="speedrun-hero detail">
+        <div>
+          <p class="speedrun-kicker">MAP CATALOGUE</p>
+          <h1>Speedrun Maps</h1>
+          <p class="speedrun-subtitle">Server map inventory, setup status, and maps still needing speedrun start and finish points.</p>
+          <p id="speedrun-status" class="speedrun-updated"><a href="speedruns.html">Speedruns</a></p>
+        </div>
+
+        <section class="speedrun-summary detail" aria-label="Map catalogue summary">
+          <article class="matches2-kpi"><span>Server Maps</span><strong id="sr-catalog-server">-</strong></article>
+          <article class="matches2-kpi"><span>Configured</span><strong id="sr-catalog-configured">-</strong></article>
+          <article class="matches2-kpi"><span>Not Logged</span><strong id="sr-catalog-not-logged">-</strong></article>
+          <article class="matches2-kpi"><span>Needs Setup</span><strong id="sr-catalog-needs-setup">-</strong></article>
+          <article class="matches2-kpi"><span>Records</span><strong id="sr-catalog-records">-</strong></article>
+        </section>
+      </div>
+
+      <div id="speedrun-error" class="speedrun-error" hidden></div>
+
+      <section class="speedrun-section page-section">
+        <div class="speedrun-section-heading">
+          <div><h2>Maps</h2></div>
+          <div class="speedrun-filters">
+            <input id="sr-catalog-search" type="search" placeholder="Search maps" autocomplete="off">
+            <select id="sr-catalog-filter" aria-label="Filter maps">
+              <option value="server">All Maps On Server</option>
+              <option value="logged">Logged In DB</option>
+              <option value="configured">Configured</option>
+              <option value="not_logged">Not Logged</option>
+              <option value="missing_start">Missing Start</option>
+              <option value="missing_finish">Missing Finish</option>
+              <option value="needs_setup">Needs Setup</option>
+              <option value="records">Maps With Records</option>
+            </select>
+          </div>
+        </div>
+        <div class="speedrun-table-wrap speedrun-catalog-wrap">
+          <table class="speedrun-table speedrun-catalog-table">
+            <thead id="sr-catalog-head"></thead>
+            <tbody id="sr-catalog-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
     <div id="speedrun-footer"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script type="module" src="/src/speedruns.ts"></script>
