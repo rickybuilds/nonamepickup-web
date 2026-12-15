@@ -13,7 +13,7 @@ LiveBoard.tsx combines the queue snapshot and pending results. Results.tsx keeps
 
 ## Player pages
 
-Vite builds eleven HTML entries sharing main.tsx. Relative leaderboard.html, player.html?id= and compare.html?p1=&p2= links stay under the selected base path. The player screens load in separate chunks. Query state is shared within a page and recreated on navigation.
+Vite builds sixteen HTML entries sharing main.tsx. Relative leaderboard.html, player.html?id= and compare.html?p1=&p2= links stay under the selected base path. The player screens load in separate chunks. Query state is shared within a page and recreated on navigation.
 
 - players.ts reads /api/leaderboard?limit=2000&days=0. Compute the same visible ranks on both pages after filtering hidden Elo and fewer than ten games. Preserve ties in API order. Search the full response by player name, Discord ID, primary Steam name or Steam ID. Search never reassigns rank. The server supplies 30-day activity and trend history. Inactive standings omit win rate, form and record.
 - Profile.tsx consumes /api/player/:id/v3. Trust server aggregation across linked Steam accounts. Suppress peak, changes and history whenever ratings.hidden is true. Do not use the API profile rank, which includes players below ten games.
@@ -37,3 +37,11 @@ Vite builds eleven HTML entries sharing main.tsx. Relative leaderboard.html, pla
 
 - live.html polls /api/queue every second and checks pending matches every ten seconds. liveData.ts joins records by match ID with a unique map fallback and removes active players from the waiting list. The former /live/ path redirected to the homepage during review.
 - round-playback.html?match=2NNEMT&round=1 shares the report renderer, geometry and replay clock. The archive checks each round independently against the availability endpoint and the overview manifest. The old 3D viewer endpoint returned HTTP 410 and directed clients to round playback. Keep the tactical endpoint and existing ingestion paths intact.
+
+## Speedruns
+
+- Vite takes the main element from the five root speedrun HTML files at build time. Keep these shared templates in the checkout. React renders the V3 navigation and footer outside the timer-owned DOM. speedHelpers.ts supplies map previews and optional supporter badges without starting the classic navigation.
+- The timer UI keeps its existing public feeds and identifiers. speedruns.css applies V3 styles over the shared layout. The replay entry alone bundles Three.js 0.165.0 and its matching GLTFLoader. Maps, player models and sprites retain the production asset paths at the site root.
+- Replay times use integer milliseconds for formatting. Recorded checkpoint timing and frame-derived splits remain separately labelled. Neither the database nor the Discord bot needs an update.
+
+The local preview forwards the replay loader's /assets/maps/ fallback to the public map worker. Production still uses the original worker URL and site asset paths.

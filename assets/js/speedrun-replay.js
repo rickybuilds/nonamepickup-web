@@ -302,7 +302,7 @@ function playerModelInfo(replay) {
 function playerModelUrl(replay, style = state.playerModelStyle) {
   const info = playerModelInfo(replay);
   const suffix = style === "classic" && info.hasClassic ? "2" : "";
-  return `assets/tfc/models/player/variants/${encodeURIComponent(info.folder)}/${encodeURIComponent(info.file + suffix)}.glb?v=${PLAYER_MODEL_ASSET_VERSION}`;
+  return `/assets/tfc/models/player/variants/${encodeURIComponent(info.folder)}/${encodeURIComponent(info.file + suffix)}.glb?v=${PLAYER_MODEL_ASSET_VERSION}`;
 }
 
 function updatePrimaryPlayerVisibility() {
@@ -578,16 +578,17 @@ function updateGrenadeHud() {
 }
 
 function formatTime(seconds) {
-  const safe = Math.max(0, Number(seconds) || 0);
-  const minutes = Math.floor(safe / 60);
-  const wholeSeconds = Math.floor(safe % 60);
-  const millis = Math.floor((safe - Math.floor(safe)) * 1000);
-  return `${minutes}:${String(wholeSeconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
+  return runTime((Number(seconds) || 0) * 1000);
 }
 
 function runTime(ms) {
   const value = Number(ms);
-  return Number.isFinite(value) ? formatTime(value / 1000) : "-";
+  if (!Number.isFinite(value)) return "-";
+  // Round once before splitting units so 30.912 never displays as 30.911.
+  const total = Math.max(0, Math.round(value));
+  const minutes = Math.floor(total / 60000);
+  const seconds = Math.floor(total / 1000) % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(total % 1000).padStart(3, "0")}`;
 }
 
 function splitEventLabel(event) {
@@ -984,7 +985,7 @@ function disposeObject(object) {
 function mapAssetUrl(mapName) {
   const safeMap = String(mapName || "").trim();
   if (!safeMap || !/^[a-z0-9_.-]+$/i.test(safeMap)) return "";
-  return `assets/maps/${encodeURIComponent(safeMap)}/${encodeURIComponent(safeMap)}.glb?v=20260707textures2`;
+  return `/assets/maps/${encodeURIComponent(safeMap)}/${encodeURIComponent(safeMap)}.glb?v=20260707textures2`;
 }
 
 function projectileModelUrl(modelPath) {

@@ -47,4 +47,10 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 - Added round-playback.html with recent matches, round availability and match ID lookup. The standalone viewer shares the report's Map Vision renderer.
 - Reviewed the active siege match GFMMDQ and the GameWatchParty embed locally. Reviewed 2NNEMT round 1 on desktop and mobile. Multiple simultaneous matches still need review.
 
-Phase 7 on the [roadmap](ROADMAP.md) covers speedruns, predictions and league integration.
+## Phase 7 · Speedruns
+
+- Added the speedrun hub, map catalogue, map detail, runner profile and replay pages. Updated V3 navigation and the runner link on pickup profiles. FFL stays separate and Predictions keeps its existing destination.
+- Preserved the timer feeds and comparisons. Fixed a display issue that dropped a millisecond when converting replay times to fractional seconds.
+- Reviewed desktop and mobile layouts with public data. Played mortality_lg through the local /v3/ preview with textured geometry. Its leaderboard, replay and finish split all displayed 0:30.912.
+
+Phase 8 on the [roadmap](ROADMAP.md) covers shared services.

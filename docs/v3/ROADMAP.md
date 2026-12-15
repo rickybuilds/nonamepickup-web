@@ -9,8 +9,8 @@
 | 4 · Matches | Archive, detailed reports and maps | Retain deep links, score semantics, timelines and upstream reports |
 | 5 · Analysis | Ratings, MVP and analytics | Reconcile representative calculations against existing outputs |
 | 6 · Spectating | Live and recorded pickups | Preserve clock alignment, map geometry and replay delivery |
-| 7 · Other modes | Speedruns, predictions and league integration | Retain rulesets, splits, permissions and independent deployment boundaries |
+| 7 · Speedruns | Records, maps, runner profiles and replay | Retain rulesets, splits, millisecond timing and ghost comparisons |
 | 8 · Services | Consolidate shared backend logic | Document clients of each changed contract including Discord |
 | 9 · Release | Explicitly authorized production cutover | Review redirects, backups, rollback, performance and parity first |
 
-The preview now includes phases 0–6. Phase 7 covers speedruns, predictions and league integration. Keep legacy pages available until release review. Production-only checks are listed in [the audit](AUDIT.md).
+The preview now includes phases 0–7. FFL stays independent at /ffl/. Predictions retains its existing standings page. Keep legacy pages available until release review. Production-only checks are listed in [the audit](AUDIT.md).

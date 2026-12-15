@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { lazy, Suspense } from "react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,6 +23,7 @@ const Standings = lazy(() => import("./Standings"));
 const Profile = lazy(() => import("./Profile"));
 const Compare = lazy(() => import("./Compare"));
 const page = location.pathname.split("/").pop();
+const speedruns = document.body.dataset.speedrunsView;
 const watching = page === "live.html" || page === "round-playback.html";
 const analysis = page === "analytics.html" || page === "mvp-breakdown.html";
 const matchPage = ["matches.html", "match.html", "map.html"].includes(
@@ -69,7 +71,9 @@ function Navigation() {
           <a
             href={import.meta.env.BASE_URL}
             aria-current={
-              watching || analysis || players || matchPage ? undefined : "page"
+              speedruns || watching || analysis || players || matchPage
+                ? undefined
+                : "page"
             }
           >
             Home
@@ -79,6 +83,7 @@ function Navigation() {
               <a
                 key={label}
                 aria-current={
+                  (speedruns && label === "Speedruns") ||
                   (analysis && label === "Analytics") ||
                   (players && label === "Players") ||
                   (matchPage && label === "Matches")
@@ -86,13 +91,15 @@ function Navigation() {
                     : undefined
                 }
                 href={
-                  label === "Analytics"
-                    ? "analytics.html"
-                    : label === "Players"
-                      ? "leaderboard.html"
-                      : label === "Matches"
-                        ? "matches.html"
-                        : site + "/" + label.toLowerCase() + ".html"
+                  label === "Speedruns"
+                    ? "speedruns.html"
+                    : label === "Analytics"
+                      ? "analytics.html"
+                      : label === "Players"
+                        ? "leaderboard.html"
+                        : label === "Matches"
+                          ? "matches.html"
+                          : site + "/" + label.toLowerCase() + ".html"
                 }
               >
                 {label}
@@ -180,7 +187,7 @@ createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <Navigation />
     <Suspense fallback={<p className={s.wrap}>Loading…</p>}>
-      {page === "live.html" ? (
+      {speedruns ? null : page === "live.html" ? (
         <LivePage />
       ) : page === "round-playback.html" ? (
         <Playback />
@@ -204,6 +211,10 @@ createRoot(document.getElementById("root")!).render(
         <Home />
       )}
     </Suspense>
-    <Directory />
+    {speedruns ? (
+      createPortal(<Directory />, document.getElementById("speedrun-footer")!)
+    ) : (
+      <Directory />
+    )}
   </QueryClientProvider>,
 );

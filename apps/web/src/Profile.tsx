@@ -311,9 +311,7 @@ export default function Profile() {
                 Steam <ArrowUpRight size={14} />
               </a>
             )}
-            <a
-              href={site + "/speedrun-player.html?id=" + encodeURIComponent(id)}
-            >
+            <a href={"speedrun-player.html?id=" + encodeURIComponent(id)}>
               Speedruns ↗
             </a>
             <a href={site + "/player.html?id=" + encodeURIComponent(id)}>

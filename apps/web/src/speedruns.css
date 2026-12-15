@@ -1,0 +1,555 @@
+@import "../../../assets/css/speedruns.css" layer(timer);
+@import "../../../assets/css/speedrun-player.css" layer(timer);
+.timed {
+  --speedrun-player-card-radius: 0;
+  --speedrun-player-inner-radius: 0;
+}
+.timed .speedrun-main {
+  width: min(1440px, 94%);
+  margin: 32px auto 64px;
+  padding: 0;
+}
+.timed .speedrun-shell {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.timed .speedrun-main :where(p, dl, dd) {
+  margin: 0;
+}
+.timed .speedrun-main :where(h1, h2, h3) {
+  font-family: var(--display);
+  font-weight: 700;
+  color: white;
+}
+.timed .speedrun-main h1 {
+  font-size: clamp(44px, 5vw, 70px);
+  letter-spacing: 0;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  margin: 8px 0 12px;
+}
+.timed .speedrun-main h2 {
+  font-size: clamp(22px, 2vw, 29px);
+  letter-spacing: 0;
+  line-height: 1.1;
+}
+.timed .speedrun-main h3 {
+  font-size: 21px;
+}
+.timed
+  .speedrun-main
+  :is(
+    .speedrun-subtitle,
+    .speedrun-hub-title p,
+    .speedrun-section-heading p,
+    .speedrun-map-v2-panel-heading p,
+    .speedrun-map-v2-meta
+  ) {
+  color: var(--soft);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  margin-top: 6px;
+}
+.timed
+  .speedrun-main
+  :is(
+    .speedrun-map-v2-breadcrumb,
+    .speedrun-map-v2-breadcrumb a,
+    .speedrun-kicker,
+    .speedrun-updated a
+  ) {
+  font: 700 12px/1.4 "IBM Plex Sans Variable";
+  text-transform: uppercase;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+.timed
+  :is(
+    .speedrun-main article,
+    .speedrun-main section,
+    .speedrun-main button,
+    .speedrun-main table,
+    .speedrun-main input,
+    .speedrun-main select,
+    .speedrun-main a,
+    .speedrun-main .speedrun-table-wrap,
+    .speedrun-main .speedrun-map-v2-tabs,
+    .speedrun-main .speedrun-map-thumb,
+    .speedrun-main .speedrun-map-v2-preview-frame
+  ) {
+  border-radius: 0;
+  box-shadow: none;
+  border-color: var(--line);
+}
+.timed
+  .speedrun-main
+  :is(
+    .speedrun-dashboard-card,
+    .speedrun-hub-panel,
+    .speedrun-map-v2-panel,
+    .speedrun-map-v2-side-card,
+    .speedrun-featured-card,
+    .speedrun-summary article,
+    .speedrun-player-stat-grid article,
+    .speedrun-map-v2-stats article,
+    .speedrun-mini-stat-grid article
+  ) {
+  background: #131b24;
+}
+.timed
+  .speedrun-main
+  :is(.speedrun-map-v2-hero, .speedrun-hub-hero, .speedrun-player-hero) {
+  border: none;
+  background: #141c25;
+}
+.timed .speedrun-hub-hero {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.timed .speedrun-hub-hero-image {
+  background: url("../../../assets/images/maps/2fort.webp") center 44% / cover;
+  filter: none;
+}
+.timed .speedrun-hub-hero-shade {
+  background: linear-gradient(90deg, #080d13fa, #080d13ac 57%, #080d1370);
+}
+.timed .speedrun-hub-hero-copy {
+  padding: clamp(22px, 3vw, 44px);
+}
+.timed .speedrun-hub-hero-stats {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(130px, 1fr));
+  gap: 1px;
+  margin: 24px 32px;
+  background: #0b121bea;
+  border: 0;
+}
+.timed
+  :is(
+    .speedrun-hub-hero-stats,
+    .speedrun-map-v2-stats,
+    .speedrun-summary,
+    .speedrun-player-stat-grid
+  )
+  article {
+  min-height: 0;
+  padding: 16px 20px;
+  border: 0;
+  border-left: 2px solid var(--line);
+}
+.timed
+  :is(
+    .speedrun-hub-hero-stats,
+    .speedrun-map-v2-stats,
+    .speedrun-summary,
+    .speedrun-player-stat-grid
+  )
+  article
+  span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  color: var(--soft);
+}
+.timed
+  :is(
+    .speedrun-hub-hero-stats,
+    .speedrun-map-v2-stats,
+    .speedrun-summary,
+    .speedrun-player-stat-grid
+  )
+  article
+  strong,
+.timed .speedrun-map-v2-record-spotlight > strong {
+  font: 700 clamp(25px, 2.5vw, 36px)/1 var(--display);
+  color: white;
+  margin-top: 5px;
+}
+.timed .speedrun-hub-hero-stats article:nth-child(odd),
+.timed .speedrun-summary article:first-child {
+  border-color: var(--accent);
+}
+.timed .speedrun-panel-icon,
+.timed .speedrun-featured-badge,
+.timed .speedrun-online-dot {
+  display: none;
+}
+.timed .speedrun-featured-section {
+  margin: 32px 0;
+}
+.timed .speedrun-featured-grid {
+  gap: 14px;
+}
+.timed .speedrun-featured-body {
+  padding: 14px;
+  gap: 6px;
+}
+.timed .speedrun-featured-mapline a {
+  font-size: 16px;
+  font-weight: 650;
+  color: white;
+}
+.timed .speedrun-featured-time {
+  font: 700 32px/1 var(--display);
+  color: var(--accent);
+}
+.timed
+  :is(
+    .speedrun-featured-holder,
+    .speedrun-featured-meta,
+    .speedrun-class-mark,
+    .speedrun-set-cell,
+    .speedrun-map-metric span,
+    .speedrun-map-v2-date
+  ) {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--soft);
+}
+.timed
+  :is(
+    .speedrun-featured-mapline > span,
+    .speedrun-text-action,
+    .speedrun-map-record strong,
+    .speedrun-time,
+    .speedrun-profile-link,
+    .speedrun-map-v2-stats a
+  ) {
+  color: var(--accent);
+  font-family: inherit;
+}
+.timed .speedrun-text-action {
+  font-size: 14px;
+}
+.timed
+  .speedrun-main
+  :is(
+    .speedrun-map-v2-button,
+    .speedrun-button,
+    .speedrun-replay-link,
+    .speedrun-profile-link,
+    .speedrun-map-v2-tabs :where(button)
+  ) {
+  font: 650 14px/1.2 "IBM Plex Sans Variable";
+  letter-spacing: 0;
+  text-transform: none;
+  background: #202c39;
+  color: white;
+  min-height: 38px;
+  padding: 9px 15px;
+  border: none;
+}
+.timed .speedrun-main .speedrun-replay-link {
+  font-size: 12px;
+  min-height: 28px;
+  height: auto;
+  width: auto;
+  padding: 6px 10px;
+  color: var(--accent);
+}
+.timed
+  .speedrun-main
+  :is(
+    .speedrun-map-v2-button.primary,
+    .speedrun-replay-link:hover,
+    .speedrun-button:hover,
+    .speedrun-map-v2-button:hover
+  ) {
+  background: var(--accent);
+  color: #0c1015;
+}
+.timed .speedrun-main .speedrun-map-v2-tabs button[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent);
+}
+.timed .speedrun-main a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.timed .speedrun-main :is(input, select) {
+  background: #0d131a;
+  color: white;
+  border: 1px solid #3a4654;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 14px;
+  height: auto;
+  max-width: 100%;
+}
+.timed
+  .speedrun-main
+  :is(
+    .speedrun-map-result,
+    .speedrun-runner-row,
+    .speedrun-world-record-row,
+    .speedrun-list-row
+  ) {
+  background: transparent;
+  border-color: var(--line);
+  box-shadow: none;
+}
+.timed .speedrun-main :is([data-row-href]:hover, tbody tr:hover) {
+  background: #202b37;
+  cursor: pointer;
+}
+.timed .speedrun-main .speedrun-runner-track i {
+  background: var(--accent);
+}
+.timed .speedrun-hub-heading {
+  background: #131b24;
+  border-color: var(--line);
+  flex-wrap: wrap;
+}
+.timed .speedrun-table-wrap {
+  overflow: auto;
+}
+.timed table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.timed table :is(td, th) {
+  padding: 12px;
+  font: 500 14px/1.4 "IBM Plex Sans Variable";
+  color: #edf2f7;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.timed table th,
+.timed .speedrun-map-columns {
+  background: #19232e;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.timed table tr:nth-child(n) {
+  background: transparent;
+}
+.timed .speedrun-main table a:not(.speedrun-replay-link) {
+  color: inherit;
+  font-weight: 650;
+}
+.timed .speedrun-main table a:hover {
+  color: var(--accent);
+}
+.timed .speedrun-summary.detail {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 22px;
+  gap: 8px;
+}
+.timed .speedrun-player-hero {
+  padding: 20px;
+}
+.timed .speedrun-main .speedrun-player-name-text {
+  font-family: var(--display);
+}
+.timed .supporter-badge {
+  font-size: 0.85em;
+}
+.timed #sr-player-title .supporter-badge {
+  font-size: 23px;
+}
+.timed [hidden] {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .timed .speedrun-hub-hero {
+    grid-template-columns: 1fr;
+  }
+  .timed .speedrun-hub-hero-stats {
+    margin: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .timed .speedrun-section-heading {
+    flex-wrap: wrap;
+  }
+  .timed .speedrun-featured-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 740px) {
+  .timed .speedrun-main {
+    margin-top: 16px;
+  }
+  .timed .speedrun-hub-hero-stats,
+  .timed .speedrun-summary.detail,
+  .timed .speedrun-featured-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .timed .speedrun-filters {
+    width: 100%;
+    display: flex;
+    flex-flow: row wrap;
+  }
+  .timed .speedrun-filters > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .timed .speedrun-hub-hero-stats article {
+    padding: 12px;
+  }
+  .timed .speedrun-featured-body {
+    padding: 10px;
+  }
+  .timed .speedrun-featured-meta {
+    flex-wrap: wrap;
+  }
+  .timed .speedrun-featured-grid {
+    gap: 8px;
+  }
+  .timed .speedrun-featured-mapline a {
+    font-size: 14px;
+  }
+  .timed .speedrun-featured-time {
+    font-size: 26px;
+  }
+}
+.timed .speedrun-hub-hero-copy .speedrun-subtitle {
+  max-width: none;
+  font-weight: 450;
+  font-size: 16px;
+}
+.timed .speedrun-hub-panel {
+  border-radius: 0;
+  box-shadow: none;
+}
+.timed .speedrun-map-v2-stats article {
+  padding: 13px 10px;
+}
+.timed .speedrun-map-v2-stats article strong {
+  font-size: clamp(22px, 2vw, 29px);
+  white-space: normal;
+}
+.timed .speedrun-map-v2-stats article :is(span, small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.timed .speedrun-main .speedrun-map-v2-stats article.record strong {
+  color: var(--accent);
+}
+.timed .speedrun-map-v2-info :is(dd, dt) {
+  font-size: 14px;
+}
+.timed .speedrun-main .speedrun-map-v2-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-width: 0;
+}
+.timed .speedrun-main .speedrun-map-v2-tabs button {
+  padding-inline: 5px;
+}
+.timed .speedrun-main .speedrun-map-v2-tabs button:hover {
+  color: var(--accent);
+}
+.timed .speedrun-main .speedrun-map-v2-button.primary:hover {
+  color: #131b24;
+  background: #ffbc84;
+}
+.timed .speedrun-main .speedrun-replay-link:hover {
+  color: #0c1015;
+}
+.timed
+  :is(.speedrun-player-mark, .speedrun-runner-avatar):has(img)
+  .nn-avatar-fallback {
+  display: none;
+}
+.timed .speedrun-player-mark {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  background: #253142;
+  color: white;
+}
+.timed .speedrun-player-mark img {
+  display: block;
+  border-radius: 0;
+}
+.timed .speedrun-player-mark-wrap {
+  flex-shrink: 0;
+}
+.timed .speedrun-main :is(.speedrun-filters, .speedrun-section-heading) {
+  flex-wrap: wrap;
+}
+.timed .speedrun-main .speedrun-filters {
+  gap: 10px;
+}
+.timed .speedrun-main .speedrun-filters :is(input, select) {
+  height: 40px;
+  min-height: 0;
+}
+.timed .speedrun-main .speedrun-featured-meta {
+  flex-wrap: wrap;
+}
+.timed
+  .speedrun-main
+  :is(
+    .speedrun-hub-title p,
+    .speedrun-section-heading p,
+    .speedrun-map-v2-panel-heading p
+  ) {
+  font-size: 14px;
+  color: var(--soft);
+  font-weight: 450;
+}
+.timed .speedrun-main .speedrun-map-record-actions .speedrun-replay-link {
+  font-size: 12px;
+}
+.timed .speedrun-main .speedrun-map-v2-tabs-wrap {
+  overflow: visible;
+}
+.timed .speedrun-main .speedrun-hub-hero-stats article span {
+  white-space: normal;
+}
+@media (max-width: 1390px) {
+  .timed .speedrun-map-v2-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 740px) {
+  .timed .speedrun-main .speedrun-filters {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+  .timed .speedrun-main .speedrun-filters > * {
+    width: 100%;
+  }
+  .timed .speedrun-player-stat-grid,
+  .timed .speedrun-map-v2-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .timed .speedrun-player-stat-grid article {
+    padding: 12px;
+  }
+  .timed .speedrun-main .speedrun-featured-grid {
+    grid-template-columns: 1fr;
+  }
+  .timed .speedrun-featured-card {
+    display: grid;
+    grid-template-columns: 32% minmax(0, 1fr);
+  }
+  .timed .speedrun-featured-art {
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+  .timed .speedrun-featured-holder {
+    flex-wrap: wrap;
+  }
+  .timed .speedrun-summary article:last-child {
+    grid-column: 1/-1;
+  }
+  .timed .speedrun-main .speedrun-map-v2-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .timed .speedrun-main .speedrun-map-v2-tabs button {
+    border-bottom: 2px solid transparent;
+  }
+  .timed .speedrun-main .speedrun-hub-actions {
+    flex-wrap: wrap;
+  }
+}
