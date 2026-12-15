@@ -7,7 +7,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { type Person, useFeed } from "./communityFeeds";
-import { site } from "./feeds";
+
 import { MapImage } from "./Results";
 import h from "./home.module.css";
 import s from "./community.module.css";
@@ -358,43 +358,52 @@ export function Community() {
   );
 }
 
-const links = [
-  ["Map directory", "map.html"],
-  ["Compare players", "compare.html"],
-  ["Defense IQ", "defense-iq.html"],
-  ["Missed votes", "kicked.html"],
-  ["Community honors", "coolest-dude.html"],
-  ["MVP breakdown", "mvp-breakdown.html"],
-  ["Identity history", "tracker.html"],
-  ["Recorded pickups", "round-playback.html"],
-  ["Analytics", "analytics.html"],
+export const directoryGroups = [
+  {
+    title: "Competition",
+    links: [
+      ["Map directory", "map.html"],
+      ["Compare players", "compare.html"],
+      ["Defense IQ", "defense-iq.html"],
+      ["MVP breakdown", "mvp-breakdown.html"],
+    ],
+  },
+  {
+    title: "Community",
+    links: [
+      ["Identity history", "tracker.html"],
+      ["Missed votes", "kicked.html"],
+      ["Community honors", "coolest-dude.html"],
+      ["Recorded pickups", "round-playback.html"],
+    ],
+  },
+  {
+    title: "Explore",
+    links: [
+      ["Match archive", "matches.html"],
+      ["Analytics", "analytics.html"],
+      ["Speedrun maps", "speedrun-maps.html"],
+      ["Watch live", "live.html"],
+    ],
+  },
 ];
 export function Directory() {
   return (
     <footer id="directory" tabIndex={-1} className={s.footer}>
       <div className={h.wrap}>
-        <h2>More from NoName</h2>
         <div>
-          {links.map(([name, path]) => (
-            <a
-              key={path}
-              href={
-                [
-                  "round-playback.html",
-                  "compare.html",
-                  "map.html",
-                  "analytics.html",
-                  "mvp-breakdown.html",
-                ].includes(path)
-                  ? path
-                  : site + "/" + path
-              }
-            >
-              {name}
-            </a>
+          {directoryGroups.map(({ title, links }) => (
+            <section key={title}>
+              <h2>{title}</h2>
+              {links.map(([name, path]) => (
+                <a key={path} href={path}>
+                  {name}
+                </a>
+              ))}
+            </section>
           ))}
         </div>
-        <a href="#">Back to top ↑</a>
+        <a href="#top">Back to top ↑</a>
       </div>
     </footer>
   );

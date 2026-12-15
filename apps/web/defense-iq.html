@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0c1015" />
+    <title>Defense IQ · NoName Pickups</title>
+    <link rel="icon" href="../../assets/images/favicon.ico" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <main id="defense-main" class="compare-main page-main-spacing">
+      <div class="compare-shell">
+        <div class="diq-hero">
+          <h1>Defense <em>IQ</em></h1>
+          <p>
+            Compare expected picks with actual class time, or explore one
+            player’s history on a map.
+          </p>
+        </div>
+        <div class="diq-modes" role="group" aria-label="Analysis view">
+          <button
+            type="button"
+            id="mode-match"
+            aria-pressed="true"
+            aria-controls="match-form"
+          >
+            Match review
+          </button>
+          <button
+            type="button"
+            id="mode-player"
+            aria-pressed="false"
+            aria-controls="player-form"
+          >
+            Player + map
+          </button>
+        </div>
+        <section class="diq-controls" aria-label="Choose an analysis">
+          <form id="match-form" class="diq-form">
+            <div class="diq-field diq-wide">
+              <label for="match-select">Recent completed pickup</label
+              ><select id="match-select" disabled>
+                <option value="">Loading matches…</option>
+              </select>
+            </div>
+            <div class="diq-field">
+              <label for="match-id">Or enter a match ID</label
+              ><input
+                id="match-id"
+                type="text"
+                maxlength="100"
+                placeholder="Match ID"
+                autocomplete="off"
+              />
+            </div>
+            <button type="submit" class="diq-primary" disabled>
+              Review match
+            </button>
+          </form>
+          <form id="player-form" class="diq-form" hidden>
+            <div class="diq-field diq-wide">
+              <label for="player-search">Find a player</label
+              ><input
+                id="player-search"
+                type="search"
+                placeholder="Filter players by name…"
+                autocomplete="off"
+                aria-controls="player-select"
+              />
+            </div>
+            <div class="diq-field diq-wide">
+              <label for="player-select">Player</label
+              ><select id="player-select" disabled>
+                <option value="">Loading players…</option>
+              </select>
+            </div>
+            <div class="diq-field">
+              <label for="map-select">Map</label
+              ><select id="map-select" disabled>
+                <option value="">Loading maps…</option>
+              </select>
+            </div>
+            <button type="submit" class="diq-primary" disabled>
+              Read defense
+            </button>
+          </form>
+          <p class="diq-control-note" id="selection-note">
+            Historical reviews use only data recorded before that match.
+          </p>
+        </section>
+        <p id="diq-status" class="diq-status" role="status" aria-live="polite">
+          Loading available matches and players…
+        </p>
+        <button id="diq-retry" type="button" class="diq-secondary" hidden>
+          Try again
+        </button>
+        <section
+          id="diq-results"
+          aria-label="Defense analysis"
+          aria-busy="false"
+        ></section>
+        <noscript
+          ><p class="diq-empty">
+            Enable JavaScript to load class history and predictions.
+          </p></noscript
+        >
+      </div>
+    </main>
+    <div id="page-footer"></div>
+    <script type="module" src="/src/defense.ts"></script>
+  </body>
+</html>

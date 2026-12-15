@@ -312,7 +312,13 @@ export default function Profile() {
               </a>
             )}
             <a href={"speedrun-player.html?id=" + encodeURIComponent(id)}>
-              Speedruns ↗
+              Speedruns →
+            </a>
+            <a href={"defense-iq.html?player=" + encodeURIComponent(id)}>
+              Defense IQ →
+            </a>
+            <a href={"tracker.html?q=" + encodeURIComponent(id)}>
+              Identity history →
             </a>
             <a href={site + "/player.html?id=" + encodeURIComponent(id)}>
               Classic profile ↗

@@ -1,7 +1,7 @@
 import { sessions, waiting } from "./liveData";
 import Dashboard from "./Dashboard";
-import { usePlayers, matches, profile, query } from "./players";
-import { useState, useEffect } from "react";
+import { query } from "./players";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
 import { read, site, useQueue } from "./feeds";
@@ -38,7 +38,6 @@ function QueueNotice() {
   ) : null;
 }
 function MatchTools() {
-  const [term, set] = useState("");
   const { data: queue } = useQueue();
   return (
     <div className="report-tools">
@@ -49,42 +48,6 @@ function MatchTools() {
         <a className="report-queue" href={import.meta.env.BASE_URL}>
           Pickup queue · {queue.count}/{queue.max}
         </a>
-      )}
-      <div className="report-lookup">
-        <input
-          type="search"
-          placeholder="Search players…"
-          aria-label="Search players"
-          value={term}
-          onChange={(e) => set(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") set("");
-          }}
-        />
-        {term.trim() && <Found term={term.trim()} />}
-      </div>
-    </div>
-  );
-}
-function Found({ term }: { term: string }) {
-  const { data, isError, refetch } = usePlayers();
-  const rows = data?.all
-    .filter((p) => matches(p, term.toLowerCase()))
-    .slice(0, 6);
-  return (
-    <div>
-      {isError ? (
-        <Failure what="players" retry={refetch} />
-      ) : !rows ? (
-        "Searching…"
-      ) : !rows.length ? (
-        "No player found"
-      ) : (
-        rows.map((p) => (
-          <a key={p.id} href={profile(p.id)}>
-            {p.player}
-          </a>
-        ))
       )}
     </div>
   );
@@ -172,6 +135,11 @@ export default function MatchReport() {
                 Round playback →
               </a>
             )}
+            {m.status === "completed" && (
+              <a href={"defense-iq.html?match=" + encodeURIComponent(m.id)}>
+                Defense IQ →
+              </a>
+            )}{" "}
             <a href={"mvp-breakdown.html?id=" + encodeURIComponent(m.id)}>
               MVP breakdown →
             </a>

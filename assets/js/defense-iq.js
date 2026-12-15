@@ -67,7 +67,7 @@
       players.length ? "Choose a player" : "No players match", selected);
   }
   function className(name) {
-    return `<span class="diq-class-name"><img src="assets/images/classes/${icons[name]}old_tfc.webp" alt="" loading="lazy">${labels[name]}</span>`;
+    return `<span class="diq-class-name"><img src="/assets/images/classes/${icons[name]}old_tfc.webp" alt="" loading="lazy">${labels[name]}</span>`;
   }
   function bar(value, seconds) {
     return `<div class="diq-bar-value"><strong>${value}%</strong>${seconds == null ? "" : `<small>${clock(seconds)}</small>`}</div><div class="diq-track" aria-hidden="true"><span style="width:${value}%"></span></div>`;
@@ -124,7 +124,7 @@
     el("diq-retry").hidden = true;
     status("Reading class history and calculating expected picks…");
     try {
-      const data = await fetchData(`api/defense-iq?${params}`, controller.signal);
+      const data = await fetchData(`/api/defense-iq?${params}`, controller.signal);
       if (id !== requestId) return;
       el("diq-results").innerHTML = data.mode === "match" ? renderMatch(data) : renderPlayer(data);
       status(data.mode === "match" ? "Pre-match estimates compared with recorded defensive-class time. Expand a player’s results for context." : "Estimated class habits and same-map team results. Small samples can swing sharply.");
@@ -143,7 +143,7 @@
     el("diq-retry").hidden = true;
     status("Loading available matches and players…");
     try {
-      options = await fetchData("api/defense-iq/options");
+      options = await fetchData("/api/defense-iq/options");
       addOptions(el("match-select"), options.matches.map(match => ({ value: match.id,
         label: `${match.map || "Unknown map"} · ${date(match.createdAt)}${match.hasDefenseData ? "" : " · no class records"}` })), "Choose a recent match", initial.get("match") || "");
       fillPlayers(initial.get("player") || "");

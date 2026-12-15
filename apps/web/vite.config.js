@@ -46,6 +46,10 @@ export default defineConfig({
     rollupOptions: {
       input: [
         ...speedPages,
+        "defense-iq.html",
+        "tracker.html",
+        "kicked.html",
+        "coolest-dude.html",
         "index.html",
         "leaderboard.html",
         "player.html",
@@ -70,6 +74,8 @@ export default defineConfig({
       ],
     },
     proxy: {
+      "^/api/(defense-iq(/options)?|kicked|coolest-dude/tags|player-identities(/[^/?]+|/ip/[^/?]+/[^/?]+)?)([?]|$)":
+        feed,
       // The public site redirects these requests to the map worker. Forward
       // the local fallback there directly so previews can display the geometry.
       "^/assets/maps/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+[.]glb([?]|$)": {

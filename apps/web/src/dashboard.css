@@ -27,28 +27,6 @@
 .report-tools > a:first-child {
   margin-right: auto;
 }
-.report-lookup {
-  position: relative;
-}
-.report-lookup input,
-.report-lookup > div {
-  padding: 8px 12px;
-  background: #111821;
-  border: 1px solid #435060;
-  width: 100%;
-}
-.report-lookup > div {
-  position: absolute;
-  top: 100%;
-  z-index: 4;
-}
-.report-lookup a {
-  display: block;
-  padding: 6px;
-}
-.report-lookup:not(:focus-within) > div {
-  display: none;
-}
 .report-main #match-analytics {
   --analytics-blue: #79bbff;
   --analytics-red: #ff8784;
@@ -228,9 +206,6 @@
   }
   .report-tools {
     gap: 8px;
-  }
-  .report-lookup {
-    width: 100%;
   }
   #match-analytics .analytics-support {
     grid-template-columns: 1fr;

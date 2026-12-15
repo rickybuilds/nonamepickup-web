@@ -53,4 +53,10 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 - Preserved the timer feeds and comparisons. Fixed a display issue that dropped a millisecond when converting replay times to fractional seconds.
 - Reviewed desktop and mobile layouts with public data. Played mortality_lg through the local /v3/ preview with textured geometry. Its leaderboard, replay and finish split all displayed 0:30.912.
 
+## Phase 7.5 · Community
+
+- Added Defense IQ, Missed Votes, Community Honors and Identity History. Defense IQ uses the shared script and history available before the selected match. Identity History displays masked addresses. The tag wall posts only on submission.
+- Added player search across V3 with the / shortcut, grouped navigation and direct links from match reports and profiles.
+- Reviewed all four pages locally with public data on desktop and mobile. No public tags were submitted.
+
 Phase 8 on the [roadmap](ROADMAP.md) covers shared services.

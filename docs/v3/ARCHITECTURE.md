@@ -13,7 +13,7 @@ LiveBoard.tsx combines the queue snapshot and pending results. Results.tsx keeps
 
 ## Player pages
 
-Vite builds sixteen HTML entries sharing main.tsx. Relative leaderboard.html, player.html?id= and compare.html?p1=&p2= links stay under the selected base path. The player screens load in separate chunks. Query state is shared within a page and recreated on navigation.
+Vite builds twenty HTML entries sharing main.tsx. Relative leaderboard.html, player.html?id= and compare.html?p1=&p2= links stay under the selected base path. The player screens load in separate chunks. Query state is shared within a page and recreated on navigation.
 
 - players.ts reads /api/leaderboard?limit=2000&days=0. Compute the same visible ranks on both pages after filtering hidden Elo and fewer than ten games. Preserve ties in API order. Search the full response by player name, Discord ID, primary Steam name or Steam ID. Search never reassigns rank. The server supplies 30-day activity and trend history. Inactive standings omit win rate, form and record.
 - Profile.tsx consumes /api/player/:id/v3. Trust server aggregation across linked Steam accounts. Suppress peak, changes and history whenever ratings.hidden is true. Do not use the API profile rank, which includes players below ten games.

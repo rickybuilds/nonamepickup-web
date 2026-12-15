@@ -1,0 +1,291 @@
+#defense-main {
+  width: min(1320px, 92%);
+  margin: 38px auto 68px;
+  min-height: 60vh;
+}
+#defense-main [hidden] {
+  display: none;
+}
+#defense-main header {
+  background: none;
+  border: none;
+}
+.diq-hero h1 {
+  font-size: clamp(44px, 5vw, 68px);
+}
+.diq-hero em {
+  font-style: normal;
+}
+#defense-main p {
+  margin: 6px 0 12px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.diq-modes,
+.diq-form,
+.diq-result-heading,
+.diq-player-header,
+.diq-bar-value,
+.diq-unused-toggle,
+.diq-class-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.diq-modes {
+  margin-top: 26px;
+  gap: 0;
+}
+.diq-modes button,
+.diq-primary,
+.diq-secondary {
+  font-size: 14px;
+  font-weight: 650;
+  padding: 12px 18px;
+}
+.diq-modes button {
+  border-bottom: 2px solid transparent;
+  color: var(--soft);
+}
+.diq-modes button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: white;
+  background: #18212b;
+}
+.diq-controls,
+.diq-single .diq-player,
+.diq-recent {
+  background: #141c25;
+  padding: 20px;
+}
+.diq-form {
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.diq-field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.diq-wide {
+  flex-grow: 2;
+}
+.diq-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soft);
+  margin-bottom: 7px;
+}
+.diq-field input,
+.diq-field select {
+  width: 100%;
+  height: 44px;
+  border: 1px solid #3b4a59;
+  background: #0b1118;
+  font: inherit;
+  padding: 0 10px;
+  color: white;
+}
+.diq-primary {
+  background: var(--accent);
+  color: #111923;
+  height: 44px;
+}
+.diq-primary:hover {
+  background: #ffbc84;
+  color: black;
+}
+.diq-primary:disabled {
+  opacity: 0.5;
+}
+#defense-main .diq-control-note {
+  margin: 13px 0 0;
+  font-size: 13px;
+}
+#defense-main .is-error {
+  color: #ff9292;
+}
+.diq-result-heading,
+.diq-player-header,
+.diq-bar-value {
+  justify-content: space-between;
+}
+.diq-result-heading {
+  margin-top: 32px;
+  flex-wrap: wrap;
+}
+.diq-result-heading h2 {
+  font-size: 34px;
+  overflow-wrap: anywhere;
+}
+.diq-result-heading > a,
+.diq-table a,
+.diq-results-detail summary {
+  color: var(--accent);
+  font-size: 14px;
+  cursor: pointer;
+}
+.diq-unused-toggle {
+  font-size: 13px;
+  color: var(--soft);
+  flex-wrap: wrap;
+}
+.diq-unused-toggle input {
+  accent-color: var(--accent);
+}
+.diq-team-grid,
+.diq-single {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 18px;
+}
+.diq-team {
+  --team: #77baff;
+  min-width: 0;
+}
+.diq-team.is-red {
+  --team: #ff8b85;
+}
+.diq-team h3 {
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--team);
+  color: var(--team);
+}
+.diq-player {
+  min-width: 0;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.diq-player-header h4 {
+  font: 700 19px/1.2 "IBM Plex Sans Variable";
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.diq-tag {
+  font-size: 13px;
+  color: var(--soft);
+  text-align: right;
+}
+.diq-tag.is-unexpected {
+  color: var(--accent);
+}
+.diq-class-row,
+.diq-column-labels {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 18px;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.diq-column-labels,
+.diq-na,
+.diq-bar-value small {
+  font-size: 13px;
+  color: var(--soft);
+}
+.diq-class-name img {
+  width: 25px;
+  height: 38px;
+  object-fit: contain;
+}
+.diq-track {
+  margin-top: 4px;
+  height: 6px;
+  background: #263340;
+}
+.diq-track span {
+  display: block;
+  height: 100%;
+  background: #96a8b8;
+}
+.diq-actual .diq-track span,
+.diq-single .diq-track span {
+  background: var(--team, var(--accent));
+}
+.diq-results-detail {
+  margin-top: 10px;
+}
+.diq-table-wrap {
+  overflow: auto;
+}
+.diq-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+}
+.diq-table :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 8px;
+  white-space: nowrap;
+}
+.diq-table caption {
+  text-align: left;
+  padding: 14px 0;
+}
+.diq-single :is(.diq-class-row, .diq-column-labels) {
+  grid-template-columns: 1fr 1.5fr;
+}
+.diq-recent {
+  margin-top: 20px;
+}
+@media (max-width: 900px) {
+  .diq-single,
+  .diq-team-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .diq-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .diq-controls,
+  .diq-single .diq-player,
+  .diq-recent {
+    padding: 14px;
+  }
+  .diq-column-labels,
+  .diq-class-row {
+    gap: 9px;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    font-size: 12px;
+  }
+  .diq-class-name {
+    gap: 4px;
+  }
+  .diq-bar-value {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .diq-bar-value small {
+    font-size: 11px;
+  }
+  .diq-modes button {
+    padding: 10px;
+  }
+  .diq-tag {
+    max-width: 105px;
+  }
+  .diq-result-heading {
+    margin-top: 22px;
+  }
+}
+.diq-hero h1 {
+  margin: 0 0 12px;
+}
+.diq-player-header > div {
+  min-width: 0;
+}
+.diq-player-header h4 {
+  margin: 0;
+}
+#defense-main .diq-player-header p {
+  margin: 4px 0 8px;
+}
+#defense-main .diq-player-header a {
+  border: 0;
+}
