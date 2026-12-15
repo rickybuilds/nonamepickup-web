@@ -49,18 +49,6 @@
 .report-lookup:not(:focus-within) > div {
   display: none;
 }
-.report-main .report-extra {
-  width: min(1480px, 100%);
-  border-top: 1px solid var(--line);
-  padding: 24px 0;
-  margin-top: 30px;
-}
-.report-extra h2 {
-  margin: 20px 0 12px;
-}
-.report-extra > h2 {
-  margin-top: 0;
-}
 .report-main #match-analytics {
   --analytics-blue: #79bbff;
   --analytics-red: #ff8784;
@@ -554,4 +542,23 @@
     position: static;
     display: block;
   }
+}
+#match-analytics .analytics-player-name-line {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+#match-analytics .analytics-player-name-line .analytics-player-name {
+  flex: 0 1 auto;
+}
+#match-analytics .report-elo {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--soft);
+}
+#match-analytics .report-elo.gain {
+  color: #80d7b2;
+}
+#match-analytics .report-elo.loss {
+  color: #ff9693;
 }

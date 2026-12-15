@@ -3,7 +3,6 @@
 .pair,
 .award,
 .head,
-.rounds,
 .layer :global(#flag-map-layers),
 .layer :global(#flag-death-filters),
 .layer :global(#flag-death-controls) {
@@ -32,8 +31,7 @@
   min-width: min(220px, 100%);
 }
 .tools a,
-.layerButton,
-.rounds a {
+.layerButton {
   color: var(--accent);
   font-weight: 600;
 }
@@ -62,13 +60,11 @@
 }
 .fixture:hover,
 .pair:hover,
-.team a:hover,
 .table tbody tr:hover {
   background: #151f29;
 }
 .thumb,
-.result,
-.team a {
+.result {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -183,14 +179,8 @@
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.summary,
-.teams,
-.rounds {
-  display: grid;
-  gap: 30px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 .summary {
+  display: grid;
   grid-template-columns: repeat(5, 1fr);
   padding: 20px 0;
   border-bottom: 1px solid var(--line);
@@ -228,76 +218,6 @@
 }
 .award span {
   color: white;
-}
-.team {
-  --team: #ff8784;
-}
-.team[data-blue="true"] {
-  --team: #79bbff;
-}
-.team h2 {
-  color: var(--team);
-  border-bottom: 2px solid var(--team);
-  padding-bottom: 10px;
-}
-.team a {
-  padding: 9px 2px;
-  border-bottom: 1px solid var(--line);
-}
-.team a > span:last-child,
-.team a > small {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 14px;
-  color: var(--soft);
-}
-.team strong {
-  display: inline-block;
-  min-width: 43px;
-  text-align: right;
-  color: white;
-}
-.timeline {
-  margin: 32px 0;
-}
-.rounds {
-  background: #151e27;
-  padding: 16px;
-  margin-bottom: 18px;
-}
-.rounds a {
-  display: inline-block;
-  margin-top: 6px;
-  font-size: 14px;
-}
-.lane {
-  display: grid;
-  grid-template-columns: 52px auto;
-  align-items: center;
-  text-transform: capitalize;
-  margin: 12px 8px 12px 0;
-}
-.lane div {
-  background: #26313e;
-  height: 7px;
-  position: relative;
-}
-.lane i,
-.lane span {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  background: currentColor;
-}
-.lane i {
-  height: 22px;
-  width: 1px;
-  opacity: 0.5;
-}
-.lane span {
-  height: 14px;
-  width: 6px;
-  border: 1px solid #0c1015;
 }
 .table {
   width: 100%;
@@ -394,10 +314,6 @@
     grid-column: 1/-1;
     grid-row: 2;
   }
-  .teams {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
   .summary {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -469,17 +385,6 @@
     margin: 12px 0 18px;
   }
   .score small {
-    font-size: 12px;
-  }
-  .rounds {
-    gap: 10px;
-    padding: 10px;
-    font-size: 14px;
-  }
-  .team a {
-    gap: 7px;
-  }
-  .team a > span:last-child {
     font-size: 12px;
   }
   .table th:first-child {

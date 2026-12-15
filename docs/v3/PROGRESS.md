@@ -38,7 +38,7 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 
 ## Match detail follow-up
 
-- Restored the eight original dashboard views, including filtered CSV, full JSON, class playtime, building details and recorded Map Vision playback. Retained the V3 rating history, capture log and sortable scoreboard below the dashboard.
+- Restored the eight original dashboard views, including filtered CSV, full JSON, class playtime, building details and recorded Map Vision playback. Removed the duplicate rating list, capture timeline and scoreboard below the dashboard. Player / Class shows the full-match Elo change next to each name when public.
 - Compared 2NNEMT against the original. The 29:58 match shows 261 and 227 kills, 43,732 and 39,850 damage and a 100–80 score. The scoreboard docks outside the replay area by default. Layers includes the option to float it again.
 
 Phase 6 on the [roadmap](ROADMAP.md) covers spectating.

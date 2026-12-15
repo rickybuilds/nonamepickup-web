@@ -13,6 +13,8 @@ import "../../../assets/css/map-vision.css";
 import "./dashboard.css";
 
 type Player = {
+  hidden?: boolean;
+  delta?: number | null;
   id?: string;
   display_name?: string;
   name?: string;
@@ -205,7 +207,11 @@ function bindings(game: Game, support: () => Set<string> | undefined) {
     roundRowMatchesPlayer: matches,
     rowsForPlayer: (rows: Player[], p: Player, stats: Player) =>
       rows.filter((r) => matches(r, p, stats)),
-    deltaText: signed,
+    playerRating: ({ hidden, delta }: Player) => {
+      if (hidden || delta == null || !Number.isFinite(delta)) return "";
+      const tone = delta > 0 ? "gain" : delta < 0 ? "loss" : "even";
+      return `<span class="report-elo ${tone}" title="Full-match Elo change">${signed(delta)} Elo</span>`;
+    },
     playerLabel: (p: Player) => escapeHtml(p.name || p.display_name || p.id),
     pageSupporterBadge: (id: string) =>
       `<span data-gem="${escapeHtml(id)}" role="img" aria-label="Server supporter" title="Server supporter" ${support()?.has(String(id)) ? "" : "hidden"}> 💎</span>`,
