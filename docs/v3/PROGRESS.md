@@ -59,4 +59,8 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 - Added player search across V3 with the / shortcut, grouped navigation and direct links from match reports and profiles.
 - Reviewed all four pages locally with public data on desktop and mobile. No public tags were submitted.
 
-Phase 8 on the [roadmap](ROADMAP.md) covers shared services.
+## Phase 8 · Shared services
+
+- Moved standings out of app.js. Shared record, identity, MVP and combat filters now serve multiple routes. Analytics and defense ratings use one report delivery helper.
+- Documented [clients and compatibility](API.md). The separate Discord bot and production API were not modified.
+- Phase 9 covers release review and an explicitly authorized cutover.

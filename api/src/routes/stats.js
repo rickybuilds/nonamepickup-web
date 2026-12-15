@@ -1,40 +1,35 @@
 "use strict";
 
 const express = require("express");
-const compression = require("compression");
 const { loadDiscordDisplayNames } = require("../lib/discordDisplayNames");
-const { reportsFor, reportHeaders, coldWait } = require("../lib/reportCache");
+const { registerReport } = require("../helpers/reportRoute");
 
 function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError, logRouteError, reports }) {
   const router = express.Router();
 
-  router.get("/stats/defense-ratings", compression({ threshold: 1024, level: 1 }), async (req, res) => {
-    try {
-      const report = await coldWait((reports || reportsFor(db)).get("defense"));
-      reportHeaders(res, report, "Defense");
-      if (req.query.detail === "summary" || req.query.detail === "selected") {
-        const payload = JSON.parse(report.body);
-        const selected = req.query.detail === "selected";
-        const classId = req.query.class;
-        if (selected && (!payload.data.classes.some(item => item.id === classId) ||
-            !payload.data.maps.some(item => item.map === req.query.map))) {
-          return sendError(res, 400, "invalid_defense_selection");
-        }
-        payload.data.maps = payload.data.maps.filter(map => !selected || map.map === req.query.map).map(map => ({
-          ...map, classes: map.classes && Object.fromEntries(Object.entries(map.classes)
-            .filter(([id]) => !selected || id === classId)
-            .map(([id, bucket]) => [id, { ...bucket, observations: selected ? bucket.observations : [] }]))
-        }));
-        return res.json(payload);
-      }
-      res.send(report.body);
-    } catch (error) {
-      if (error.code !== "REPORT_WARMING") logRouteError("[/api/stats/defense-ratings]", error);
-      res.setHeader("Retry-After", error.code === "REPORT_WARMING" ? "5" : "60");
-      res.setHeader("Cache-Control", "no-store");
-      sendError(res, 503, "defense_ratings_warming");
-    }
+  registerReport(router, "/stats/defense-ratings", { db, reports, sendError, logRouteError }, {
+    kind: "defense", prefix: "Defense", warming: "defense_ratings_warming",
+    args: () => [], render: renderDefense
   });
+
+  function renderDefense(req, res, body) {
+    if (req.query.detail === "summary" || req.query.detail === "selected") {
+      const payload = JSON.parse(body);
+      const selected = req.query.detail === "selected";
+      const classId = req.query.class;
+      if (selected && (!payload.data.classes.some(item => item.id === classId) ||
+          !payload.data.maps.some(item => item.map === req.query.map))) {
+        return sendError(res, 400, "invalid_defense_selection");
+      }
+      payload.data.maps = payload.data.maps.filter(map => !selected || map.map === req.query.map).map(map => ({
+        ...map, classes: map.classes && Object.fromEntries(Object.entries(map.classes)
+          .filter(([id]) => !selected || id === classId)
+          .map(([id, bucket]) => [id, { ...bucket, observations: selected ? bucket.observations : [] }]))
+      }));
+      return res.json(payload);
+    }
+    res.send(body);
+  }
 
   router.get("/stats/capture-ratings", (req, res) => {
     try {

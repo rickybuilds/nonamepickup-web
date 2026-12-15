@@ -1,5 +1,21 @@
 # Public feeds used in V3
 
+## Phase 8 · Shared read services
+
+The public methods, paths, parameters and responses stay the same. These are GET routes under /api. This inventory identifies readers in this repository. The Discord bot is maintained separately. Its HTTP usage is unverified for every row, so keep each route compatible with existing callers. No Discord command, queue file, ingestion format, database schema, rating write or MVP writer changes here.
+
+| Routes | Known clients | Behavior to preserve |
+| --- | --- | --- |
+| /leaderboard, /players/search | V3 players.ts including QuickFind and standings, classic main.js and index.js. Classic search uses /players/search directly. | Primary Steam selection, hidden ratings, string IDs, date window and order. Only the standings handler adds ranked history. |
+| /home, /topplayers | Community.tsx, communityFeeds.ts and classic index.js | Completed game totals, streaks and period deltas keep their original scopes. |
+| /player/:discordId/v3, /player/:id/recent, /player/:id/permap | Profile.tsx, HistoryPanel.tsx and classic player.js use profile and recent. No direct permap caller identified. | Distinct canonical MVP matches across linked IDs, admin adjustments, per-map outcomes and profile winner normalization. |
+| /player/:id/granular, /player/:id/granular/events | Events.tsx and classic player.js | Identical combat selection for summaries and pages. Only missing Discord IDs permit a linked Steam fallback. Direct Steam lookups remain account-specific. |
+| /analytics, /stats/defense-ratings | Analytics.tsx, Ratings.tsx, classic analytics.js and defense-ratings.js | Report-specific cache headers, 503 retry delays, analytics limit and defense summary and selection validation. |
+
+The leaderboard handler now lives in routes/leaderboard.js. lib/playerRecords.js supplies record columns and team membership. lib/playerIdentity.js builds parameterized combat filters and MVP lookups. helpers/reportRoute.js handles compression and delivery through the existing report cache. No additional dependencies are required.
+
+The static preview still uses the production API. Pulling v3 or publishing HTML does not switch that service. Before Phase 9, compare these routes against the prior API on an isolated database copy and confirm external consumers with the Discord bot owner. Keep the production checkout on main until cutover.
+
 GET /api/queue refreshes every 15 seconds while visible. routes/queue.js reads the bot queue and active server snapshots. A successful HTTP response with ok=false is a failure. Use max from the payload and keep active games independent of waiting players.
 
 GET /api/matches?limit=20 refreshes every minute while visible. routes/matches.js defaults to completed 4v4 pickups with eight expected players. includePending=1 changes that scope. Rows sort by created_at descending. serializers/match.js assigns blueTeam and redTeam using ID sets and preserves nullable scores. The public archive remains the source for older matches.

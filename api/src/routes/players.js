@@ -2,6 +2,9 @@
 "use strict";
 
 const express = require("express");
+const { linkedSteamIds, countPlayerMvps, playerMvpMatches, safeTableRead, placeholders, resolvePlayerIdentity,
+  OFFICIAL_KILL_CLASS_CONFIDENCES, combatFilters } = require("../lib/playerIdentity");
+const { records, primarySteam, teamFor } = require("../lib/playerRecords");
 
 function createPlayersRouter({
   db,
@@ -26,12 +29,7 @@ router.get("/players/search",(req,res)=>{
     const escaped=query.replace(/[\\%_]/g,"\\$&");
 
     const rows=db.prepare(`
-      WITH primary_steam AS (
-        SELECT discord_id, MIN(steam_id) AS steam_id
-        FROM player_steam_ids
-        WHERE is_primary = 1
-        GROUP BY discord_id
-      )
+      WITH ${primarySteam}
       SELECT
         r.player_id AS id,
         COALESCE(r.display_name,r.player_id) AS player,
@@ -45,15 +43,7 @@ router.get("/players/search",(req,res)=>{
         sp.avatarmedium,
         sp.avatarfull,
         COUNT(DISTINCT m.match_id) AS games,
-        SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
-          ELSE 0 END) AS wins,
-        SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
-          ELSE 0 END) AS losses,
-        SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) AS ties
+        ${records.player}
       FROM ratings r
       LEFT JOIN user_prefs up ON up.player_id=r.player_id
       LEFT JOIN primary_steam ps ON CAST(ps.discord_id AS TEXT)=CAST(r.player_id AS TEXT)
@@ -150,15 +140,6 @@ router.get("/steam/profile/:discordId",(req,res)=>{
   }
 });
 
-function safeTableRead(fn,fallback){
-  try{
-    return fn();
-  }catch(error){
-    if(String(error?.message||"").includes("no such table"))return fallback;
-    throw error;
-  }
-}
-
 const tableColumnCache=new Map();
 function tableHasColumn(table,column){
   const cacheKey=`${table}:${column}`;
@@ -174,112 +155,6 @@ function tableHasColumn(table,column){
   return hasColumn;
 }
 
-function placeholders(values){
-  return values.map(() => "?").join(",");
-}
-
-const OFFICIAL_KILL_CLASS_CONFIDENCES=[
-  "exact_event",
-  "exact_single_class_round",
-  "exact_timeline_match",
-  "exact_after_pause_clamped"
-];
-
-function resolvePlayerIdentity(playerId){
-  const player=db.prepare(`
-    SELECT player_id,display_name
-    FROM ratings
-    WHERE player_id=?
-  `).get(playerId);
-
-  const steamRows=safeTableRead(()=>db.prepare(`
-    SELECT steam_id
-    FROM player_steam_ids
-    WHERE discord_id=?
-      AND steam_id IS NOT NULL
-      AND steam_id!=''
-    ORDER BY is_primary DESC, steam_id
-  `).all(playerId),[]);
-
-  const directSteam=String(playerId||"").startsWith("STEAM_")?[String(playerId)]:[];
-  const steamIds=[...new Set([...steamRows.map(row=>String(row.steam_id||"")).filter(Boolean),...directSteam])];
-
-  return{
-    id:String(player?.player_id||playerId),
-    name:player?.display_name||String(playerId),
-    steam_id:steamIds[0]||null,
-    steamIds,
-    requestedId:String(playerId||"")
-  };
-}
-
-function killEventIdentityWhere(identity,alias=""){
-  const prefix=alias?alias+".":"";
-  const clauses=[`CAST(${prefix}attacker_discord_id AS TEXT)=?`];
-  const params=[identity.id];
-  if(identity.steamIds.length){
-    clauses.push(`(
-      (${prefix}attacker_discord_id IS NULL OR ${prefix}attacker_discord_id='')
-      AND ${prefix}attacker_steam_id IN (${placeholders(identity.steamIds)})
-    )`);
-    params.push(...identity.steamIds);
-  }
-  return{
-    sql:"("+clauses.join(" OR ")+")",
-    params
-  };
-}
-
-function fastKillEventIdentityWhere(identity,alias=""){
-  const prefix=alias?alias+".":"";
-  const requested=String(identity.requestedId||identity.id||"");
-  if(requested.startsWith("STEAM_")){
-    const steamIds=identity.steamIds.length?identity.steamIds:[requested];
-    return{
-      sql:`${prefix}attacker_steam_id IN (${placeholders(steamIds)})`,
-      params:steamIds
-    };
-  }
-  if(identity.steamIds.length){
-    return{
-      sql:`(${prefix}attacker_discord_id=? OR (
-        (${prefix}attacker_discord_id IS NULL OR ${prefix}attacker_discord_id='')
-        AND ${prefix}attacker_steam_id IN (${placeholders(identity.steamIds)})
-      ))`,
-      params:[identity.id,...identity.steamIds]
-    };
-  }
-  return{
-    sql:`${prefix}attacker_discord_id=?`,
-    params:[identity.id]
-  };
-}
-
-function fastKillEventVictimIdentityWhere(identity,alias=""){
-  const prefix=alias?alias+".":"";
-  const requested=String(identity.requestedId||identity.id||"");
-  if(requested.startsWith("STEAM_")){
-    const steamIds=identity.steamIds.length?identity.steamIds:[requested];
-    return{
-      sql:`${prefix}victim_steam_id IN (${placeholders(steamIds)})`,
-      params:steamIds
-    };
-  }
-  if(identity.steamIds.length){
-    return{
-      sql:`(${prefix}victim_discord_id=? OR (
-        (${prefix}victim_discord_id IS NULL OR ${prefix}victim_discord_id='')
-        AND ${prefix}victim_steam_id IN (${placeholders(identity.steamIds)})
-      ))`,
-      params:[identity.id,...identity.steamIds]
-    };
-  }
-  return{
-    sql:`${prefix}victim_discord_id=?`,
-    params:[identity.id]
-  };
-}
-
 function timedGranularQuery(label,fn){
   console.time(label);
   try{
@@ -291,11 +166,6 @@ function timedGranularQuery(label,fn){
 
 function ensureGranularIndexes(){
   return null;
-}
-
-function officialKillConfidenceWhere(alias=""){
-  const prefix=alias?alias+".":"";
-  return `${prefix}attacker_class_confidence IN (${placeholders(OFFICIAL_KILL_CLASS_CONFIDENCES)})`;
 }
 
 function killEventSourceConfidence(confidence){
@@ -420,69 +290,12 @@ function withGranularEventSnapshot(identityWhere,victimWhere,matchFilter,matchPa
   }
 }
 
-function buildGranularPlayerPayload(identity,options={}){
+function buildGranularPlayerPayload(identity,options){
   const limit=positiveInt(options.limit,50,1,250);
-  const matchId=options.matchId?cleanString(options.matchId,100):"";
-  const mapName=options.map?cleanString(options.map,200):"";
-  const serverName=options.server?cleanString(options.server,200):"";
   const sampleOnly=String(options.sampleOnly||"")==="1";
   const includeSample=sampleOnly||String(options.includeSample||"")==="1";
-  const classFilter=options.class?cleanString(options.class,50).toLowerCase():"";
-  const weaponFilter=options.weapon?cleanString(options.weapon,100):"";
-  const objectiveFilter=options.objective?cleanString(options.objective,40).toLowerCase():"";
-  const victimFilter=options.victim?cleanString(options.victim,120):"";
-  const rivalFilter=options.rival?cleanString(options.rival,120):"";
-  const officialOnly=String(options.official||"")==="1";
-  const eventIdentity=rivalFilter?resolvePlayerIdentity(rivalFilter):identity;
-  const identityWhere=fastKillEventIdentityWhere(eventIdentity,"e");
-  const profileVictimWhere=fastKillEventVictimIdentityWhere(identity,"e");
-  const officialWhere=officialKillConfidenceWhere("e");
-  const matchFilters=[];
-  const matchParams=[];
-  if(serverName){
-    matchFilters.push("AND e.match_id IN (SELECT match_id FROM matches WHERE server_name=?)");
-    matchParams.push(serverName);
-  }
-  if(matchId){
-    matchFilters.push("AND e.match_id=?");
-    matchParams.push(matchId);
-  }
-  if(mapName){
-    matchFilters.push("AND e.match_id IN (SELECT match_id FROM matches WHERE map_name=?)");
-    matchParams.push(mapName);
-  }
-  if(classFilter){
-    matchFilters.push("AND LOWER(COALESCE(NULLIF(e.attacker_class,''),'unknown'))=?");
-    matchParams.push(classFilter);
-  }
-  if(weaponFilter){
-    matchFilters.push("AND e.weapon=?");
-    matchParams.push(weaponFilter);
-  }
-  if(objectiveFilter==="flag"){
-    matchFilters.push("AND COALESCE(e.is_flag_carrier_kill,0)=1");
-  }else if(objectiveFilter==="conced"){
-    matchFilters.push("AND COALESCE(e.is_conced,0)=1");
-  }
-  if(victimFilter){
-    matchFilters.push(`AND (
-      e.victim_discord_id=?
-      OR e.victim_steam_id=?
-      OR e.victim_key=?
-      OR e.victim_name=?
-    )`);
-    matchParams.push(victimFilter,victimFilter,victimFilter,victimFilter);
-  }
-  if(rivalFilter){
-    matchFilters.push(`AND ${profileVictimWhere.sql}`);
-    matchParams.push(...profileVictimWhere.params);
-  }
-  if(officialOnly){
-    matchFilters.push(`AND ${officialWhere}`);
-    matchParams.push(...OFFICIAL_KILL_CLASS_CONFIDENCES);
-  }
-  const matchFilter=matchFilters.join("\n        ");
-  const timingPrefix=`granular:${identity.id}${serverName?":server:"+serverName:""}${mapName?":map:"+mapName:""}${matchId?":"+matchId:""}${classFilter?":class:"+classFilter:""}${weaponFilter?":weapon:"+weaponFilter:""}${objectiveFilter?":objective:"+objectiveFilter:""}${victimFilter?":victim":""}${rivalFilter?":rival:"+rivalFilter:""}`;
+  const { rivalFilter, eventIdentity, identityWhere, profileVictimWhere, officialWhere,
+    matchFilter, matchParams, timingPrefix, totalsScope } = combatFilters(db, cleanString, identity, options);
 
   return safeTableRead(()=>withGranularEventSnapshot(
     identityWhere,profileVictimWhere,matchFilter,matchParams,!sampleOnly&&!rivalFilter,timingPrefix,
@@ -511,15 +324,7 @@ function buildGranularPlayerPayload(identity,options={}){
 
     const sampleRecord=includeSample?timedGranularQuery(`${timingPrefix}:sampleRecord`,()=>db.prepare(`
       SELECT
-        SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          ELSE 0 END) AS wins,
-        SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          ELSE 0 END) AS losses,
-        SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) AS ties
+        ${records.sample}
       FROM matches m
       WHERE m.status='completed'
         AND m.match_id IN (
@@ -573,15 +378,7 @@ function buildGranularPlayerPayload(identity,options={}){
       SELECT
         cm.class,
         COUNT(*) AS matches,
-        SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          ELSE 0 END) AS wins,
-        SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          ELSE 0 END) AS losses,
-        SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) AS ties
+        ${records.sample}
       FROM (
         SELECT DISTINCT
           COALESCE(NULLIF(e.attacker_class,''),'Unknown') AS class,
@@ -608,33 +405,7 @@ function buildGranularPlayerPayload(identity,options={}){
     const classTimeSteamIds=eventIdentity.steamIds.length
       ? eventIdentity.steamIds
       : (eventIdentity.steam_id?[eventIdentity.steam_id]:[]);
-    const classTimeMatchFilters=[];
-    const classTimeMatchParams=[];
-    if(serverName){
-      classTimeMatchFilters.push("AND c.match_id IN (SELECT match_id FROM matches WHERE server_name=?)");
-      classTimeMatchParams.push(serverName);
-    }
-    if(matchId){
-      classTimeMatchFilters.push("AND c.match_id=?");
-      classTimeMatchParams.push(matchId);
-    }
-    if(mapName){
-      classTimeMatchFilters.push("AND c.match_id IN (SELECT match_id FROM matches WHERE map_name=?)");
-      classTimeMatchParams.push(mapName);
-    }
-    if(classFilter){
-      classTimeMatchFilters.push("AND LOWER(c.class_name)=?");
-      classTimeMatchParams.push(classFilter);
-    }
-    if(classFilter||weaponFilter||objectiveFilter||victimFilter||rivalFilter||officialOnly){
-      classTimeMatchFilters.push(`AND c.match_id IN (
-          SELECT DISTINCT e.match_id
-          FROM ${attackerTable} e
-          WHERE ${identityWhere.sql}
-            ${matchFilter}
-        )`);
-      classTimeMatchParams.push(...identityWhere.params,...matchParams);
-    }
+    const classesScope = totalsScope("c", attackerTable);
     const classFlagCapturesExpr=tableHasColumn("match_player_classes","flag_captures")
       ? "SUM(COALESCE(c.flag_captures,0))"
       : "0";
@@ -655,35 +426,13 @@ function buildGranularPlayerPayload(identity,options={}){
         COUNT(DISTINCT c.match_id) AS matches
       FROM match_player_classes c
       WHERE c.player_key IN (${placeholders(classTimeSteamIds)})
-        ${classTimeMatchFilters.join("\n        ")}
+        ${classesScope.sql}
         AND LOWER(c.class_name) IN ('medic','scout','spy','soldier','engineer','demoman','hwguy')
       GROUP BY role,c.class_name
       ORDER BY role,seconds DESC,c.class_name
-    `).all(...classTimeSteamIds,...classTimeMatchParams)):[];
+    `).all(...classTimeSteamIds,...classesScope.params)):[];
 
-    const statsMatchFilters=[];
-    const statsMatchParams=[];
-    if(serverName){
-      statsMatchFilters.push("AND s.match_id IN (SELECT match_id FROM matches WHERE server_name=?)");
-      statsMatchParams.push(serverName);
-    }
-    if(matchId){
-      statsMatchFilters.push("AND s.match_id=?");
-      statsMatchParams.push(matchId);
-    }
-    if(mapName){
-      statsMatchFilters.push("AND s.match_id IN (SELECT match_id FROM matches WHERE map_name=?)");
-      statsMatchParams.push(mapName);
-    }
-    if(classFilter||weaponFilter||objectiveFilter||victimFilter||rivalFilter||officialOnly){
-      statsMatchFilters.push(`AND s.match_id IN (
-          SELECT DISTINCT e.match_id
-          FROM ${attackerTable} e
-          WHERE ${identityWhere.sql}
-            ${matchFilter}
-        )`);
-      statsMatchParams.push(...identityWhere.params,...matchParams);
-    }
+    const statsScope = totalsScope("s", attackerTable);
     const statsSteamIds=classTimeSteamIds;
     const canReadFilteredFlags=statsSteamIds.length
       && tableHasColumn("match_player_stats","flag_captures")
@@ -702,10 +451,10 @@ function buildGranularPlayerPayload(identity,options={}){
           s.player_key IN (${placeholders(statsSteamIds)})
           OR s.steam_id IN (${placeholders(statsSteamIds)})
         )
-        ${statsMatchFilters.join("\n        ")}
-    `).get(...statsSteamIds,...statsSteamIds,...statsMatchParams)):null;
+        ${statsScope.sql}
+    `).get(...statsSteamIds,...statsSteamIds,...statsScope.params)):null;
 
-    const roundStatsMatchFilters=statsMatchFilters.map(filter=>filter.replaceAll("s.","r."));
+    const roundScope = totalsScope("r", attackerTable);
     const canReadFilteredSentryKills=statsSteamIds.length
       && tableHasColumn("match_player_round_stats","sentry_kills");
     const filteredSentryKills=canReadFilteredSentryKills?timedGranularQuery(`${timingPrefix}:filteredSentryKills`,()=>db.prepare(`
@@ -716,8 +465,8 @@ function buildGranularPlayerPayload(identity,options={}){
           r.player_key IN (${placeholders(statsSteamIds)})
           OR r.steam_id IN (${placeholders(statsSteamIds)})
         )
-        ${roundStatsMatchFilters.join("\n        ")}
-    `).get(...statsSteamIds,...statsSteamIds,...statsMatchParams)):null;
+        ${roundScope.sql}
+    `).get(...statsSteamIds,...statsSteamIds,...roundScope.params)):null;
 
     const roleWeapons=timedGranularQuery(`${timingPrefix}:roleWeapons`,()=>db.prepare(`
       SELECT
@@ -1043,21 +792,8 @@ router.get("/player/:id/granular",(req,res)=>{
     const playerId=cleanString(req.params.id,100);
     if(!playerId)return sendError(res,400,"invalid_player");
 
-    const identity=resolvePlayerIdentity(playerId);
-    const data=buildGranularPlayerPayload(identity,{
-      limit:positiveInt(req.query.limit,50,1,250),
-      map:req.query.map,
-      server:req.query.server,
-      matchId:req.query.matchId,
-      includeSample:req.query.includeSample,
-      sampleOnly:req.query.sampleOnly,
-      class:req.query.class,
-      weapon:req.query.weapon,
-      objective:req.query.objective,
-      victim:req.query.victim,
-      rival:req.query.rival,
-      official:req.query.official
-    });
+    const identity=resolvePlayerIdentity(db, playerId);
+    const data=buildGranularPlayerPayload(identity,req.query);
 
     res.setHeader("Cache-Control","public, max-age=5, stale-while-revalidate=20");
     res.json({ok:true,data});
@@ -1074,68 +810,10 @@ router.get("/player/:id/granular/events",(req,res)=>{
     const playerId=cleanString(req.params.id,100);
     if(!playerId)return sendError(res,400,"invalid_player");
 
-    const identity=resolvePlayerIdentity(playerId);
+    const identity=resolvePlayerIdentity(db, playerId);
     const limit=positiveInt(req.query.limit,100,1,500);
     const offset=positiveInt(req.query.offset,0,0,100000);
-    const mapName=req.query.map?cleanString(req.query.map,200):"";
-    const serverName=req.query.server?cleanString(req.query.server,200):"";
-    const matchId=req.query.matchId?cleanString(req.query.matchId,100):"";
-    const classFilter=req.query.class?cleanString(req.query.class,50).toLowerCase():"";
-    const weaponFilter=req.query.weapon?cleanString(req.query.weapon,100):"";
-    const objectiveFilter=req.query.objective?cleanString(req.query.objective,40).toLowerCase():"";
-    const victimFilter=req.query.victim?cleanString(req.query.victim,120):"";
-    const rivalFilter=req.query.rival?cleanString(req.query.rival,120):"";
-    const officialOnly=req.query.official==="1";
-    const eventIdentity=rivalFilter?resolvePlayerIdentity(rivalFilter):identity;
-    const identityWhere=fastKillEventIdentityWhere(eventIdentity,"e");
-    const profileVictimWhere=fastKillEventVictimIdentityWhere(identity,"e");
-    const matchFilters=[];
-    const matchParams=[];
-    if(serverName){
-      matchFilters.push("AND e.match_id IN (SELECT match_id FROM matches WHERE server_name=?)");
-      matchParams.push(serverName);
-    }
-    if(matchId){
-      matchFilters.push("AND e.match_id=?");
-      matchParams.push(matchId);
-    }
-    if(mapName){
-      matchFilters.push("AND e.match_id IN (SELECT match_id FROM matches WHERE map_name=?)");
-      matchParams.push(mapName);
-    }
-    if(classFilter){
-      matchFilters.push("AND LOWER(COALESCE(NULLIF(e.attacker_class,''),'unknown'))=?");
-      matchParams.push(classFilter);
-    }
-    if(weaponFilter){
-      matchFilters.push("AND e.weapon=?");
-      matchParams.push(weaponFilter);
-    }
-    if(objectiveFilter==="flag"){
-      matchFilters.push("AND COALESCE(e.is_flag_carrier_kill,0)=1");
-    }else if(objectiveFilter==="conced"){
-      matchFilters.push("AND COALESCE(e.is_conced,0)=1");
-    }
-    if(victimFilter){
-      matchFilters.push(`AND (
-        e.victim_discord_id=?
-        OR e.victim_steam_id=?
-        OR e.victim_key=?
-        OR e.victim_name=?
-      )`);
-      matchParams.push(victimFilter,victimFilter,victimFilter,victimFilter);
-    }
-    if(rivalFilter){
-      matchFilters.push(`AND ${profileVictimWhere.sql}`);
-      matchParams.push(...profileVictimWhere.params);
-    }
-    if(officialOnly){
-      matchFilters.push(`AND ${officialKillConfidenceWhere("e")}`);
-      matchParams.push(...OFFICIAL_KILL_CLASS_CONFIDENCES);
-    }
-    const matchFilter=matchFilters.join("\n          ");
-    const timingPrefix=`granular:${identity.id}:events${serverName?":server:"+serverName:""}${mapName?":map:"+mapName:""}${matchId?":"+matchId:""}${classFilter?":class:"+classFilter:""}${weaponFilter?":weapon:"+weaponFilter:""}${objectiveFilter?":objective:"+objectiveFilter:""}${victimFilter?":victim":""}${rivalFilter?":rival:"+rivalFilter:""}`;
-
+    const { identityWhere, matchFilter, matchParams, timingPrefix } = combatFilters(db, cleanString, identity, req.query, true);
     const data=safeTableRead(()=>{
       ensureGranularIndexes();
 
@@ -1242,22 +920,14 @@ router.get("/player/:discordId/v3",(req,res)=>{
     `).all(discordId);
 
     const steam=steamLinks[0]||null;
-    const steamIds=[...new Set(steamLinks.map(row=>String(row.steam_id||"")).filter(Boolean))];
+    const steamIds = linkedSteamIds(steamLinks);
     const steamId=steam?.steam_id||null;
 
     const record=db.prepare(`
       SELECT
         COUNT(DISTINCT rc.match_id) AS games,
         MAX(m.created_at) AS last_game_at,
-        SUM(CASE
-          WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(rc.player_id AS TEXT)) THEN 1
-          WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(rc.player_id AS TEXT)) THEN 1
-          ELSE 0 END) AS wins,
-        SUM(CASE
-          WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(rc.player_id AS TEXT)) THEN 1
-          WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(rc.player_id AS TEXT)) THEN 1
-          ELSE 0 END) AS losses,
-        SUM(CASE WHEN UPPER(m.winner)='TIE' THEN 1 ELSE 0 END) AS ties
+        ${records.profile}
       FROM rating_changes rc
       JOIN matches m ON m.match_id=rc.match_id
       WHERE rc.player_id=? AND m.status='completed'
@@ -1294,13 +964,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
       if(!firstMatchTs)firstMatchTs=Number(row.ts||0);
       lastMatchTs=Number(row.ts||0)||lastMatchTs;
 
-      let team=null;
-      try{
-        const blueIds=parseIdList(row.blue_ids);
-        const redIds=parseIdList(row.red_ids);
-        if(blueIds.includes(discordId))team="BLUE";
-        else if(redIds.includes(discordId))team="RED";
-      }catch{}
+      const team = teamFor(row, discordId, parseIdList);
 
       if(team&&row.winner===team){
         currentStreak++;
@@ -1400,13 +1064,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
     let mvpGames=0;
     if(steamIds.length){
       try{
-        const mvpRow=db.prepare(`
-          SELECT COUNT(DISTINCT match_id) AS mvp_games
-          FROM canonical_match_mvps
-          WHERE mvp_player_key IN (${placeholders(steamIds)})
-             OR steam_id IN (${placeholders(steamIds)})
-        `).get(...steamIds,...steamIds);
-        mvpGames=Number(mvpRow?.mvp_games||0);
+        mvpGames = countPlayerMvps(db, steamIds);
       }catch(mvpError){
         if(!String(mvpError?.message||"").includes("no such table")){
           logRouteError("[/api/player/:discordId/v3 mvps]",mvpError);
@@ -1536,22 +1194,17 @@ router.get("/player/:id/recent", (req, res) => {
     `).all(pid);
 
     const playersByMatch = loadMatchPlayers(matches, { includeRatings: false });
-    const steamIds = db.prepare(`
+    const steamIds = linkedSteamIds(db.prepare(`
       SELECT steam_id
       FROM player_steam_ids
       WHERE CAST(discord_id AS TEXT) = ?
         AND steam_id IS NOT NULL
         AND steam_id != ''
-    `).all(pid).map(row => String(row.steam_id));
+    `).all(pid));
     let mvpMatchIds = new Set();
     if (steamIds.length) {
       try {
-        const ids = steamIds.map(() => "?").join(",");
-        mvpMatchIds = new Set(db.prepare(`
-          SELECT DISTINCT match_id
-          FROM canonical_match_mvps
-          WHERE mvp_player_key IN (${ids}) OR steam_id IN (${ids})
-        `).all(...steamIds, ...steamIds).map(row => String(row.match_id)));
+        mvpMatchIds = playerMvpMatches(db, steamIds);
       } catch (mvpError) {
         if (!String(mvpError?.message || "").includes("no such table")) throw mvpError;
       }
@@ -1626,13 +1279,7 @@ router.get("/player/:id/permap", (req, res) => {
       const key = r.map_name || "(unknown)";
       const b = box.get(key) || { map: key, gp: 0, w: 0, l: 0, t: 0, sumDelta: 0 };
 
-      let team = null;
-      try {
-        const blueIds = parseIdList(r.blue_ids);
-        const redIds = parseIdList(r.red_ids);
-        if (blueIds.includes(pid)) team = "BLUE";
-        else if (redIds.includes(pid)) team = "RED";
-      } catch {}
+      const team = teamFor(r, pid, parseIdList);
 
       if (r.winner) {
         if (r.winner === "TIE") b.t += 1;
@@ -1688,29 +1335,7 @@ router.get("/topplayers", (req, res) => {
                MAX(rt.rating)       as current_rating,
                up.hide_elo,
                td.games as games,
-               SUM(CASE
-                      WHEN m.winner='BLUE' AND EXISTS (
-                        SELECT 1 FROM json_each(m.blue_ids)
-                       WHERE CAST(value AS TEXT) = CAST(r.player_id AS TEXT)
-                     ) THEN 1
-                     WHEN m.winner='RED' AND EXISTS (
-                       SELECT 1 FROM json_each(m.red_ids)
-                       WHERE CAST(value AS TEXT) = CAST(r.player_id AS TEXT)
-                     ) THEN 1
-                     ELSE 0
-                   END) as wins,
-               SUM(CASE
-                     WHEN m.winner='BLUE' AND EXISTS (
-                       SELECT 1 FROM json_each(m.red_ids)
-                       WHERE CAST(value AS TEXT) = CAST(r.player_id AS TEXT)
-                     ) THEN 1
-                     WHEN m.winner='RED' AND EXISTS (
-                       SELECT 1 FROM json_each(m.blue_ids)
-                       WHERE CAST(value AS TEXT) = CAST(r.player_id AS TEXT)
-                     ) THEN 1
-                     ELSE 0
-                    END) as losses,
-               SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) as ties,
+               ${records.player},
                td.delta as delta
         FROM top_delta td
         JOIN rating_changes r ON r.player_id = td.player_id

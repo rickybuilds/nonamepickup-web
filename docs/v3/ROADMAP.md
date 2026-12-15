@@ -14,4 +14,4 @@
 | 8 · Services | Consolidate shared backend logic | Document clients of each changed contract including Discord |
 | 9 · Release | Explicitly authorized production cutover | Review redirects, backups, rollback, performance and parity first |
 
-The preview now includes phases 0–7.5. FFL stays independent at /ffl/. Predictions retains its existing standings page. Keep legacy pages available until release review. Production-only checks are listed in [the audit](AUDIT.md).
+The preview includes phases 0–7.5. Phase 8 is on the v3 branch and awaits API deployment. FFL stays independent at /ffl/. Predictions retains its existing standings page. Keep legacy pages available until release review. Production-only checks are listed in [the audit](AUDIT.md).

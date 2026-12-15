@@ -1,6 +1,7 @@
 "use strict";
 
 const express = require("express");
+const { teamFor } = require("../lib/playerRecords");
 
 function createHomeRouter({ db, cached, logRouteError, sendError }) {
   const router = express.Router();
@@ -30,22 +31,6 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
       value: Number(row[valueKey] || 0),
       display: row.display || null
     };
-  }
-
-  function parseIdSet(value) {
-    try {
-      const parsed = JSON.parse(value || "[]");
-      return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
-    } catch {
-      return new Set();
-    }
-  }
-
-  function teamFor(row) {
-    const playerId = String(row.id);
-    if (parseIdSet(row.blue_ids).has(playerId)) return "BLUE";
-    if (parseIdSet(row.red_ids).has(playerId)) return "RED";
-    return null;
   }
 
   router.get("/home", (req, res) => {
@@ -113,7 +98,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
           for (const row of playerGames) {
             const id = String(row.id);
             const stat = byPlayer.get(id) || { id, player: row.player, wins: 0 };
-            const team = teamFor(row);
+            const team = teamFor(row, row.id);
             if (team && row.winner === team) stat.wins += 1;
             byPlayer.set(id, stat);
           }
@@ -216,7 +201,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
               String(b.match_id || "").localeCompare(String(a.match_id || ""))
             );
             for (const row of sorted) {
-              const team = teamFor(row);
+              const team = teamFor(row, row.id);
               if (team && row.winner === team) wins += 1;
               else break;
             }
