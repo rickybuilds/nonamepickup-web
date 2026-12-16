@@ -412,7 +412,8 @@
 .field,
 .picker input,
 .picker select,
-.filters input {
+.filters select,
+.filters input:not([type="checkbox"]) {
   padding: 12px;
   background: #151e27;
   color: white;
@@ -472,7 +473,8 @@
 .filters {
   gap: 10px;
 }
-.filters input {
+.filters select,
+.filters input:not([type="checkbox"]) {
   flex: 1;
   width: 100px;
   min-width: 130px;
@@ -819,4 +821,11 @@
 }
 .identity .gem {
   font-size: clamp(22px, 2.4vw, 32px);
+}
+
+.filters label {
+  align-self: center;
+}
+.filters input[type="checkbox"] {
+  accent-color: var(--accent);
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Map as MapIcon } from "lucide-react";
 import { read } from "./feeds";
@@ -77,7 +77,10 @@ export default function Archive() {
     map = params.get("map") || "",
     type = params.get("result") || types[0],
     sort = params.get("sort") || sorts[0];
-  const page = Math.max(1, parseInt(params.get("page") || "1") || 1);
+  const page = Math.min(
+    50001,
+    Math.max(1, parseInt(params.get("page") || "1") || 1),
+  );
   function update(key: string, value: string) {
     const next = new URLSearchParams(params);
     next.delete("page");
@@ -86,19 +89,51 @@ export default function Archive() {
     set(next);
     history.replaceState(null, "", "matches.html?" + next);
   }
+  const [draft, setDraft] = useState(q);
+  useEffect(() => {
+    if (draft === q) return;
+    const timer = setTimeout(() => update("q", draft), 250);
+    return () => clearTimeout(timer);
+  }, [draft, params]);
   const full = !!(q.trim() || map || type !== types[0] || sort !== sorts[0]);
-  const { data, isError, refetch } = useQuery({
-    queryKey: ["archive", full ? "all" : page],
+  const listing = useQuery({
+    queryKey: ["archive", page, q, map, type, sort],
     staleTime: 120000,
     queryFn: ({ signal }) =>
-      full ? fullArchive(signal) : request((page - 1) * size, size, signal),
+      read<Batch & { archive?: boolean }>(
+        "/api/matches?" +
+          new URLSearchParams({
+            includePending: "1",
+            archive: "1",
+            limit: String(size),
+            offset: String((page - 1) * size),
+            q: q.trim(),
+            map,
+            result: type,
+            sort,
+          }),
+        signal,
+      ),
   });
-  const rows = (data?.data ?? []).filter(
-    (m) =>
-      (!map || m.map_name === map) && (!q || includes(m, q)) && meets(m, type),
-  );
-  if (sort === sorts[1]) rows.reverse();
-  if (sort === sorts[2] || sort === sorts[3]) {
+  // Earlier APIs ignore the archive parameters. Reuse one download across legacy filters.
+  const legacy = full && !!listing.data && !listing.data.archive;
+  const fallback = useQuery({
+    queryKey: ["legacy-archive"],
+    enabled: legacy,
+    staleTime: 120000,
+    queryFn: ({ signal }) => fullArchive(signal),
+  });
+  const { data, isError, refetch } = legacy ? fallback : listing;
+  const rows = !legacy
+    ? (data?.data ?? [])
+    : (data?.data ?? []).filter(
+        (m) =>
+          (!map || m.map_name === map) &&
+          (!q || includes(m, q)) &&
+          meets(m, type),
+      );
+  if (legacy && sort === sorts[1]) rows.reverse();
+  if (legacy && (sort === sorts[2] || sort === sorts[3])) {
     const total = (m: Fixture) => Number(m.score_blue) + Number(m.score_red);
     rows.sort((a, b) =>
       gap(a) == null
@@ -108,7 +143,7 @@ export default function Archive() {
           : (total(a) - total(b)) * (sort === sorts[2] ? -1 : 1),
     );
   }
-  const count = full ? rows.length : (data?.total ?? 0);
+  const count = legacy ? rows.length : (data?.total ?? 0);
   const pages = Math.ceil(count / size);
   const go = (n: number) => {
     update("page", String(n));
@@ -135,8 +170,8 @@ export default function Archive() {
             type="search"
             aria-label="Search matches"
             placeholder="Player, map or match ID"
-            value={q}
-            onChange={(e) => update("q", e.target.value)}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
           />
           <select
             aria-label="Map"
@@ -189,7 +224,9 @@ export default function Archive() {
               <button onClick={() => go(1)}>Return to page 1</button>
             ) : (
               <MatchList
-                rows={full ? rows.slice((page - 1) * size, page * size) : rows}
+                rows={
+                  legacy ? rows.slice((page - 1) * size, page * size) : rows
+                }
               />
             )}
             <Pager page={page} total={pages} move={go} />

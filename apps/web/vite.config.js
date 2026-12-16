@@ -13,12 +13,20 @@ const speedPages = [
 const feed = {
   target: "https://nonamepickup.servehalflife.com",
   changeOrigin: true,
+  bypass(req) {
+    if (req.method === "GET" || req.method === "HEAD") return;
+    return false;
+  },
   configure(proxy) {
     proxy.on("proxyReq", (request) => {
       request.removeHeader("cookie");
       request.removeHeader("authorization");
     });
   },
+};
+const apiFeed = {
+  ...feed,
+  target: process.env.NONAME_PREVIEW_API || feed.target,
 };
 export default defineConfig({
   resolve: { dedupe: ["three"] },
@@ -75,7 +83,7 @@ export default defineConfig({
     },
     proxy: {
       "^/api/(defense-iq(/options)?|kicked|coolest-dude/tags|player-identities(/[^/?]+|/ip/[^/?]+/[^/?]+)?)([?]|$)":
-        feed,
+        apiFeed,
       // The public site redirects these requests to the map worker. Forward
       // the local fallback there directly so previews can display the geometry.
       "^/assets/maps/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+[.]glb([?]|$)": {
@@ -83,13 +91,13 @@ export default defineConfig({
         target: "https://noname-replay-maps.nnpugs.workers.dev",
       },
       "^/api/(steam/profile/[0-9]+|speedruns/(summary|server-maps|maps(/[^/?]+(/progression)?)?|players/[^/?]+|comparisons/(maps/[^/?]+|leaderboard)|replay/(run/[0-9]+|[^/?]+/[0-9]+/[^/?]+)))([?]|$)":
-        feed,
+        apiFeed,
       "^/assets/(images/(maps|headers)/[-a-zA-Z0-9_.%]+[.](webp|jpg)|tfc/models/player/variants/[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+[.]glb|(models|sprites)/[a-zA-Z0-9_-]+[.](glb|spr|webp))([?]|$)":
         feed,
       "^/assets/(images/(classes|icons|icons/webp)/[-a-zA-Z0-9_]+[.](webp|svg)|js/map-flag-deaths[.]js|tfc/overviews/[-a-zA-Z0-9_]+[.](webp|json|txt))$":
         feed,
-      "^/api/(analytics|leaderboard|compare|supporters|player/[^/?]+/(v3|recent|granular|granular/events)|queue|match/[^/?]+(/round/[12]/replay-clock)?|map/[^/?]+/(players|matches|flag-deaths|kills)|pickup-replays/viewer/[^/?]+/[12]/(availability|tactical)|matches|home|stats/(capture-ratings|defense-ratings|players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
-        feed,
+      "^/api/(players/search|analytics|leaderboard|compare|supporters|player/[^/?]+/(v3|recent|granular|granular/events)|queue|match/[^/?]+/(preview|round/[12]/replay-clock)|map/[^/?]+/(players|matches|flag-deaths|kills)|pickup-replays/viewer/[^/?]+/[12]/(availability|tactical)|matches|home|stats/(capture-ratings|defense-ratings|players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
+        apiFeed,
     },
   },
 });

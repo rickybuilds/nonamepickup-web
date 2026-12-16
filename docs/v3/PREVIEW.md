@@ -2,6 +2,10 @@
 
 The separate checkout belongs outside the public directory. Use a server account with repository access, Node.js 24, npm, Bash and permission to install static files under /var/www/tfcbot. The script requests sudo for file installation when run by a regular user. The existing site must serve static directories with index.html and the same-origin /api/ endpoints.
 
+## Phase 8.5 prerequisite
+
+The publisher checks the public match index for previewMatch=true before installing any static files. If the API is older, leave the current preview in place. No preview command upgrades the production API. Use the [isolated staging instructions](RELEASE.md) to review the new version privately. Local proxy requests allow GET and HEAD only. Public preview builds disable tag posting and use the dedicated read-only match route. They still share public feeds with production.
+
 ## First publication
 
 ```bash

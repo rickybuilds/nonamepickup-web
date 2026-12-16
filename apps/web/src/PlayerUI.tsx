@@ -1,3 +1,4 @@
+import { canPost } from "./feeds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type Identity, type Standing, profile } from "./players";
@@ -61,6 +62,19 @@ export function Name({
       <strong>{person.player}</strong>
       {support && <Gem />}
     </a>
+  );
+}
+export function MatchFailure({ retry }: { retry: () => unknown }) {
+  return (
+    <>
+      <Failure what="this match" retry={retry} />
+      {!canPost && (
+        <p>
+          Check the match ID. Preview requires a server with read-only match
+          support.
+        </p>
+      )}
+    </>
   );
 }
 export function Failure({

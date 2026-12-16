@@ -1,5 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 
+// Publishing a preview must never enable community writes by accident.
+export const canPost =
+  import.meta.env.MODE === "release" &&
+  import.meta.env.BASE_URL === "/" &&
+  location.hostname === "nonamepickup.servehalflife.com" &&
+  location.protocol === "https:";
+export const showClassic =
+  import.meta.env.BASE_URL !== "/" || import.meta.env.DEV;
 export const site = "https://nonamepickup.servehalflife.com";
 export type Player = { id: string; name: string };
 type Queue = {
@@ -52,6 +60,7 @@ export type Live = Sides & {
 };
 export type Match = {
   id: string;
+  serverKey?: string | null;
   map_name: string;
   status: string;
   created_at: number;
@@ -62,6 +71,10 @@ export type Match = {
 };
 
 export async function read<T>(url: string, signal: AbortSignal): Promise<T> {
+  if (!canPost && url.startsWith("/api/match/")) {
+    // A legacy match GET can write an MVP. Never fall back to it in preview.
+    url += "/preview";
+  }
   const response = await fetch(url, { signal, credentials: "omit" });
   if (!response.ok) throw new Error("Feed unavailable");
   const body = await response.json();

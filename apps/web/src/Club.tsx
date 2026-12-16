@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, ArrowUpRight } from "lucide-react";
-import { read, type Player } from "./feeds";
+import { canPost, read, type Player } from "./feeds";
 import { profile } from "./players";
 import { Failure, Gem, useSupporters } from "./PlayerUI";
 import botch from "../../../assets/images/botch.webp";
@@ -20,6 +20,7 @@ function Honors() {
     [feedback, say] = useState(""),
     [busy, setBusy] = useState(false);
   async function post() {
+    if (!canPost) return;
     if (!message.trim() || busy) return;
     setBusy(true);
     say("Posting…");
@@ -65,29 +66,35 @@ function Honors() {
           </a>
         </section>
         <section>
-          <h2>Leave a tag for Botch</h2>
-          <form
-            className={s.write}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void post();
-            }}
-          >
-            <textarea
-              aria-label="Public tag for Botch"
-              placeholder="Share a favorite memory or a kind word…"
-              value={message}
-              onChange={(e) => write(e.target.value)}
-              maxLength={120}
-              required
-              disabled={busy}
-            />
-            <div className={s.row}>
-              <small>Public · {message.length} / 120</small>
-              <button disabled={busy || !message.trim()}>Post tag</button>
-            </div>
-            <div role="status">{feedback}</div>
-          </form>
+          {canPost ? (
+            <>
+              <h2>Leave a tag for Botch</h2>
+              <form
+                className={s.write}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void post();
+                }}
+              >
+                <textarea
+                  aria-label="Public tag for Botch"
+                  placeholder="Share a favorite memory or a kind word…"
+                  value={message}
+                  onChange={(e) => write(e.target.value)}
+                  maxLength={120}
+                  required
+                  disabled={busy}
+                />
+                <div className={s.row}>
+                  <small>Public · {message.length} / 120</small>
+                  <button disabled={busy || !message.trim()}>Post tag</button>
+                </div>
+                <div role="status">{feedback}</div>
+              </form>
+            </>
+          ) : (
+            <p>Preview &middot; The community wall is read-only.</p>
+          )}
           <div className={s.row}>
             <h2>Community wall</h2>
             {tags.data && (

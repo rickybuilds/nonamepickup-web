@@ -46,9 +46,10 @@ export function useData<T>(path: string, enabled = true) {
     enabled,
   });
 }
-export function usePlayers() {
+export function usePlayers(enabled = true) {
   return useQuery({
     queryKey: ["standings"],
+    enabled,
     staleTime: 120000,
     queryFn: async ({ signal }) => {
       const { data } = await read<{ data: Standing[] }>(
@@ -79,7 +80,8 @@ export type PlayerData = {
   ratings: {
     elo: number | null;
     hidden: boolean;
-    peak_elo: number;
+    standings_rank?: number | null;
+    peak_elo: number | null;
     history: Point[];
     elo_window: { games: number; delta: number | null };
     games: number;

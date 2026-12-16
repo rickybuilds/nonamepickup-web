@@ -1,12 +1,37 @@
+import { useQuery } from "@tanstack/react-query";
+import { read } from "./feeds";
 import { useState, useRef, useEffect } from "react";
 import { Search, X, ArrowUpRight } from "lucide-react";
-import { usePlayers, matches, profile } from "./players";
+import { type Identity, usePlayers, matches, profile } from "./players";
 import { Avatar, Failure, Gem, useSupporters } from "./PlayerUI";
 import s from "./home.module.css";
 
+type Hit = Identity & { player: string };
 function Results({ term }: { term: string }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 200);
+    return () => clearTimeout(timer);
+  }, []);
+  const directory = useQuery({
+    queryKey: ["directory", term],
+    enabled: ready,
+    staleTime: 60000,
+    queryFn: ({ signal }) =>
+      read<{ directory?: boolean; data: Hit[] }>(
+        "/api/players/search?directory=1&limit=13&q=" +
+          encodeURIComponent(term),
+        signal,
+      ),
+  });
+  if (directory.isError || (directory.data && !directory.data.directory))
+    return <LegacyResults term={term} />;
+  if (!directory.data) return <p role="status">Searching…</p>;
+  return <Hits rows={directory.data.data} term={term} />;
+}
+function LegacyResults({ term }: { term: string }) {
   const { data, isError, refetch } = usePlayers();
-  const support = useSupporters();
+
   if (isError) return <Failure what="players" retry={refetch} />;
   if (!data) return <p role="status">Searching…</p>;
   const q = term.toLowerCase();
@@ -17,14 +42,19 @@ function Results({ term }: { term: string }) {
         Number(b.player.toLowerCase().startsWith(q)) -
         Number(a.player.toLowerCase().startsWith(q)),
     );
+  return <Hits rows={rows} term={term} />;
+}
+function Hits({ rows, term }: { rows: Hit[]; term: string }) {
+  const support = useSupporters();
   return (
     <>
       <small role="status">
         {rows.length
-          ? rows.length +
-            " matching " +
-            (rows.length === 1 ? "player" : "players") +
-            (rows.length > 12 ? " · showing the first 12" : "")
+          ? rows.length > 12
+            ? "Showing the first 12 matches"
+            : rows.length +
+              " matching " +
+              (rows.length === 1 ? "player" : "players")
           : "No matching players"}
       </small>
       {rows.slice(0, 12).map((p) => (
@@ -117,7 +147,7 @@ export default function QuickFind() {
             </button>
           </div>
           {term.trim() ? (
-            <Results term={term.trim()} />
+            <Results key={term.trim()} term={term.trim()} />
           ) : (
             <>
               <small>Find a player or browse the directory</small>

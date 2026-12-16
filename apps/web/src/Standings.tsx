@@ -104,6 +104,9 @@ export default function Standings() {
           </div>
           <p>
             {data && rows.length + " ranked players · "}10+ matches · Public Elo
+            {data &&
+              data.all.length >= 2000 &&
+              " · First 2,000 entries. Use header search for all players."}
           </p>
         </div>
       </div>

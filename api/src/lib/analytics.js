@@ -25,11 +25,12 @@ const IDENTITY_CTES = `
         NULLIF(s.steam_id, ''),
         LOWER(TRIM(s.display_name))
       ) AS identity,
-      r.rating AS rating
+      CASE WHEN COALESCE(prefs.hide_elo,0)=0 THEN r.rating END AS rating
     FROM match_player_stats s
     LEFT JOIN steam_links pk ON pk.steam_id = s.player_key
     LEFT JOIN steam_links sid ON sid.steam_id = s.steam_id
     LEFT JOIN ratings r ON r.player_id = COALESCE(pk.discord_id, sid.discord_id)
+    LEFT JOIN user_prefs prefs ON prefs.player_id = r.player_id
   ),
   round_stats AS (
     SELECT
@@ -127,7 +128,8 @@ function buildAnalytics(db, limit = 10, options = {}) {
       secondary: row.secondary == null ? null : Number(row.secondary || 0),
       matches: row.matches == null ? null : Number(row.matches || 0),
       played_seconds: row.played_seconds == null ? null : Number(row.played_seconds || 0),
-      rating: row.rating == null ? null : Number(row.rating || 0),
+      // Eligibility uses Elo internally. Cached public reports must never retain balances.
+      rating: null,
       class_name: row.class_name || null,
       match_id: row.match_id == null ? null : String(row.match_id),
       round_num: row.round_num == null ? null : Number(row.round_num || 0),

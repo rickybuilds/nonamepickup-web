@@ -4,7 +4,7 @@ import { Play, UserRound, Download } from "lucide-react";
 import { profile, query, type Identity } from "./players";
 import { Failure } from "./PlayerUI";
 import { ProfileFrame, Metrics, useProfileTab, classArt } from "./ProfileFrame";
-import { site } from "./feeds";
+import { site, showClassic } from "./feeds";
 import h from "./home.module.css";
 import s from "./players.module.css";
 import r from "./runner.module.css";
@@ -501,9 +501,13 @@ export default function Runner() {
       links={
         <>
           <a href="speedrun-maps.html">Speedrun maps →</a>
-          <a href={site + "/speedrun-player.html?id=" + encodeURIComponent(id)}>
-            Classic profile ↗
-          </a>
+          {showClassic && (
+            <a
+              href={site + "/speedrun-player.html?id=" + encodeURIComponent(id)}
+            >
+              Classic profile ↗
+            </a>
+          )}
         </>
       }
     >

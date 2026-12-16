@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useData } from "./players";
 import { Failure } from "./PlayerUI";
 
@@ -19,8 +19,17 @@ type Detail = {
     losses: number;
     ties: number;
   }[];
-  favoriteVictims: { victimName: string; kills: number }[];
-  biggestRivals: { attackerName: string; kills: number }[];
+  classWeapons: { class: string; weapon: string; kills: number }[];
+  favoriteVictims: {
+    victimId: string | null;
+    victimName: string;
+    kills: number;
+  }[];
+  biggestRivals: {
+    attackerId: string | null;
+    attackerName: string;
+    kills: number;
+  }[];
   aliasHistory: { name: string; kills: number }[];
   roleClassTime: { role: string; class: string; hours: number }[];
 };
@@ -32,11 +41,21 @@ type Log = {
     map: string;
     round: number;
     eventTimeText: string;
+    weapon: string;
     attacker: { class: string; name: string };
     victim: { name: string };
   }[];
 };
 export function Events({ path }: { path: string }) {
+  const form = useRef<HTMLFormElement>(null);
+  function drill(fields: Record<string, string>) {
+    if (!form.current) return;
+    for (const [key, value] of Object.entries(fields)) {
+      const input = form.current.elements.namedItem(key);
+      if (input instanceof HTMLInputElement) input.value = value;
+    }
+    form.current.requestSubmit();
+  }
   const [params, filter] = useState("");
   const [offset, page] = useState(0);
   const { data, isError, refetch } = useData<Detail>(
@@ -50,6 +69,7 @@ export function Events({ path }: { path: string }) {
     <section>
       <h2>Match events</h2>
       <form
+        ref={form}
         className={s.filters}
         onSubmit={(e) => {
           e.preventDefault();
@@ -73,6 +93,36 @@ export function Events({ path }: { path: string }) {
             aria-label={key}
           />
         ))}
+        <input
+          name="weapon"
+          aria-label="Weapon"
+          placeholder="Weapon"
+          list="event-weapons"
+        />
+        <datalist id="event-weapons">
+          {[...new Set(data?.classWeapons.map((p) => p.weapon))].map((w) => (
+            <option key={w} value={w} />
+          ))}
+        </datalist>
+        <select name="objective" aria-label="Objective">
+          <option value="">All objectives</option>
+          <option value="flag">Flag carrier kills</option>
+          <option value="conced">Conced kills</option>
+        </select>
+        <input
+          name="victim"
+          placeholder="Victim name or ID"
+          aria-label="Victim name or ID"
+        />
+        <input
+          name="rival"
+          placeholder="Rival Steam or Discord ID"
+          aria-label="Rival Steam or Discord ID"
+        />
+        <label>
+          <input type="checkbox" name="official" value="1" /> Official classes
+          only
+        </label>
         <button className={s.cta}>Apply filters</button>
         <button type="reset">Reset</button>
       </form>
@@ -89,15 +139,39 @@ export function Events({ path }: { path: string }) {
             {data.sample.teamKills ?? "—"} team kills ·{" "}
             {data.sample.flagCarrierKills ?? "—"} flag carrier kills
           </p>
+          {new URLSearchParams(params).has("rival") && (
+            <p>Showing kills by the selected rival against this player.</p>
+          )}
           <div className={s.split}>
+            {data.classWeapons.length > 0 && (
+              <details>
+                <summary>Weapons by class</summary>
+                {data.classWeapons.map((p, i) => (
+                  <div className={s.between} key={i}>
+                    <button
+                      onClick={() =>
+                        drill({ weapon: p.weapon, class: p.class })
+                      }
+                    >
+                      {p.class} · {p.weapon}
+                    </button>
+                    <strong>{p.kills}</strong>
+                  </div>
+                ))}
+              </details>
+            )}
             {Object.entries({
               "Most frequent victims": data.favoriteVictims.map((p) => [
                 p.victimName,
                 p.kills,
+                () => drill({ victim: p.victimId || p.victimName, rival: "" }),
               ]),
               "Biggest rivals": data.biggestRivals.map((p) => [
                 p.attackerName,
                 p.kills,
+                p.attackerId
+                  ? () => drill({ rival: p.attackerId!, victim: "" })
+                  : null,
               ]),
               "Aliases · kills": data.aliasHistory.map((p) => [
                 p.name,
@@ -106,6 +180,7 @@ export function Events({ path }: { path: string }) {
               "Class records · W–L–T": data.classSummary.map((p) => [
                 p.class,
                 [p.wins, p.losses, p.ties].join("–"),
+                () => drill({ class: p.class }),
               ]),
               "Role time": data.roleClassTime.map((p) => [
                 p.role + " · " + p.class,
@@ -116,10 +191,16 @@ export function Events({ path }: { path: string }) {
                 rows.length > 0 && (
                   <details key={label}>
                     <summary>{label}</summary>
-                    {rows.map(([name, v], i) => (
+                    {rows.map(([name, v, action], i) => (
                       <div key={i} className={s.between}>
-                        <span>{name || "Unknown"}</span>
-                        <strong>{v}</strong>
+                        {typeof action === "function" ? (
+                          <button onClick={action}>
+                            {String(name || "Unknown")}
+                          </button>
+                        ) : (
+                          <span>{String(name || "Unknown")}</span>
+                        )}
+                        <strong>{String(v)}</strong>
                       </div>
                     ))}
                   </details>
@@ -145,8 +226,12 @@ export function Events({ path }: { path: string }) {
                 <span>
                   R{e.round} · {e.eventTimeText}
                 </span>
-                <span>{e.attacker.class || "Unknown class"}</span>
-                <span>{e.victim.name || "Unknown"}</span>
+                <span>
+                  {e.attacker.name} · {e.attacker.class || "Unknown class"}
+                </span>
+                <span>
+                  {e.weapon} → {e.victim.name || "Unknown"}
+                </span>
               </a>
             ))
           )}

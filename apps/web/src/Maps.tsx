@@ -242,7 +242,7 @@ function MapProfile({ name }: { name: string }) {
           <h1>{name}</h1>
           {completed.length > 0 && (
             <p>
-              First recorded {date(completed.at(-1)!.created_at)} ·{" "}
+              History shown from {date(completed.at(-1)!.created_at)} ·{" "}
               {players.data?.length ?? "—"} players
             </p>
           )}

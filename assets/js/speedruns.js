@@ -1356,12 +1356,13 @@
     setupLinkedRows($("sr-recent-world-records"));
   }
 
-  async function loadHome() {
+  async function loadHome(badges) {
     try {
       const pageSize = 10;
       const [summary, firstMapPage] = await Promise.all([
         api("/api/speedruns/summary"),
-        api(`/api/speedruns/maps?limit=${pageSize}&sort=name&with_records=1&paginated=1`)
+        api(`/api/speedruns/maps?limit=${pageSize}&sort=name&with_records=1&paginated=1`),
+        badges
       ]);
 
       setText("sr-maps", compact(summary.maps));
@@ -1473,7 +1474,7 @@
     }
   }
 
-  async function loadMap() {
+  async function loadMap(badges) {
     const mapName = params().get("map") || "";
     if (!mapName) {
       showError("Missing map.");
@@ -1485,7 +1486,8 @@
       const [mapResult, comparisonResult, progressionResult] = await Promise.allSettled([
         api(`/api/speedruns/maps/${encodeURIComponent(mapName)}`),
         api(`/api/speedruns/comparisons/maps/${encodeURIComponent(mapName)}`),
-        api(`/api/speedruns/maps/${encodeURIComponent(mapName)}/progression`)
+        api(`/api/speedruns/maps/${encodeURIComponent(mapName)}/progression`),
+        badges
       ]);
       if (mapResult.status === "rejected") throw mapResult.reason;
 
@@ -1664,7 +1666,7 @@
     }
   }
 
-  async function loadMapCatalog() {
+  async function loadMapCatalog(badges) {
     try {
       async function loadCatalogComparisons() {
         const items = [];
@@ -1711,7 +1713,8 @@
 
       const [serverMapsResult, comparisonsResult] = await Promise.allSettled([
         api("/api/speedruns/server-maps"),
-        loadCatalogComparisons()
+        loadCatalogComparisons(),
+        badges
       ]);
       if (serverMapsResult.status === "rejected") throw serverMapsResult.reason;
 
@@ -1809,15 +1812,15 @@
 
   document.addEventListener("DOMContentLoaded", async () => {
     try {
-      if (loadSupporters) await loadSupporters();
+      const badges = loadSupporters ? loadSupporters() : undefined;
       const view = document.body?.dataset?.speedrunsView;
-      if (view === "home") await loadHome();
+      if (view === "home") await loadHome(badges);
       else if (view === "map") {
         setupMapTabs();
-        await loadMap();
+        await loadMap(badges);
       }
-      else if (view === "player") await loadPlayer();
-      else if (view === "maps") await loadMapCatalog();
+      else if (view === "player") { await badges; await loadPlayer(); }
+      else if (view === "maps") await loadMapCatalog(badges);
     } finally {
       document.dispatchEvent(new Event("noname:ready"));
     }

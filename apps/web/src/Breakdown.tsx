@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { read, type Match } from "./feeds";
 import { Shell, fmt, signed, label } from "./ReportUI";
-import { Failure } from "./PlayerUI";
+import { MatchFailure, Failure } from "./PlayerUI";
 import s from "./analysis.module.css";
 type Field = {
   raw: number;
@@ -229,7 +229,7 @@ function Result({ id }: { id: string }) {
   return data?.match ? (
     <Score key={id} game={data.match} />
   ) : isError ? (
-    <Failure what={"match #" + id + ". Check the ID"} retry={refetch} />
+    <MatchFailure retry={refetch} />
   ) : (
     <p role="status">Loading scores…</p>
   );

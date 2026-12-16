@@ -222,6 +222,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
           LEFT JOIN ratings r ON r.player_id=rc.player_id
           WHERE m.status='completed'
             AND m.created_at >= ?
+            AND NOT EXISTS (SELECT 1 FROM user_prefs up WHERE up.player_id=rc.player_id AND up.hide_elo<>0)
             AND rc.match_id NOT LIKE 'admin-%'
             AND ABS(COALESCE(rc.delta, 0)) <= 500
             AND COALESCE(m.map_name, '') NOT LIKE '%Admin Adjustment%'

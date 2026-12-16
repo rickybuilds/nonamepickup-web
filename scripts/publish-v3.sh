@@ -28,6 +28,17 @@ elif (( $# )); then
   exit 1
 fi
 
+# Older match detail GETs may persist MVPs. Require the read-only endpoint
+# before replacing the public preview. This check only reads the match index.
+node --input-type=module <<'NODE'
+const response = await fetch("https://nonamepickup.servehalflife.com/api/matches?archive=1&limit=1", {
+  signal: AbortSignal.timeout(10000)
+});
+if (!response.ok || (await response.json()).previewMatch !== true) {
+  throw new Error("Publication stopped. The API needs read-only match support. See docs/v3/RELEASE.md.");
+}
+NODE
+
 # Include shared match rendering and playback sources in older sparse clones.
 if [[ ! -f assets/js/match-analytics.js || ! -f assets/css/map-vision.css ]]; then
   git sparse-checkout add assets/js assets/css

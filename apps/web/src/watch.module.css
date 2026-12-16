@@ -284,6 +284,7 @@
   font-size: 13px;
 }
 .play {
+  min-height: 44px;
   margin-top: 10px;
   gap: 18px;
 }

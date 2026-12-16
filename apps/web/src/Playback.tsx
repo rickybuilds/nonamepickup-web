@@ -4,7 +4,7 @@ import { bindings, type Game } from "./Dashboard";
 import { read } from "./feeds";
 import { query } from "./players";
 import { report } from "./MatchList";
-import { Failure } from "./PlayerUI";
+import { MatchFailure, Failure } from "./PlayerUI";
 import { Recordings, FindRecording, useRounds, playback } from "./Recordings";
 import s from "./watch.module.css";
 
@@ -69,7 +69,7 @@ function Selected({ id }: { id: string }) {
         </div>
       </div>
       {detail.isError ? (
-        <Failure what="this match" retry={detail.refetch} />
+        <MatchFailure retry={detail.refetch} />
       ) : error && !playable.includes(selected) ? (
         <Failure what="recording availability" retry={retry} />
       ) : !game || loading ? (

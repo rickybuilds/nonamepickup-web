@@ -20,12 +20,38 @@ function createPlayersRouter({
   cached
 }) {
   const router = express.Router();
+  function privateRating(id) {
+    return !!db.prepare("SELECT hide_elo FROM user_prefs WHERE player_id=?").get(id)?.hide_elo;
+  }
 router.get("/players/search",(req,res)=>{
   try{
     const query=cleanString(req.query.q,100);
     const limit=positiveInt(req.query.limit,20,1,100);
     if(!query)return res.json({ok:true,data:[]});
 
+    if(req.query.directory==="1"){
+      // Identity search includes alternate Steam links without aggregating match history.
+      const data=db.prepare(`
+        WITH ${primarySteam}
+        SELECT CAST(r.player_id AS TEXT) AS id, COALESCE(r.display_name,r.player_id) AS player,
+               ps.steam_id, sp.steam_id64, sp.personaname, sp.avatarmedium, sp.avatarfull
+        FROM ratings r
+        LEFT JOIN primary_steam ps ON CAST(ps.discord_id AS TEXT)=CAST(r.player_id AS TEXT)
+        LEFT JOIN steam_profiles sp ON sp.steam_id=ps.steam_id
+        WHERE instr(lower(r.display_name),lower(@q)) OR instr(r.player_id,@q)
+           OR CAST(r.player_id AS TEXT) IN (
+             SELECT CAST(link.discord_id AS TEXT) FROM player_steam_ids link
+             LEFT JOIN steam_profiles profile ON profile.steam_id=link.steam_id
+             WHERE instr(lower(link.steam_id),lower(@q)) OR instr(profile.steam_id64,@q)
+                OR instr(lower(profile.personaname),lower(@q))
+           )
+        ORDER BY CASE WHEN CAST(r.player_id AS TEXT)=@q OR lower(r.display_name)=lower(@q) THEN 0
+                      WHEN instr(lower(r.display_name),lower(@q))=1 THEN 1 ELSE 2 END,
+                 player COLLATE NOCASE, r.player_id
+        LIMIT @limit
+      `).all({q:query,limit});
+      return res.json({ok:true,directory:true,data});
+    }
     const escaped=query.replace(/[\\%_]/g,"\\$&");
 
     const rows=db.prepare(`
@@ -57,7 +83,7 @@ router.get("/players/search",(req,res)=>{
         CASE WHEN CAST(r.player_id AS TEXT)=? THEN 0
              WHEN LOWER(COALESCE(r.display_name,''))=LOWER(?) THEN 1
              ELSE 2 END,
-        r.rating DESC
+        CASE WHEN COALESCE(up.hide_elo,0)=0 THEN r.rating END DESC, r.player_id
       LIMIT ?
     `).all(query,`%${escaped}%`,query,query,limit);
 
@@ -995,13 +1021,28 @@ router.get("/player/:discordId/v3",(req,res)=>{
       : eloWindowCurrent;
     const eloWindowDelta=eloWindowCurrent-eloWindowBaseline;
 
-    const rankRow=db.prepare(`
+    const rankRow=player.hide_elo?null:db.prepare(`
       SELECT COUNT(*)+1 AS rank
       FROM ratings r
       LEFT JOIN user_prefs up ON up.player_id=r.player_id
       WHERE COALESCE(up.hide_elo,0)=0
         AND r.rating > ?
     `).get(player.rating||0);
+
+    // The public standings require ten distinct completed games. Stop at ten
+    // for each competitor instead of loading everyone's graphs on every profile.
+    const standingsRank=player.hide_elo||player.rating==null||record.games<10?null:db.prepare(`
+      SELECT COUNT(*)+1 AS rank FROM ratings r
+      LEFT JOIN user_prefs up ON up.player_id=r.player_id
+      WHERE COALESCE(up.hide_elo,0)=0
+        AND (r.rating>? OR (r.rating=? AND r.player_id<?))
+        AND (
+          SELECT DISTINCT rc.match_id FROM rating_changes rc
+          JOIN matches m ON m.match_id=rc.match_id
+          WHERE rc.player_id=r.player_id AND m.status='completed'
+          LIMIT 1 OFFSET 9
+        ) IS NOT NULL
+    `).get(player.rating,player.rating,discordId).rank;
 
     const hStats=steamIds.length?db.prepare(`
       WITH player_rows AS (
@@ -1109,11 +1150,12 @@ router.get("/player/:discordId/v3",(req,res)=>{
           elo:player.hide_elo?null:player.rating,
           hidden:!!player.hide_elo,
           rank:player.hide_elo?null:Number(rankRow?.rank||0),
+          standings_rank:standingsRank,
           elo_window:{
             games:eloWindowGames,
             delta:player.hide_elo?null:eloWindowDelta
           },
-          peak_elo:peakElo,
+          peak_elo:player.hide_elo?null:peakElo,
           best_streak:bestStreak,
           worst_streak:worstStreak,
           pugs_per_week:pugsPerWeek,
@@ -1184,6 +1226,7 @@ router.get("/player/:id/recent", (req, res) => {
       LIMIT ?
     `).all(pid, limit);
 
+    const hidden = privateRating(pid);
     const adminRows = db.prepare(`
       SELECT match_id, ts, before, after, delta
       FROM rating_changes
@@ -1220,7 +1263,7 @@ router.get("/player/:id/recent", (req, res) => {
         is_mvp: mvpMatchIds.has(String(row.match_id)),
         before: player?.before ?? null,
         after: player?.after ?? null,
-        delta: player?.delta ?? 0
+        delta: hidden ? null : (player?.delta ?? 0)
       };
     });
 
@@ -1231,9 +1274,9 @@ router.get("/player/:id/recent", (req, res) => {
         map_name: "(Admin Adjustment)",
         winner: "—",
         status: "admin",
-        before: a.before,
-        after: a.after,
-        delta: a.delta,
+        before: hidden ? null : a.before,
+        after: hidden ? null : a.after,
+        delta: hidden ? null : a.delta,
         blueTeam: [],
         redTeam: [],
         hampalyzer_url: null,
@@ -1274,6 +1317,7 @@ router.get("/player/:id/permap", (req, res) => {
         AND m.map_name IS NOT NULL AND m.map_name != '(unknown)'
     `).all(pid);
 
+    const hidden = privateRating(pid);
     const box = new Map();
     for (const r of rows) {
       const key = r.map_name || "(unknown)";
@@ -1296,7 +1340,7 @@ router.get("/player/:id/permap", (req, res) => {
       const avgDelta = b.gp ? Math.round(b.sumDelta / b.gp) : 0;
       const decided = b.w + b.l;
       const winPct   = decided ? Math.round((b.w / decided) * 100) : 0;
-      return { map: b.map, gp: b.gp, w: b.w, l: b.l, t: b.t, win_pct: winPct, avg_delta: avgDelta };
+      return { map: b.map, gp: b.gp, w: b.w, l: b.l, t: b.t, win_pct: winPct, avg_delta: hidden ? null : avgDelta };
     });
 
     out.sort((a,b) => b.gp - a.gp || b.win_pct - a.win_pct || a.map.localeCompare(b.map));
@@ -1324,7 +1368,8 @@ router.get("/topplayers", (req, res) => {
                  SUM(r.delta) AS delta
           FROM rating_changes r
           JOIN matches m ON m.match_id = r.match_id
-          WHERE m.status='completed' AND m.created_at >= ?
+          LEFT JOIN user_prefs prefs ON prefs.player_id = r.player_id
+          WHERE m.status='completed' AND m.created_at >= ? AND COALESCE(prefs.hide_elo,0)=0
           GROUP BY r.player_id
           HAVING games > 0
           ORDER BY delta DESC
@@ -1354,7 +1399,7 @@ router.get("/topplayers", (req, res) => {
         id: String(r.player_id),
         player: r.display_name || String(r.player_id),
         record: `${r.wins}-${r.losses}-${r.ties}`,
-        delta: r.delta || 0,
+        delta: r.hide_elo ? null : (r.delta || 0),
         current: r.hide_elo ? null : (r.current_rating ?? null),
         hidden: !!r.hide_elo
       }));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Radio, Play, ArrowUpRight } from "lucide-react";
 import { type Player, usePending, useQueue } from "./feeds";
 import { sessions, waiting } from "./liveData";
@@ -209,11 +209,9 @@ export default function LivePage() {
   const [selection, choose] = useState(
     query.get("match") || query.get("server") || "",
   );
-  const game =
-    games.find((g) => g.id === selection || g.key === selection) ?? games[0];
-  useEffect(() => {
-    if (!selection && game) choose(game.id || game.key);
-  }, [selection, game?.id, game?.key]);
+  const game = selection
+    ? games.find((g) => g.id === selection || g.key === selection)
+    : games[0];
   const checking = queue.isPending || pending.isPending;
   const offline = queue.isError || pending.isError;
   const slots = queue.isError ? undefined : queue.data;
@@ -225,7 +223,7 @@ export default function LivePage() {
         </h1>
         <a href="round-playback.html">Recorded pickups →</a>
       </div>
-      {games.length > 1 && (
+      {(games.length > 1 || (!game && games.length > 0)) && (
         <div className={s.rounds} role="group" aria-label="Active matches">
           {games.map((g, i) => (
             <button
@@ -250,7 +248,21 @@ export default function LivePage() {
       )}
       <div className={s.layout}>
         <div>
-          <Stream game={game} checking={checking} offline={offline} />
+          {selection && !game && !checking ? (
+            <section role="status">
+              <h2>Selected pickup unavailable</h2>
+              <button
+                onClick={() => {
+                  choose("");
+                  history.replaceState(null, "", "live.html");
+                }}
+              >
+                Show current broadcast
+              </button>
+            </section>
+          ) : (
+            <Stream game={game} checking={checking} offline={offline} />
+          )}
           {games.length > 1 && (
             <p>
               GameWatchParty runs a single broadcast. Selecting a match changes

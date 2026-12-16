@@ -12,6 +12,7 @@
 | 7 · Speedruns | Records, maps, runner profiles and replay | Retain rulesets, splits, millisecond timing and ghost comparisons |
 | 7.5 · Community | Defense IQ, Missed Votes, Community Honors and Identity History | Review all four pages on desktop and mobile with shared player search |
 | 8 · Services | Consolidate shared backend logic | Document clients of each changed contract including Discord |
+| 8.5 · Final hardening | Privacy, read-only previews, compatibility, player controls and loading | [Review runtime evidence and rehearse rollback](RELEASE.md) |
 | 9 · Release | Explicitly authorized production cutover | Review redirects, backups, rollback, performance and parity first |
 
-The preview includes phases 0–7.5. Phase 8 is on the v3 branch and awaits API deployment. FFL stays independent at /ffl/. The existing Predictions page stays available by URL. V3 omits it from navigation. Keep legacy pages available until release review. Production-only checks are listed in [the audit](AUDIT.md).
+The preview includes phases 0–7.5. Phases 8 and 8.5 are on the v3 branch and await API deployment. FFL stays independent at /ffl/. The existing Predictions page stays available by URL. V3 omits it from navigation. Keep legacy pages available until release review. Production-only checks are listed in [the audit](AUDIT.md).

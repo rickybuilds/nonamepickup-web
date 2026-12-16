@@ -345,7 +345,7 @@ function Explorer({ a, maps }: { a: Report; maps: boolean }) {
   );
 }
 function Data({ view }: { view: string }) {
-  const { data, isError, refetch } = useReport<Report>(
+  const { data, isError, refetch, failureCount } = useReport<Report>(
     "/api/analytics?limit=5",
     "Analytics",
   );
@@ -353,7 +353,11 @@ function Data({ view }: { view: string }) {
     return isError ? (
       <Failure what="analytics" retry={refetch} />
     ) : (
-      <p role="status">Loading the latest report…</p>
+      <p role="status">
+        {failureCount
+          ? "Report temporarily unavailable. Retrying…"
+          : "Loading the latest report…"}
+      </p>
     );
   const a = data.report;
   return (

@@ -1,5 +1,13 @@
 # Public feeds used in V3
 
+## Phase 8.5 · Client changes
+
+- GET /api/matches?archive=1 accepts q, map, result and sort alongside limit, offset and includePending. The result and sort labels are the fixed choices in Archive.tsx. Total counts matching matches before pagination. Timestamp ties use match ID. The response includes archive=true and previewMatch=true. An older server falls back to client-side archive filtering.
+- GET /api/match/:matchId/preview shares the detail serializer and skips MVP persistence. Match reports, awards and playback use this route outside the authorized root build. No fallback to the older mutating GET. The ordinary production detail endpoint retains its behavior.
+- GET /api/players/search?directory=1 returns directory=true and identity rows without rating or match history. Search includes linked Steam accounts. Quick Find falls back to the bounded leaderboard on older APIs. GET /api/player/:discordId/v3 adds ratings.standings_rank for public players with ten completed games, breaking ties by player ID. Existing ratings.rank keeps its previous eligibility rule.
+- Private rank, peak, adjustments, delta and per-map averages are nullable. Private profiles sort after public Elo standings and are excluded from rating gain lists. Shadow replays omit hidden player rows and their validation details. Affected games suppress pools and shares. Public analytics leader rating fields are always null to avoid persisting balances across preference changes.
+- See [release review](RELEASE.md) for server prerequisites, remaining compatibility checks and recovery.
+
 ## Phase 8 · Shared read services
 
 The public methods, paths, parameters and responses stay the same. These are GET routes under /api. This inventory identifies readers in this repository. The Discord bot is maintained separately. Its HTTP usage is unverified for every row, so keep each route compatible with existing callers. No Discord command, queue file, ingestion format, database schema, rating write or MVP writer changes here.
@@ -95,6 +103,7 @@ At 568c8cd the 117 method declarations in api/src expand to 118 paths. The viewe
 | api/src/routes/matches.js | GET | `/api/match/:matchId/round/:round/replay-clock` |
 | api/src/routes/matches.js | GET | `/api/matches` |
 | api/src/routes/matches.js | GET | `/api/match/:matchId` |
+| api/src/routes/matches.js | GET | `/api/match/:matchId/preview` |
 | api/src/routes/muted.js | GET | `/api/muted` |
 | api/src/routes/pickupFlagCarry.js | GET | `/api/player/:playerId/flag-carry` |
 | api/src/routes/pickupFlagCarry.js | GET | `/api/player/:playerId/flag-carry-matches` |

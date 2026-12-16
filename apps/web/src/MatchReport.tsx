@@ -4,8 +4,8 @@ import { query } from "./players";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
-import { read, site, useQueue } from "./feeds";
-import { Failure } from "./PlayerUI";
+import { read, site, showClassic, useQueue } from "./feeds";
+import { MatchFailure } from "./PlayerUI";
 import { MapImage } from "./Results";
 import { arena, when, type Fixture } from "./MatchList";
 import p from "./players.module.css";
@@ -53,7 +53,7 @@ function MatchTools() {
   );
 }
 export default function MatchReport() {
-  const id = query.get("id")?.trim() || "";
+  const id = query.get("id")?.trim() || query.get("match")?.trim() || "";
   const {
     data: m,
     isError,
@@ -81,7 +81,7 @@ export default function MatchReport() {
         {!id ? (
           <p>Choose a match.</p>
         ) : isError ? (
-          <Failure what="this report" retry={refetch} />
+          <MatchFailure retry={refetch} />
         ) : (
           <p>Loading report…</p>
         )}
@@ -145,9 +145,11 @@ export default function MatchReport() {
             </a>
             {m.hampalyzer_url && <a href={m.hampalyzer_url}>Hampalyzer ↗</a>}
             {m.tfcstats_url && <a href={m.tfcstats_url}>TFCStats ↗</a>}
-            <a href={site + "/match.html?id=" + encodeURIComponent(m.id)}>
-              Classic report ↗
-            </a>
+            {showClassic && (
+              <a href={site + "/match.html?id=" + encodeURIComponent(m.id)}>
+                Classic report ↗
+              </a>
+            )}
           </div>
         </div>
       </div>

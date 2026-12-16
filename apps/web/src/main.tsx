@@ -281,7 +281,10 @@ function InitialContent() {
     const pending = () =>
       client.isFetching({
         predicate: (query) =>
-          query.state.status === "pending" && query.getObserversCount() > 0,
+          !query.meta?.secondary &&
+          query.state.fetchFailureCount === 0 &&
+          query.state.status === "pending" &&
+          query.getObserversCount() > 0,
       });
     function finish() {
       unsubscribe();

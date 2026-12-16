@@ -45,34 +45,58 @@ function side(state: Live, team: "blue" | "red", match?: Match) {
 }
 export function sessions(states: Live[], matches: Match[]) {
   const seen = new Set<string>();
-  function session(state: Live, match?: Match) {
+  function session(state: Live, match?: Match, index = 0) {
     if (match) seen.add(match.id);
     const id = state.match_id || match?.id;
     return {
       state,
       id,
       map: state.map || match?.map_name || "Pickup",
-      key: state.serverKey || id || state.map || "current",
+      key: state.serverKey || id || "snapshot-" + index,
       scores: score(state, match),
       blue: side(state, "blue", match),
       red: side(state, "red", match),
     };
   }
-  const active = states
-    .filter((s) => s.active !== false)
-    .map((s) => {
-      const sameMap = matches.filter(
-        (m) => m.map_name === s.map && !seen.has(m.id),
+  const snapshots = states.filter((s) => s.active !== false);
+  const paired = new Map<Live, Match>();
+  function pair(state: Live, match: Match) {
+    paired.set(state, match);
+    seen.add(match.id);
+  }
+  for (const state of snapshots) {
+    const exact = matches.find((m) => m.id === state.match_id);
+    if (exact) pair(state, exact);
+  }
+  function resolve(
+    key: (s: Live) => string | undefined | null,
+    field: (m: Match) => string | undefined | null,
+  ) {
+    const remaining = snapshots.filter((s) => !s.match_id && !paired.has(s));
+    for (const state of remaining) {
+      const value = key(state);
+      if (!value || remaining.filter((s) => key(s) === value).length !== 1)
+        continue;
+      const options = matches.filter(
+        (m) => !seen.has(m.id) && field(m) === value,
       );
-      return session(
-        s,
-        s.match_id
-          ? matches.find((m) => m.id === s.match_id)
-          : sameMap.length === 1
-            ? sameMap[0]
-            : undefined,
-      );
-    });
+      if (options.length !== 1) continue;
+      const m = options[0];
+      if (state.serverKey && m.serverKey && state.serverKey !== m.serverKey)
+        continue;
+      if (state.map && m.map_name && state.map !== m.map_name) continue;
+      pair(state, m);
+    }
+  }
+  resolve(
+    (s) => s.serverKey,
+    (m) => m.serverKey,
+  );
+  resolve(
+    (s) => s.map,
+    (m) => m.map_name,
+  );
+  const active = snapshots.map((s, i) => session(s, paired.get(s), i));
   return [
     ...active,
     ...matches.filter((m) => !seen.has(m.id)).map((m) => session({}, m)),
@@ -97,6 +121,10 @@ export function waiting(
   );
   return queue.filter((p) => !busy.has(p.id));
 }
-export function watch(id?: string) {
-  return id ? "live.html?match=" + encodeURIComponent(id) : "live.html";
+export function watch(id?: string, server?: string) {
+  return id
+    ? "live.html?match=" + encodeURIComponent(id)
+    : server
+      ? "live.html?server=" + encodeURIComponent(server)
+      : "live.html";
 }

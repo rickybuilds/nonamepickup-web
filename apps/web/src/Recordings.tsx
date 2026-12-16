@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueries } from "@tanstack/react-query";
 import { Play } from "lucide-react";
 import { type Match, read } from "./feeds";
@@ -12,8 +13,9 @@ export function playback(id: string, round: number) {
     new URLSearchParams({ match: id, round: String(round) })
   );
 }
-export function useRounds(id: string) {
+export function useRounds(id: string, secondary = false) {
   const maps = useQuery({
+    meta: { secondary },
     queryKey: ["overview-files"],
     staleTime: 3600000,
     queryFn: async ({ signal }) => {
@@ -27,6 +29,7 @@ export function useRounds(id: string) {
   });
   const rounds = useQueries({
     queries: [1, 2].map((round) => ({
+      meta: { secondary },
       queryKey: ["recordings", id, round],
       enabled: !!id,
       staleTime: 60000,
@@ -64,8 +67,34 @@ export function useRounds(id: string) {
     unmapped: available.some((r) => !maps.data?.[r.map]),
   };
 }
+function RecordingOptions({ id }: { id: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!ref.current || !("IntersectionObserver" in window)) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className={s.play} ref={ref}>
+      {visible && <RoundLinks id={id} />}
+    </div>
+  );
+}
 function RoundLinks({ id }: { id: string }) {
-  const { playable, loading, error, retry, unmapped } = useRounds(id);
+  const { playable, loading, error, retry, unmapped } = useRounds(id, true);
   if (error && !playable.length)
     return <button onClick={retry}>Retry availability</button>;
   if (loading) return <span>Checking rounds…</span>;
@@ -163,9 +192,7 @@ export function Recordings({ compact = false }: { compact?: boolean }) {
                   <span>#{m.id} ↗</span>
                 </a>
                 <small>{when(m.created_at)}</small>
-                <div className={s.play}>
-                  <RoundLinks id={m.id} />
-                </div>
+                <RecordingOptions id={m.id} />
               </article>
             ))}
           </div>

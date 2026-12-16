@@ -6,7 +6,7 @@ const { createHash } = require("node:crypto");
 
 // Increment whenever report semantics change incompatibly. Never load an old
 // formula's persisted result after an incompatible deployment.
-const VERSION = 1;
+const VERSION = 2;
 
 function validBodies(kind, bodies) {
   if (!bodies || typeof bodies !== "object" || Array.isArray(bodies)) return false;

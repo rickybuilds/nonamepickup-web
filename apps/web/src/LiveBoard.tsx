@@ -25,7 +25,7 @@ export function LiveBoard() {
     <div className={s.onAir}>
       {live.map(({ key, id, state: l, map, scores: [blue, red] }) => {
         return (
-          <a key={key} href={watch(id)}>
+          <a key={key} href={watch(id, l.serverKey)}>
             <div className={s.broadcast}>
               <Radio size={16} /> Live now{" "}
               <span>

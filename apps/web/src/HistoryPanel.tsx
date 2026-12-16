@@ -119,8 +119,9 @@ export function HistoryPanel({
     return (
       <>
         <p>
-          {games.length} completed matches · Records shown from this player’s
-          perspective
+          {games.length} completed matches in the latest{" "}
+          {data.length.toLocaleString()} records · Records shown from this
+          player’s perspective
         </p>
         {tab === 2 && <Activity games={games} />}
         <div className={tab === 3 ? s.split : ""}>

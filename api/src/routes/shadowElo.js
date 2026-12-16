@@ -193,8 +193,25 @@ function createShadowEloRouter({ db, sendError, logRouteError }) {
         replayCache.set(cacheKey, { createdAt: Date.now(), data });
       }
 
-      res.setHeader("Cache-Control", "private, max-age=30");
-      res.json({ ok: true, data });
+      // Apply current preferences even on a replay cache hit. Never mutate the cached simulation.
+      const hidden = new Set(db.prepare("SELECT player_id FROM user_prefs WHERE hide_elo<>0")
+        .all().map(row => String(row.player_id)));
+      const visible = player => !hidden.has(String(player.id));
+      const validation = data.validation.filter(row => !hidden.has(String(row.player_id)));
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ ok: true, data: {
+        ...data,
+        players: data.players.filter(visible),
+        games: data.games.map(game => {
+          const players = game.players.filter(visible);
+          if (players.length === game.players.length) return game;
+          // Totals and shares would let readers reconstruct a single omitted delta.
+          return { ...game, pools: { BLUE: null, RED: null }, incomplete: true,
+            players: players.map(player => ({ ...player, actual_share: null })) };
+        }),
+        validation,
+        summary: { ...data.summary, validation_discrepancies: validation.length }
+      } });
     } catch (error) {
       logRouteError("[/api/shadow-elo]", error);
       sendError(res, 500, "shadow_elo_failed");

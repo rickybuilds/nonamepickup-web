@@ -55,7 +55,7 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 
 ## Phase 7.5 · Community
 
-- Added Defense IQ, Missed Votes, Community Honors and Identity History. Defense IQ uses the shared script and history available before the selected match. Identity History displays masked addresses. The tag wall posts only on submission.
+- Added Defense IQ, Missed Votes, Community Honors and Identity History. Defense IQ uses the shared script and history available before the selected match. Identity History displays masked addresses. Phase 8.5 limits tag submission to the root release.
 - Added player search across V3 with the / shortcut, grouped navigation and direct links from match reports and profiles.
 - Reviewed all four pages locally with public data on desktop and mobile. No public tags were submitted.
 
@@ -63,4 +63,9 @@ See [the server preview guide](PREVIEW.md) to publish under /v3/ alongside the m
 
 - Moved standings out of app.js. Shared record, identity, MVP and combat filters now serve multiple routes. Analytics and defense ratings use one report delivery helper.
 - Documented [clients and compatibility](API.md). The separate Discord bot and production API were not modified.
-- Phase 9 covers release review and an explicitly authorized cutover.
+
+## Phase 8.5 · Final hardening
+
+- Updated rating privacy, preview isolation, simultaneous live selection, classic link handling and player drilldowns.
+- Added paginated archive filtering, lightweight player lookup, profile standings rank and deferred recording metadata.
+- Both builds passed. See the [release review and rollback plan](RELEASE.md). Phase 9 remains on hold pending isolated runtime review and separate release approval.

@@ -14,7 +14,7 @@ import { classArt, ProfileFrame, Metrics, useProfileTab } from "./ProfileFrame";
 import { Failure } from "./PlayerUI";
 import { HistoryPanel } from "./HistoryPanel";
 import { Events } from "./Events";
-import { site } from "./feeds";
+import { site, showClassic } from "./feeds";
 import h from "./home.module.css";
 import s from "./players.module.css";
 
@@ -210,9 +210,12 @@ export default function Profile() {
   const id = query.get("id") ?? "";
   const path = "player/" + encodeURIComponent(id);
   const { data, refetch, isError } = useData<PlayerData>(path + "/v3", !!id);
-  const board = usePlayers();
-
-  const rank = board.data?.ranks.get(id);
+  const legacy =
+    !!data && !data.ratings.hidden && data.ratings.standings_rank === undefined;
+  const board = usePlayers(legacy);
+  const rank = legacy
+    ? board.data?.ranks.get(id)
+    : data?.ratings.standings_rank;
   const controls = useProfileTab(tabs);
   const { tab } = controls;
   useEffect(() => {
@@ -252,7 +255,7 @@ export default function Profile() {
             <small>
               {rank
                 ? "Rank #" + rank
-                : board.data
+                : !legacy || board.data
                   ? "Unranked"
                   : "Current rating"}
             </small>
@@ -281,9 +284,11 @@ export default function Profile() {
           <a href={"tracker.html?q=" + encodeURIComponent(id)}>
             Identity history →
           </a>
-          <a href={site + "/player.html?id=" + encodeURIComponent(id)}>
-            Classic profile ↗
-          </a>
+          {showClassic && (
+            <a href={site + "/player.html?id=" + encodeURIComponent(id)}>
+              Classic profile ↗
+            </a>
+          )}
         </>
       }
     >

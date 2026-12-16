@@ -48,14 +48,14 @@ function createLeaderboardHandler({
            AND m.status='completed'
            ${days > 0 ? "AND m.created_at >= ?" : ""}
       GROUP BY rt.player_id
-      ORDER BY rt.rating DESC
+      ORDER BY COALESCE(up.hide_elo,0), CASE WHEN COALESCE(up.hide_elo,0)=0 THEN rt.rating END DESC, rt.player_id
       LIMIT ?
     `,
         )
         .all(...(days > 0 ? [cutoff, limit] : [limit]));
 
       const out = rows.map((r, i) => ({
-        rank: i + 1,
+        rank: r.hide_elo ? null : i + 1,
         id: String(r.player_id),
         player: r.display_name || String(r.player_id),
         elo: r.hide_elo ? null : r.rating,

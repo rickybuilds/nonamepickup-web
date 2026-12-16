@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { site } from "./feeds";
+import { site, showClassic } from "./feeds";
 import h from "./home.module.css";
 import s from "./analysis.module.css";
 import type { ReactNode } from "react";
@@ -38,16 +38,18 @@ export function Shell({
             {award ? "MVP" : "Pickup"}{" "}
             <em>{award ? "breakdown" : "analytics"}</em>
           </h1>
-          <a
-            href={
-              site +
-              location.pathname.slice(location.pathname.lastIndexOf("/")) +
-              location.search +
-              location.hash
-            }
-          >
-            Classic view ↗
-          </a>
+          {showClassic && (
+            <a
+              href={
+                site +
+                location.pathname.slice(location.pathname.lastIndexOf("/")) +
+                location.search +
+                location.hash
+              }
+            >
+              Classic view ↗
+            </a>
+          )}
         </div>
       </div>
       <div className={h.wrap}>

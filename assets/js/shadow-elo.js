@@ -33,6 +33,7 @@ function selWhole(value) {
 }
 
 function selSigned(value, places = 0) {
+  if (value == null) return "—";
   const number = Number(value);
   if (!Number.isFinite(number)) return "—";
   if (Math.abs(number) < (places ? .005 : .5)) return places ? Number(0).toFixed(places) : "0";
