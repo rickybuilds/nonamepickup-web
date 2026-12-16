@@ -1808,15 +1808,19 @@
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
-    if (loadSupporters) await loadSupporters();
-    const view = document.body?.dataset?.speedrunsView;
-    if (view === "home") loadHome();
-    else if (view === "map") {
-      setupMapTabs();
-      loadMap();
+    try {
+      if (loadSupporters) await loadSupporters();
+      const view = document.body?.dataset?.speedrunsView;
+      if (view === "home") await loadHome();
+      else if (view === "map") {
+        setupMapTabs();
+        await loadMap();
+      }
+      else if (view === "player") await loadPlayer();
+      else if (view === "maps") await loadMapCatalog();
+    } finally {
+      document.dispatchEvent(new Event("noname:ready"));
     }
-    else if (view === "player") loadPlayer();
-    else if (view === "maps") loadMapCatalog();
   });
   window.addEventListener("resize", fitSpeedrunPlayerName);
 })();

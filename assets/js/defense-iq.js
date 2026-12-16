@@ -201,5 +201,5 @@
   });
   el("diq-retry").addEventListener("click", () => retry?.());
   setMode(mode);
-  initialize();
+  initialize().finally(() => document.dispatchEvent(new Event("noname:ready")));
 })();

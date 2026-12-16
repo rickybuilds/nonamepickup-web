@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 import {
   type PlayerData,
   type Point,
@@ -10,26 +10,14 @@ import {
   date,
   compare,
 } from "./players";
-import { Gem, Avatar, Failure, useSupporters } from "./PlayerUI";
+import { classArt, ProfileFrame, Metrics, useProfileTab } from "./ProfileFrame";
+import { Failure } from "./PlayerUI";
 import { HistoryPanel } from "./HistoryPanel";
 import { Events } from "./Events";
 import { site } from "./feeds";
 import h from "./home.module.css";
 import s from "./players.module.css";
 
-const art = import.meta.glob<string>("../../../assets/images/classes/*.webp", {
-  eager: true,
-  import: "default",
-});
-function classArt(name: string) {
-  const key =
-    ({ hwguy: "heavy", heavyweapons: "heavy" } as Record<string, string>)[
-      name.toLowerCase()
-    ] ?? name.toLowerCase();
-  return Object.entries(art).find(([path]) =>
-    path.toLowerCase().endsWith("/" + key + "old_tfc.webp"),
-  )?.[1];
-}
 function Trend({ history }: { history: Point[] }) {
   const [size, set] = useState(50);
   const [index, hover] = useState<number>();
@@ -145,18 +133,6 @@ function Trend({ history }: { history: Point[] }) {
   );
 }
 
-function Metrics({ items }: { items: Record<string, string | number> }) {
-  return (
-    <dl className={s.metrics}>
-      {Object.entries(items).map(([k, v]) => (
-        <div key={k}>
-          <dt>{k}</dt>
-          <dd>{v.toLocaleString()}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 function Overview({ data }: { data: PlayerData }) {
   const { ratings: r, hampalyzer: c, classes } = data;
   return (
@@ -235,11 +211,10 @@ export default function Profile() {
   const path = "player/" + encodeURIComponent(id);
   const { data, refetch, isError } = useData<PlayerData>(path + "/v3", !!id);
   const board = usePlayers();
-  const support = useSupporters();
+
   const rank = board.data?.ranks.get(id);
-  const [tab, select] = useState(
-    Math.max(0, tabs.indexOf(query.get("view") ?? "")),
-  );
+  const controls = useProfileTab(tabs);
+  const { tab } = controls;
   useEffect(() => {
     if (data) document.title = data.player.name + " · NoName Pickups";
   }, [data]);
@@ -258,99 +233,66 @@ export default function Profile() {
     );
   const { player: p, ratings: r } = data;
   return (
-    <main className={s.page}>
-      <div className={s.mast}>
-        <div className={h.wrap}>
-          <a href="leaderboard.html" className={h.label}>
-            ← All players
-          </a>
-          <div className={s.identity}>
-            <Avatar person={p} name={p.name} />
-            <div>
-              <h1>
-                {p.name} {support?.has(id) && <Gem />}
-              </h1>
-              <small>
-                {r.is_active ? "Active" : "Inactive"} · Last match{" "}
-                {date(r.last_game_at)}
-              </small>
-            </div>
-            <div className={s.rating}>
-              {r.hidden ? (
-                <strong>Elo private</strong>
-              ) : (
-                <>
-                  <small>
-                    {rank
-                      ? "Rank #" + rank
-                      : board.data
-                        ? "Unranked"
-                        : "Current rating"}
-                  </small>
-                  <strong>{r.elo ?? "—"} Elo</strong>
-                  <small>
-                    Peak {r.peak_elo} · {signed(r.elo_window.delta)} in{" "}
-                    {r.elo_window.games} games
-                  </small>
-                </>
-              )}
-            </div>
-          </div>
-          <div className={s.links}>
-            <a className={s.cta} href={compare(id)}>
-              <ArrowLeftRight size={16} />
-              Compare
-            </a>
-            {p.steam_id64 && (
-              <a
-                href={
-                  "https://steamcommunity.com/profiles/" +
-                  encodeURIComponent(p.steam_id64)
-                }
-              >
-                Steam <ArrowUpRight size={14} />
-              </a>
-            )}
-            <a href={"speedrun-player.html?id=" + encodeURIComponent(id)}>
-              Speedruns →
-            </a>
-            <a href={"defense-iq.html?player=" + encodeURIComponent(id)}>
-              Defense IQ →
-            </a>
-            <a href={"tracker.html?q=" + encodeURIComponent(id)}>
-              Identity history →
-            </a>
-            <a href={site + "/player.html?id=" + encodeURIComponent(id)}>
-              Classic profile ↗
-            </a>
-          </div>
-        </div>
-      </div>
-      <div className={h.wrap}>
-        <div className={s.tabs}>
-          {tabs.map((t, i) => (
-            <button
-              key={t}
-              aria-pressed={tab === i}
-              onClick={() => {
-                select(i);
-                const url = new URL(location.href);
-                if (i) url.searchParams.set("view", t);
-                else url.searchParams.delete("view");
-                history.replaceState(null, "", url);
-              }}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        {tab === 0 && <Overview data={data} />}
-        {tab === 4 ? (
-          <Events path={path} />
+    <ProfileFrame
+      {...controls}
+      person={p}
+      name={p.name}
+      back={["leaderboard.html", "All players"]}
+      subtitle={
+        <>
+          {r.is_active ? "Active" : "Inactive"} · Last match{" "}
+          {date(r.last_game_at)}
+        </>
+      }
+      rating={
+        r.hidden ? (
+          <strong>Elo private</strong>
         ) : (
-          <HistoryPanel key={tab} id={id} hidden={r.hidden} tab={tab} />
-        )}
-      </div>
-    </main>
+          <>
+            <small>
+              {rank
+                ? "Rank #" + rank
+                : board.data
+                  ? "Unranked"
+                  : "Current rating"}
+            </small>
+            <strong>{r.elo ?? "—"} Elo</strong>
+            <small>
+              Peak {r.peak_elo} · {signed(r.elo_window.delta)} in{" "}
+              {r.elo_window.games} games
+            </small>
+          </>
+        )
+      }
+      primary={
+        <a className={s.cta} href={compare(id)}>
+          <ArrowLeftRight size={16} />
+          Compare
+        </a>
+      }
+      links={
+        <>
+          <a href={"speedrun-player.html?id=" + encodeURIComponent(id)}>
+            Speedruns →
+          </a>
+          <a href={"defense-iq.html?player=" + encodeURIComponent(id)}>
+            Defense IQ →
+          </a>
+          <a href={"tracker.html?q=" + encodeURIComponent(id)}>
+            Identity history →
+          </a>
+          <a href={site + "/player.html?id=" + encodeURIComponent(id)}>
+            Classic profile ↗
+          </a>
+        </>
+      }
+    >
+      {tab === 0 && <Overview data={data} />}
+      {tab === 4 ? (
+        <Events path={path} />
+      ) : (
+        <HistoryPanel key={tab} id={id} hidden={r.hidden} tab={tab} />
+      )}
+    </ProfileFrame>
   );
 }

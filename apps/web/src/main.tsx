@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Radio, UsersRound, Menu, X } from "lucide-react";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource-variable/ibm-plex-sans";
-import { site, useQueue } from "./feeds";
+import { useQueue } from "./feeds";
 import { Activity, Community, Directory, directoryGroups } from "./Community";
 import { LiveBoard } from "./LiveBoard";
 import { Results } from "./Results";
@@ -23,6 +23,7 @@ const Archive = lazy(() => import("./Archive"));
 const MatchReport = lazy(() => import("./MatchReport"));
 const Maps = lazy(() => import("./Maps"));
 const Standings = lazy(() => import("./Standings"));
+const Runner = lazy(() => import("./Runner"));
 const Profile = lazy(() => import("./Profile"));
 const Compare = lazy(() => import("./Compare"));
 const page = location.pathname.split("/").pop();
@@ -37,6 +38,7 @@ const extra =
   directoryGroups.some((group) =>
     group.links.some(([, path]) => path === page),
   );
+const runner = page === "speedrun-player.html";
 const speedruns = document.body.dataset.speedrunsView;
 const watching = page === "live.html" || page === "round-playback.html";
 const analysis = page === "analytics.html" || page === "mvp-breakdown.html";
@@ -50,6 +52,19 @@ const players = ["leaderboard.html", "player.html", "compare.html"].includes(
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
 function Navigation() {
+  const [fonts, setFonts] = useState(false);
+  useEffect(() => {
+    const ready = () => setFonts(true);
+    const timeout = setTimeout(ready, 400);
+    Promise.allSettled([
+      document.fonts.load('700 28px "Barlow Condensed"'),
+      document.fonts.load('550 15px "IBM Plex Sans Variable"'),
+    ]).then(() => {
+      clearTimeout(timeout);
+      ready();
+    });
+    return () => clearTimeout(timeout);
+  }, []);
   const [open, setOpen] = useState(false);
   const more = useRef<HTMLDetailsElement>(null),
     menu = useRef<HTMLButtonElement>(null);
@@ -82,7 +97,7 @@ function Navigation() {
       <a className={s.skip} href="#content">
         Skip to content
       </a>
-      <header id="top">
+      <header id="top" data-fonts={fonts || undefined}>
         <div className={s.wrap}>
           <a
             href={import.meta.env.BASE_URL}
@@ -119,6 +134,7 @@ function Navigation() {
               href={import.meta.env.BASE_URL}
               aria-current={
                 extra ||
+                runner ||
                 speedruns ||
                 watching ||
                 analysis ||
@@ -131,33 +147,19 @@ function Navigation() {
               Home
             </a>
             {[
-              "Matches",
-              "Players",
-              "Analytics",
-              "Speedruns",
-              "Predictions",
-            ].map((label) => (
+              { label: "Matches", href: "matches.html", active: matchPage },
+              { label: "Players", href: "leaderboard.html", active: players },
+              { label: "Analytics", href: "analytics.html", active: analysis },
+              {
+                label: "Speedruns",
+                href: "speedruns.html",
+                active: runner || speedruns,
+              },
+            ].map(({ label, href, active }) => (
               <a
-                key={label}
-                aria-current={
-                  (speedruns && label === "Speedruns") ||
-                  (analysis && label === "Analytics") ||
-                  (players && label === "Players") ||
-                  (matchPage && label === "Matches")
-                    ? "page"
-                    : undefined
-                }
-                href={
-                  label === "Speedruns"
-                    ? "speedruns.html"
-                    : label === "Analytics"
-                      ? "analytics.html"
-                      : label === "Players"
-                        ? "leaderboard.html"
-                        : label === "Matches"
-                          ? "matches.html"
-                          : site + "/" + label.toLowerCase() + ".html"
-                }
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
               >
                 {label}
               </a>
@@ -264,11 +266,78 @@ function Home() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root")!;
+
+function showPage() {
+  root.setAttribute("data-ready", "");
+}
+
+// Inside Suspense so the route has mounted and started its queries.
+// Wait for dependent queries to mount before revealing the page once.
+function InitialContent() {
+  useEffect(() => {
+    let frame = 0;
+    const cache = client.getQueryCache();
+    const pending = () =>
+      client.isFetching({
+        predicate: (query) =>
+          query.state.status === "pending" && query.getObserversCount() > 0,
+      });
+    function finish() {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+      clearTimeout(deadline);
+      showPage();
+    }
+    function check() {
+      cancelAnimationFrame(frame);
+      if (pending()) return;
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          if (!pending()) finish();
+        });
+      });
+    }
+    const unsubscribe = cache.subscribe((event) => {
+      if (
+        event.type === "updated" ||
+        event.type === "observerAdded" ||
+        event.type === "observerRemoved"
+      )
+        check();
+    });
+    // Keep retries and a slow feed from blocking the rest of the site.
+    const deadline = window.setTimeout(finish, 5000);
+    check();
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+      clearTimeout(deadline);
+    };
+  }, []);
+  return null;
+}
+
+if (speedruns || defense) {
+  // The timer and Defense IQ own their DOM and fetch outside React Query.
+  const deadline = window.setTimeout(showPage, 5000);
+  document.addEventListener(
+    "noname:ready",
+    () => {
+      clearTimeout(deadline);
+      showPage();
+    },
+    { once: true },
+  );
+}
+
+createRoot(root).render(
   <QueryClientProvider client={client}>
     <Navigation />
-    <Suspense fallback={<p className={s.wrap}>Loading…</p>}>
-      {speedruns || defense ? null : page === "tracker.html" ? (
+    <Suspense fallback={null}>
+      {speedruns || defense ? null : runner ? (
+        <Runner />
+      ) : page === "tracker.html" ? (
         <Tracker />
       ) : page === "kicked.html" || page === "coolest-dude.html" ? (
         <Club honors={page === "coolest-dude.html"} />
@@ -295,6 +364,7 @@ createRoot(document.getElementById("root")!).render(
       ) : (
         <Home />
       )}
+      {!speedruns && !defense && <InitialContent />}
     </Suspense>
     {speedruns || defense ? (
       createPortal(

@@ -3186,4 +3186,4 @@ async function init() {
   }
 }
 
-init();
+init().finally(() => document.dispatchEvent(new Event("noname:ready")));

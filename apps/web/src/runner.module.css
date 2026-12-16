@@ -1,0 +1,133 @@
+.filters,
+.maps,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.filters input,
+.filters select {
+  background: #151e27;
+  color: white;
+  font: inherit;
+  min-width: 0;
+  border: 1px solid #384654;
+  padding: 11px;
+}
+.stats div,
+.maps a {
+  background: #151e27;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.stats strong,
+.times small {
+  display: block;
+}
+.times td:first-child,
+.times td:last-child {
+  text-align: left;
+}
+.times td:first-child a {
+  font-weight: 650;
+  color: white;
+}
+.times td a:hover,
+.times td:nth-child(4) a {
+  color: var(--accent);
+}
+.times td:nth-child(2) {
+  min-width: 90px;
+}
+.times td:nth-child(3) {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .filters,
+  .maps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .times,
+  .times tbody {
+    display: block;
+  }
+  .times thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .times tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 10px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .times tr td {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .times tr td:nth-child(even) {
+    text-align: right;
+  }
+  .times tr td:first-child {
+    grid-column: 1/-1;
+  }
+  .times tr td:nth-child(2) {
+    text-align: left;
+  }
+  .times tr td:nth-child(3) {
+    text-align: right;
+  }
+  .times tr td:nth-child(4) {
+    text-align: left;
+  }
+  .times tr td:nth-child(n + 5):not(:last-child) {
+    font-size: 13px;
+    text-align: left;
+  }
+  .times tr td:last-child {
+    grid-column: 1/-1;
+    font-size: 13px;
+  }
+  .times td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--soft);
+  }
+}
+
+.career.career {
+  grid-template-columns: minmax(90px, 1fr) minmax(0, 1.45fr) auto;
+  padding-inline: 0;
+}
+.career strong {
+  font-variant-numeric: tabular-nums;
+}
+.career small {
+  display: block;
+}
+.times tr td:nth-child(2),
+.times tr th:nth-child(2) {
+  position: static;
+  background: transparent;
+}
+@media (max-width: 480px) {
+  .career.career {
+    grid-template-columns: 1fr auto;
+    gap: 4px 10px;
+  }
+  .career > span:first-child {
+    grid-column: 1/-1;
+    color: var(--soft);
+    font-size: 13px;
+  }
+  .career small {
+    display: inline;
+  }
+}
