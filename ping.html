@@ -142,7 +142,7 @@ $('#save').onclick=()=>{
 
 // HEAD avoids transferring a file. Cross-origin opaque responses expose
 // completion only, so a reply cannot establish the HTTP status code.
-async function measure(){
+async function measureHead(){
  const url='https://fl-us-ping.vultr.com/favicon.ico?probe='+Date.now()
  const controller=new AbortController()
  const timeout=setTimeout(()=>controller.abort(),4000)
@@ -150,7 +150,7 @@ async function measure(){
  try{
   await fetch(url,{
    method:'HEAD',mode:'no-cors',cache:'no-store',credentials:'omit',
-   referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal
+   referrerPolicy:'no-referrer',signal:controller.signal
   })
   const elapsed=performance.now()-start
   // Prefer network timing to avoid main-thread scheduling delays.
@@ -162,6 +162,38 @@ async function measure(){
  }finally{
   clearTimeout(timeout)
  }
+}
+let useImage=false
+function measureImage(){
+ return new Promise(resolve=>{
+  const icon=new Image()
+  const url='https://fl-us-ping.vultr.com/favicon.ico?image='+Date.now()
+  icon.referrerPolicy='no-referrer'
+  const timeout=setTimeout(()=>finish(null),4000)
+  function finish(value){
+   clearTimeout(timeout)
+   icon.onload=icon.onerror=null
+   if(value===null) icon.removeAttribute('src')
+   resolve(value)
+  }
+  icon.onerror=()=>finish(null)
+  icon.onload=()=>{
+   const elapsed=performance.now()-start
+   const entry=performance.getEntriesByName(url,'resource').at(-1)
+   finish(Math.round((entry?.duration||elapsed)*10)/10)
+  }
+  const start=performance.now()
+  icon.src=url
+ })
+}
+async function measure(){
+ if(useImage)return measureImage()
+ const value=await measureHead()
+ if(value!==null)return value
+ // Time the fallback independently so a blocked fetch cannot inflate latency.
+ const fallback=await measureImage()
+ if(fallback!==null)useImage=true
+ return fallback
 }
 let generation=0,timer
 async function poll(id,warmup,burst=8){
