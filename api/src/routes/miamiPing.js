@@ -66,7 +66,7 @@ function createMiamiPingRouter(db) {
 
   router.post("/", express.json({ limit: "2kb" }), (req, res) => {
     const { key, nickname, samples } = req.body || {};
-    const cities = ["mia", "mex", "sao"];
+    const cities = ["mia", "mex", "sao", "scl"];
     if (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key) ||
         typeof nickname !== "string" || !nickname.trim() || nickname.length > 24 ||
         /[\p{Cc}\p{Cf}]/u.test(nickname) ||

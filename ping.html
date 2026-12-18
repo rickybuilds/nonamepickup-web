@@ -55,11 +55,11 @@ th:first-child,td:first-child{text-align:left}
 td:first-child{font-weight:600;unicode-bidi:plaintext}
 td.fastest{color:#56e2b0}
 button:disabled{cursor:default}
-#cities{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px}
+#cities{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px}
 #cities button{padding:7px 2px;font-size:clamp(12px,2vw,14px);border:1px solid #253956}
 #cities span{display:inline-block;margin-left:8px;font-variant-numeric:tabular-nums}
 #cities [aria-pressed=true]{border-color:#4da6ff}
-@media(max-width:570px){#cities span{display:block;margin:3px 0 0}}
+@media(max-width:570px){#cities{grid-template-columns:repeat(2,1fr)}#cities span{display:block;margin:3px 0 0}}
 </style>
 <header><div><a href="/">NN // TFC</a></div><span id="status">Connecting</span></header>
 <section><div><h1>Vultr ping</h1><code id="host">fl-us-ping.vultr.com</code></div><div class="actions"><button id="save" disabled>↓ &nbsp; Export CSV</button><button id="share" disabled>Share results</button></div></section>
@@ -84,20 +84,21 @@ button:disabled{cursor:default}
 </div>
 <p>City columns show medians. <span id="detail"></span></p><div class="results">
  <table aria-label="Vultr HTTPS results">
- <thead><tr><th>Nickname</th><th>Miami</th><th>Mexico City</th><th>São Paulo</th><th>Best</th><th>Jitter</th><th>Replies</th><th>Updated</th></tr></thead>
+ <thead><tr><th>Nickname</th><th>Miami</th><th>Mexico City</th><th>São Paulo</th><th>Santiago</th><th>Best</th><th>Jitter</th><th>Replies</th><th>Updated</th></tr></thead>
  <tbody id="players"></tbody>
  </table>
 </div>
 <p id="notice" role="status">Loading results…</p>
 <p>Best shows the fastest HTTPS response in the selected range. Median shows a typical response. Jitter measures the average change between consecutive replies.</p>
-<p>Your browser contacts all three cities directly while this tab is visible. HTTPS includes server processing, so CMD ping can be lower. Failed requests can include browser blocks. The local chart clears on reload.</p>
+<p>Your browser contacts all four cities directly while this tab is visible. HTTPS includes server processing, so CMD ping can be lower. Failed requests can include browser blocks. The local chart clears on reload.</p>
 <script>
 const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d')
 const endpoint='/api/miami-ping',nickname=$('#nickname'),progressLabel=$('#progress')
 const cities=[
  {id:'mia',name:'Miami',host:'fl-us-ping.vultr.com'},
  {id:'mex',name:'Mexico City',host:'mex-mx-ping.vultr.com'},
- {id:'sao',name:'São Paulo',host:'sao-br-ping.vultr.com'}
+ {id:'sao',name:'São Paulo',host:'sao-br-ping.vultr.com'},
+ {id:'scl',name:'Santiago',host:'scl-cl-ping.vultr.com'}
 ]
 let selected=cities[0],board=[]
 for(const city of cities){
@@ -175,7 +176,7 @@ function startRun(){
  }catch{
   document.querySelector("#player + p").textContent='Browser storage unavailable. This run will be public, but your nickname may not be remembered.'
  }
- run={nickname:name,key,samples:{mia:[],mex:[],sao:[]}}
+ run={nickname:name,key,samples:Object.fromEntries(cities.map(city=>[city.id,[]]))}
  nickname.value=name
  nickname.disabled=true
  $('#publish').disabled=true
