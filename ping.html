@@ -138,7 +138,7 @@ function startRun(){
   localStorage.setItem(keySlot,key)
   localStorage.setItem(nameSlot,name)
  }catch{
-  #player + p.textContent='Browser storage unavailable. This run will be public, but your nickname may not be remembered.'
+  document.querySelector("#player + p").textContent='Browser storage unavailable. This run will be public, but your nickname may not be remembered.'
  }
  run={nickname:name,key,samples:[]}
  nickname.value=name
