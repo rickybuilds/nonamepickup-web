@@ -12,17 +12,21 @@ function createMiamiPingRouter(db) {
     );
     CREATE INDEX IF NOT EXISTS miami_ping_recent ON miami_ping_results(updated DESC);
   `);
+  // Existing rows were all collected in batches of 30.
+  if (!db.prepare("PRAGMA table_info(miami_ping_results)").all().some(col => col.name === "attempts")) {
+    db.exec("ALTER TABLE miami_ping_results ADD COLUMN attempts INTEGER NOT NULL DEFAULT 30");
+  }
   const list = db.prepare(`
-    SELECT nickname, best, median, jitter, replies, updated FROM miami_ping_results
+    SELECT nickname, best, median, jitter, replies, attempts, updated FROM miami_ping_results
     ORDER BY updated DESC, owner LIMIT 51 OFFSET ?
   `);
   const save = db.prepare(`
-    INSERT INTO miami_ping_results(owner,nickname,best,median,jitter,replies,updated)
-    VALUES (@owner,@nickname,@best,@median,@jitter,@replies,@updated)
+    INSERT INTO miami_ping_results(owner,nickname,best,median,jitter,replies,attempts,updated)
+    VALUES (@owner,@nickname,@best,@median,@jitter,@replies,@attempts,@updated)
     ON CONFLICT(owner) DO UPDATE SET nickname=excluded.nickname, best=excluded.best,
-      median=excluded.median, jitter=excluded.jitter, replies=excluded.replies,
+      median=excluded.median, jitter=excluded.jitter, replies=excluded.replies, attempts=excluded.attempts,
       updated=excluded.updated
-    WHERE excluded.updated - miami_ping_results.updated >= 10000
+    WHERE excluded.updated - miami_ping_results.updated >= 8000
   `);
 
   router.get("/", (req, res) => {
@@ -37,7 +41,7 @@ function createMiamiPingRouter(db) {
     if (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key) ||
         typeof nickname !== "string" || !nickname.trim() || nickname.length > 24 ||
         /[\p{Cc}\p{Cf}]/u.test(nickname) ||
-        !Array.isArray(samples) || samples.length !== 30 ||
+        !Array.isArray(samples) || samples.length !== 10 ||
         !samples.every(v => v === null || (Number.isFinite(v) && v >= 0 && v <= 10000))) {
       return res.sendStatus(400);
     }
@@ -53,7 +57,7 @@ function createMiamiPingRouter(db) {
     const middle = Math.floor(values.length / 2);
     const result = save.run({
       owner: createHash("sha256").update(key).digest("hex"),
-      nickname: nickname.trim(), best: values[0], replies: values.length,
+      nickname: nickname.trim(), best: values[0], replies: values.length, attempts: samples.length,
       median: (values[middle] + values[Math.floor((values.length-1)/2)]) / 2,
       jitter: pairs ? delta / pairs : null, updated: Date.now()
     });

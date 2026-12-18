@@ -67,12 +67,12 @@ button:disabled{cursor:default}
  <button type="button" id="forget" hidden>Stop &amp; forget</button>
  <span id="progress" role="status"></span>
 </form>
-<p>Publish your nickname and results after 30 attempts. This browser remembers you and updates your public row on each visit. Forgetting stops future updates.</p>
+<p>Publish your nickname and results after 10 attempts. This browser remembers you and updates your public row on each visit. Forgetting stops future updates.</p>
 <main><nav><div><small>Best HTTPS latency</small><article><strong id="now">—</strong><span>ms</span></article></div>
 <div id="ranges"><button value="60">1m</button><button value="300">5m</button><button value="3600">1h</button><button value="86400">24h</button></div></nav>
 <canvas aria-label="Latency in milliseconds over time. Red marks indicate missed replies."></canvas>
 <aside></aside></main>
-<footer><span id="count"></span><span>HTTPS · Every 2s after warm-up</span></footer>
+<footer><span id="count"></span><span>HTTPS · 1s during collection · 2s after</span></footer>
 <div class="boardHead">
  <h2>Community results</h2>
  <div><button id="prev" disabled>Previous</button><button id="refresh">Refresh</button><button id="next" disabled>Next</button></div>
@@ -104,7 +104,7 @@ async function loadBoard(target=page){
   for(const player of data.rows){
    const row=body.insertRow()
    for(const value of [player.nickname,ms(player.best),ms(player.median),ms(player.jitter),
-    player.replies+'/30',new Date(player.updated).toLocaleString()]){
+    player.replies+'/'+(player.attempts??30),new Date(player.updated).toLocaleString()]){
     row.insertCell().textContent=value
    }
   }
@@ -145,7 +145,7 @@ function startRun(){
  nickname.disabled=true
  $('#publish').disabled=true
  $('#forget').hidden=false
- progressLabel.textContent='Collecting 0/30'
+ progressLabel.textContent='Collecting 0/10'
 }
 function finishRun(message,label){
  nickname.disabled=false
@@ -163,17 +163,17 @@ async function sendRun(batch){
   if(run!==batch)return
   if(response.status!==204)throw Error()
   run=null
-  finishRun('Published · 30/30','Run again')
+  finishRun('Published · 10/10','Run again')
   loadBoard(0)
  }catch{
   if(run===batch)finishRun('Save failed. Retry to keep these readings.','Retry save')
  }
 }
 function collect(value){
- if(!run||run.samples.length>=30)return
+ if(!run||run.samples.length>=10)return
  run.samples.push(value)
- progressLabel.textContent='Collecting '+run.samples.length+'/30'
- if(run.samples.length===30){
+ progressLabel.textContent='Collecting '+run.samples.length+'/10'
+ if(run.samples.length===10){
   if(run.samples.some(v=>v!==null))sendRun(run)
   else{
    run=null
@@ -183,7 +183,7 @@ function collect(value){
 }
 $('#player').onsubmit=e=>{
  e.preventDefault()
- if(run?.samples.length===30&&nickname.value.trim()===run.nickname)sendRun(run)
+ if(run?.samples.length===10&&nickname.value.trim()===run.nickname)sendRun(run)
  else startRun()
 }
 $('#forget').onclick=()=>{
@@ -354,7 +354,7 @@ async function poll(id,warmup,burst=8){
   online=true
   draw()
  }
- const interval=burst&&value!==null?450:2000
+ const interval=run && run.samples.length < 10 ? 1000 : (burst&&value!==null?450:2000)
  timer=setTimeout(()=>poll(id,false,Math.max(0,burst-1)),Math.max(0,interval-(performance.now()-start)))
 }
 function resume(){
