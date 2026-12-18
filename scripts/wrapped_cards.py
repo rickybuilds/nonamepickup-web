@@ -1,11 +1,9 @@
-"""Render one share image at a time. Run only on completed, staged archives."""
+"""Render one share image at a time. Used by the private API and offline archive CLI."""
 
 import json, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-root = Path(sys.argv[1])
-font = sys.argv[2]
 ink = "#0c1015"
 white = "#fff3d6"
 hot = "#ff8784"
@@ -13,113 +11,115 @@ blue = "#4071aa"
 gold = "#ff9e51"
 
 
-def label(x, y, value, size, color=white, width=930):
-    while True:
-        face = ImageFont.truetype(font, size)
-        if face.getlength(value) <= width or size <= 12:
-            break
-        size -= 2
-    draw.text((x, y), value, font=face, fill=color, anchor="lt")
+def render_card(p, year, pid, font):
+    def label(x, y, value, size, color=white, width=930):
+        while True:
+            face = ImageFont.truetype(font, size)
+            if face.getlength(value) <= width or size <= 12:
+                break
+            size -= 2
+        draw.text((x, y), value, font=face, fill=color, anchor="lt")
 
-
-def tower(x, y, color):
-    draw.rectangle((x + 85, y - 170, x + 93, y), fill=white)
-    draw.polygon(
-        [
-            (x + 93, y - 170),
-            (x + 228, y - 148),
-            (x + 198, y - 115),
-            (x + 228, y - 83),
-            (x + 93, y - 102),
-        ],
-        color,
-        outline=ink,
-        width=6,
-    )
-    draw.rectangle((x, y, x + 260, 1050), fill=ink)
-    draw.polygon(
-        [(x + 260, y), (x + 333, y + 46), (x + 333, 1050), (x + 260, 1050)], "#303046"
-    )
-    draw.rectangle((x, y + 24, x + 260, y + 55), color)
-    for j in range(4):
-        draw.rectangle((x + 14 + j * 62, y + 82, x + 53 + j * 62, y + 107), gold)
-
-
-years = []
-for folder in sorted(root.glob("[0-9][0-9][0-9][0-9]"), reverse=True):
-    if not (folder / "community.json").exists():
-        continue
-    years.append(folder.name)
-    if len(sys.argv) > 3 and folder.name != sys.argv[3]:
-        continue
-    for f in folder.glob("*.json"):
-        p = json.loads(f.read_text(encoding="utf8"))
-        s = p["stats"]
-        period = p["period"]
-        image = Image.new("RGB", (1080, 1350), ink)
-        draw = ImageDraw.Draw(image)
-        draw.rectangle((0, 418, 1080, 950), blue)
-        draw.ellipse((275, 471, 825, 1021), gold)
-        for y in range(670, 940, 30):
-            draw.rectangle((0, y, 1080, y + int((y - 600) / 19)), blue)
-        tower(-45, 670, hot)
-        tower(756, 619, blue)
-        draw.polygon([(0, 830), (540, 945), (1080, 821), (1080, 1030), (0, 1030)], ink)
-        label(68, 60, "NN  //  TFC     +     NONAME PUGS", 40, gold)
-        label(68, 155, p["name"].upper(), 151)
-        main = (
-            max(p["classes"], key=p["classes"].get) if s.get("defenseSeconds") else None
+    def tower(x, y, color):
+        draw.rectangle((x + 85, y - 170, x + 93, y), fill=white)
+        draw.polygon(
+            [
+                (x + 93, y - 170),
+                (x + 228, y - 148),
+                (x + 198, y - 115),
+                (x + 228, y - 83),
+                (x + 93, y - 102),
+            ],
+            color,
+            outline=ink,
+            width=6,
         )
-        attack = p.get("attack", {}).get("title")
-        if p.get("attackStyles"):
-            attack = max(p["attackStyles"], key=p["attackStyles"].get)
-        if attack:
-            label(68, 304, "OFFENSE   //   " + attack.upper(), 42, hot)
-            if main:
-                label(68, 359, "DEFENSE   //   " + main.upper(), 38, gold)
-        else:
-            label(68, 331, p["title"].upper(), 54, hot)
-        label(331, 577, folder.name, 164, ink, 428)
-        label(343, 750, "WRAPPED", 75, ink, 395)
-        for i, (k, title) in enumerate(
-            [("games", "PICKUPS"), ("kills", "KILLS"), ("flag_captures", "CAPS")]
-        ):
-            label(
-                68 + 330 * i, 1000, format(s[k], ",") if k in s else "—", 86, white, 293
-            )
-            label(68 + 330 * i, 1112, title, 36, gold)
-        rival = p["social"].get("rivalry")
-        if rival:
-            label(
-                68,
-                1186,
-                f"RIVAL   //   {rival[0]}   •   {rival[1]:,} KILLS TRADED",
-                34,
-                hot,
-            )
-        elif s.get("players"):
-            label(
-                68,
-                1186,
-                f"{s['players']} PLAYERS   //   {s['conc_jumps']:,} CONC JUMPS",
-                34,
-                hot,
-            )
-        through = period.get("through", period["lastMatch"])[:10]
+        draw.rectangle((x, y, x + 260, 1050), fill=ink)
+        draw.polygon(
+            [(x + 260, y), (x + 333, y + 46), (x + 333, 1050), (x + 260, 1050)],
+            "#303046",
+        )
+        draw.rectangle((x, y + 24, x + 260, y + 55), color)
+        for j in range(4):
+            draw.rectangle((x + 14 + j * 62, y + 82, x + 53 + j * 62, y + 107), gold)
+
+    s = p["stats"]
+    period = p["period"]
+    image = Image.new("RGB", (1080, 1350), ink)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 418, 1080, 950), blue)
+    draw.ellipse((275, 471, 825, 1021), gold)
+    for y in range(670, 940, 30):
+        draw.rectangle((0, y, 1080, y + int((y - 600) / 19)), blue)
+    tower(-45, 670, hot)
+    tower(756, 619, blue)
+    draw.polygon([(0, 830), (540, 945), (1080, 821), (1080, 1030), (0, 1030)], ink)
+    label(68, 60, "NN  //  TFC     +     NONAME PUGS", 40, gold)
+    label(68, 155, p["name"].upper(), 151)
+    main = max(p["classes"], key=p["classes"].get) if s.get("defenseSeconds") else None
+    attack = p.get("attack", {}).get("title")
+    if p.get("attackStyles"):
+        attack = max(p["attackStyles"], key=p["attackStyles"].get)
+    if attack:
+        label(68, 304, "OFFENSE   //   " + attack.upper(), 42, hot)
+        if main:
+            label(68, 359, "DEFENSE   //   " + main.upper(), 38, gold)
+    else:
+        label(68, 331, p["title"].upper(), 54, hot)
+    label(331, 577, str(year), 164, ink, 428)
+    label(343, 750, "WRAPPED", 75, ink, 395)
+    for i, (k, title) in enumerate(
+        [("games", "PICKUPS"), ("kills", "KILLS"), ("flag_captures", "CAPS")]
+    ):
+        label(68 + 330 * i, 1000, format(s[k], ",") if k in s else "—", 86, white, 293)
+        label(68 + 330 * i, 1112, title, 36, gold)
+    rival = p["social"].get("rivalry")
+    if rival:
         label(
             68,
-            1264,
-            f"{period['start']}  /  THROUGH {through}    •    RECORDED TOTALS",
-            30,
+            1186,
+            f"RIVAL   //   {rival[0]}   •   {rival[1]:,} KILLS TRADED",
+            34,
+            hot,
         )
+    elif s.get("players"):
         label(
             68,
-            1310,
-            f"nonamepickup.servehalflife.com/v3/wrapped.html?year={folder.name}&id={f.stem}",
-            24,
-            gold,
+            1186,
+            f"{s['players']} PLAYERS   //   {s['conc_jumps']:,} CONC JUMPS",
+            34,
+            hot,
         )
-        image.save(f.with_suffix(".png"))
-if not years:
-    raise SystemExit("No generated archives")
-(root / "years.json").write_text(json.dumps(years))
+    through = period.get("through", period["lastMatch"])[:10]
+    label(
+        68,
+        1264,
+        f"{period['start']}  /  THROUGH {through}    •    RECORDED TOTALS",
+        30,
+    )
+    label(
+        68,
+        1310,
+        f"nonamepickup.servehalflife.com/v3/wrapped.html?year={str(year)}&id={pid}",
+        24,
+        gold,
+    )
+    return image
+
+
+if __name__ == "__main__":
+    root = Path(sys.argv[1])
+    font = sys.argv[2]
+    years = []
+    for folder in sorted(root.glob("[0-9][0-9][0-9][0-9]"), reverse=True):
+        if not (folder / "community.json").exists():
+            continue
+        years.append(folder.name)
+        if len(sys.argv) > 3 and folder.name != sys.argv[3]:
+            continue
+        for f in folder.glob("*.json"):
+            p = json.loads(f.read_text(encoding="utf8"))
+            render_card(p, folder.name, f.stem, font).save(f.with_suffix(".png"))
+    if not years:
+        raise SystemExit("No generated archives")
+    (root / "years.json").write_text(json.dumps(years))

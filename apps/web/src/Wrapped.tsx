@@ -44,10 +44,11 @@ export default function Wrapped() {
   const { data, isPending, isError } = useQuery({
     queryKey: ["wrapped", year, id],
     enabled: active,
+    refetchInterval: years.data?.preview ? 45000 : false,
     retry: false,
     gcTime: 0,
     queryFn: ({ signal }) =>
-      readWrapped<{ data: Recap }>(path + ".json", signal),
+      readWrapped<{ data: Recap; version?: string }>(path + ".json", signal),
   });
   const loading = enabled && (years.isPending || (active && isPending));
   return (
@@ -99,7 +100,7 @@ export default function Wrapped() {
         <Player
           key={String(data.data.elo.length > 0)}
           recap={data.data}
-          card={path + ".png"}
+          card={path + ".png" + (data.version ? "?v=" + data.version : "")}
           preview={!!years.data?.preview}
         />
       ) : (
@@ -153,7 +154,9 @@ function Player({
   preview: boolean;
 }) {
   const { slides, period } = useMemo(() => story(recap, community), [recap]);
-  const [i, set] = useState(0);
+  const [position, set] = useState(0);
+  const i = Math.min(position, slides.length - 1);
+  if (position !== i) set(i);
   const [playing, play] = useState(
     () => !matchMedia("(prefers-reduced-motion: reduce)").matches,
   );

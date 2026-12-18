@@ -1,4 +1,4 @@
-"""Offline, single-process build from a consistent SQLite backup."""
+"""Build yearly recaps in one consistent SQLite read transaction."""
 
 import argparse, json, sqlite3, tempfile
 from collections import Counter, defaultdict
@@ -23,7 +23,10 @@ parser.add_argument(
 )
 parser.add_argument("--zone", default="America/New_York")
 parser.add_argument("--minimum", type=int, default=10)
+parser.add_argument("--live", action="store_true")
 args = parser.parse_args()
+if args.live and (args.side_games or args.as_of is None):
+    parser.error("Live builds require --as-of and exclude side games")
 year, minimum = args.year, args.minimum
 zone = ZoneInfo(args.zone)
 start = date.fromisoformat(args.start or f"{year}-01-01")
@@ -56,6 +59,8 @@ for steam, pid in sql(
 
 
 def owner(key):
+    if cache:
+        cache.dependencies.add(key)
     ids = links.get(key)
     return next(iter(ids)) if ids and len(ids) == 1 else None
 
@@ -118,6 +123,8 @@ matches = list(
         (lo, hi),
     )
 )
+if not matches and args.live:
+    raise SystemExit(0)
 if not matches:
     raise SystemExit("No completed pickups")
 tables = {r[0] for r in sql("select name from sqlite_master where type='table'")}
@@ -128,86 +135,43 @@ for m in matches:
 canonical = defaultdict(set)
 for mid, key in sql("select match_id,mvp_player_key from canonical_match_mvps"):
     canonical[mid].add(key)
+cache = None
+if args.live:
+    from wrapped_cache import Cache
+
+    cache = Cache(
+        args,
+        sql,
+        matches,
+        tables,
+        names,
+        hidden,
+        links,
+        canonical,
+        hi == int(datetime(year + 1, 1, 1, tzinfo=zone).timestamp()),
+    )
 weapons = dict(
     sql(
         """select weapon,replace(weapon_name,'-',' ') from match_player_weapons
     where weapon_name is not null group by weapon having count(distinct replace(weapon_name,'-',' '))=1"""
     )
 )
-for m in matches:
-    mid, arena = m["match_id"], m["map_name"]
-    dt = datetime.fromtimestamp(m["created_at"], zone)
-    day, month = dt.date().isoformat(), dt.strftime("%B")
-    teams = {t: json.loads(m[t + "_ids"]) for t in ("blue", "red")}
-    roster = {str(i): t for t, ids in teams.items() for i in ids}
-    winner = m["winner"].lower()
-    changes = {
-        r["player_id"]: r
-        for r in sql("select * from rating_changes where match_id=?", (mid,))
-    }
-    score = m["score_blue"], m["score_red"]
-    for pid, team in [("community", None), *roster.items()]:
-        p = people[pid]
-        s = p["stats"]
-        mp = p["maps"][arena]
-        s["games"] += 1
-        mp["games"] += 1
-        half = "early" if dt.month <= 6 else "late"
-        mp[half] += 1
-        mp[half + "Wins"] += int(team == winner)
-        mp["mates"] = mp.get("mates", set()) | {
-            i for i, t in roster.items() if t == team and i != pid
-        }
-        for k, v in [
-            ("days", day),
-            ("months", month),
-            ("hours", dt.hour),
-            ("weekdays", dt.strftime("%A")),
-        ]:
-            p[k][v] += 1
-        p.setdefault("first", [day, mid])
-        p["last"] = [day, mid]
-        result = (
-            "ties"
-            if winner == "tie"
-            else ("wins" if team == winner else "losses") if team else winner
-        )
-        s[result] += 1
-        mp[result] += 1
-        if None not in score:
-            margin = abs(score[0] - score[1])
-            record(p, "highest total score", sum(score))
-            if result == "wins" or (team is None and margin):
-                record(p, "blowout", margin)
-                record(p, "closest win", margin, True)
-                record(p, "winning score", max(score))
-                if m["avg_blue"] and m["avg_red"]:
-                    gap = (m["avg_red"] - m["avg_blue"]) * (
-                        1 if winner == "blue" else -1
-                    )
-                    if gap > 0:
-                        record(p, "upset", round(gap))
-        if not team:
-            continue
-        for k in ("wins", "losses"):
-            s[k + "Run"] = s[k + "Run"] + 1 if result == k else 0
-            s[k + "Streak"] = max(s[k + "Streak"], s[k + "Run"])
-        c = changes.get(pid)
-        if c and pid not in hidden:
-            delta = c["delta"]
-            p["elo"].append([day, c["before"], c["after"], mid])
-            p["monthlyElo"][month] += delta
-            mp["elo"] += delta
-            record(p, "gain", delta)
-            record(p, "drop", delta, True)
-        for other, t in roster.items():
-            if other == pid:
-                continue
-            pair = p["withTeam" if team == t else "against"][other]
-            pair["games"] += 1
-            pair[result] += 1
-            if c and pid not in hidden:
-                pair["elo"] += delta
+if cache:
+    cache.base += repr(sorted(weapons.items(), key=str))
+
+
+def match_summary():
+    people = defaultdict(profile)
+
+    def both(pid):
+        yield people["community"]
+        if pid and pid != "community":
+            yield people[pid]
+
+    def count(pid, k, n=1):
+        for p in both(pid):
+            p["stats"][k] += n
+
     found = set()
 
     def rows(table):
@@ -372,6 +336,103 @@ for m in matches:
                     people[b]["deniers"][a] += 1
         elif tk and a in roster and b in roster and a != b:
             people[a]["friendly"][b] += 1
+
+    return sorted(found), {
+        pid: {k: v for k, v in data.items() if v} for pid, data in people.items()
+    }
+
+
+for m in matches:
+    mid, arena = m["match_id"], m["map_name"]
+    dt = datetime.fromtimestamp(m["created_at"], zone)
+    day, month = dt.date().isoformat(), dt.strftime("%B")
+    teams = {t: json.loads(m[t + "_ids"]) for t in ("blue", "red")}
+    roster = {str(i): t for t, ids in teams.items() for i in ids}
+    winner = m["winner"].lower()
+    changes = {
+        r["player_id"]: r
+        for r in sql("select * from rating_changes where match_id=?", (mid,))
+    }
+    score = m["score_blue"], m["score_red"]
+    for pid, team in [("community", None), *roster.items()]:
+        p = people[pid]
+        s = p["stats"]
+        mp = p["maps"][arena]
+        s["games"] += 1
+        mp["games"] += 1
+        half = "early" if dt.month <= 6 else "late"
+        mp[half] += 1
+        mp[half + "Wins"] += int(team == winner)
+        mp["mates"] = mp.get("mates", set()) | {
+            i for i, t in roster.items() if t == team and i != pid
+        }
+        for k, v in [
+            ("days", day),
+            ("months", month),
+            ("hours", dt.hour),
+            ("weekdays", dt.strftime("%A")),
+        ]:
+            p[k][v] += 1
+        p.setdefault("first", [day, mid])
+        p["last"] = [day, mid]
+        result = (
+            "ties"
+            if winner == "tie"
+            else ("wins" if team == winner else "losses") if team else winner
+        )
+        s[result] += 1
+        mp[result] += 1
+        if None not in score:
+            margin = abs(score[0] - score[1])
+            record(p, "highest total score", sum(score))
+            if result == "wins" or (team is None and margin):
+                record(p, "blowout", margin)
+                record(p, "closest win", margin, True)
+                record(p, "winning score", max(score))
+                if m["avg_blue"] and m["avg_red"]:
+                    gap = (m["avg_red"] - m["avg_blue"]) * (
+                        1 if winner == "blue" else -1
+                    )
+                    if gap > 0:
+                        record(p, "upset", round(gap))
+        if not team:
+            continue
+        for k in ("wins", "losses"):
+            s[k + "Run"] = s[k + "Run"] + 1 if result == k else 0
+            s[k + "Streak"] = max(s[k + "Streak"], s[k + "Run"])
+        c = changes.get(pid)
+        if c and pid not in hidden:
+            delta = c["delta"]
+            p["elo"].append([day, c["before"], c["after"], mid])
+            p["monthlyElo"][month] += delta
+            mp["elo"] += delta
+            record(p, "gain", delta)
+            record(p, "drop", delta, True)
+        for other, t in roster.items():
+            if other == pid:
+                continue
+            pair = p["withTeam" if team == t else "against"][other]
+            pair["games"] += 1
+            pair[result] += 1
+            if c and pid not in hidden:
+                pair["elo"] += delta
+    found, contributions = cache.get(mid, match_summary) if cache else match_summary()
+    found = set(found)
+    for who, groups in contributions.items():
+        if who not in people:
+            continue
+        target = people[who]
+        for group, values in groups.items():
+            if group == "records":
+                for key, value in values.items():
+                    record(target, key, value[0], key == "early cap")
+            elif group in ("maps", "classMonths", "classMaps"):
+                for key, counts in values.items():
+                    target[group][key].update(counts)
+            elif group != "replay":
+                target.setdefault(group, Counter()).update(values)
+        if "replay" in groups and target["records"]["carry distance"][1] == mid:
+            target["replay"] = groups["replay"]
     if changes:
         found.add("ratings")
     coverage.update(found)
@@ -675,6 +736,11 @@ for pid, p in people.items():
     (out / (pid + ".json")).write_text(
         json.dumps(p, ensure_ascii=False, sort_keys=True), encoding="utf8"
     )
+db.close()
+if cache:
+    cache.publish(out, meta)
+    staging.cleanup()
+    raise SystemExit(0)
 # Publish into the offline build directory only after every profile validates.
 for f in out.glob("*.json"):
     f.replace(destination / f.name)

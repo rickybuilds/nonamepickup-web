@@ -19,7 +19,7 @@ function hasReviewed() {
     return false;
   }
 }
-// Only the password-protected static review build uses browser credentials.
+// Only the password-protected review build uses browser credentials.
 // Public V3 feeds continue to omit credentials.
 
 export const archiveRoot = privateBuild
@@ -54,6 +54,7 @@ export function useYears(id: string) {
     enabled,
     meta: { secondary: true },
     staleTime: 60000,
+    refetchInterval: privateBuild ? 60000 : false,
     retry: false,
     queryFn: ({ signal }) =>
       readWrapped<{ years: string[]; preview: boolean }>(
