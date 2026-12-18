@@ -1,9 +1,7 @@
-// Run after building V3 with --base=/v3/wrapped-preview/ and VITE_WRAPPED=true.
-// Use a fresh private output directory. Never publish this through the V3 publisher.
+// Build the private data only. V3 itself uses the existing publisher.
 import { DatabaseSync } from "node:sqlite";
-import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import routes from "../api/src/routes/wrapped.js";
 
 const [archive, snapshot, output] = process.argv.slice(2);
@@ -13,19 +11,12 @@ if (!archive || !snapshot || !output)
   );
 const directory = resolve(archive);
 const dest = resolve(output);
-const dist = fileURLToPath(new URL("../apps/web/dist-v3/", import.meta.url));
-if (
-  !(await readFile(join(dist, "wrapped.html"), "utf8")).includes(
-    "/v3/wrapped-preview/assets/",
-  )
-)
-  throw Error("Build the private review base first");
 const db = new DatabaseSync(resolve(snapshot), { readOnly: true });
 const serve = routes.wrapped({ db, directory, preview: true });
 const years = JSON.parse(await readFile(join(directory, "years.json"), "utf8"));
 const ids = new Set();
 await mkdir(dest, { mode: 0o750 });
-await cp(dist, dest, { recursive: true });
+
 const root = join(dest, "recaps");
 await mkdir(join(root, "years"), { recursive: true });
 async function render(url, file) {

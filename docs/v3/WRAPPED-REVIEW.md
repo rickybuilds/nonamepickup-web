@@ -1,26 +1,38 @@
-# Review Wrapped on the existing V3 host
+# Password-protect Wrapped on the existing V3 website
 
-This optional preview uses a private subdirectory at /v3/wrapped-preview/ and the existing HTTPS site. It leaves public V3 HTML, API and Discord services alone. Use a trusted server with Nginx and a dedicated password. All reviewers can access all included recaps. The data reflects the snapshot's preferences, so regenerate or remove the preview if privacy choices change. The archive contains readable private files. Keep it outside all public document roots and out of Git.
+Use the existing V3 checkout and /v3/ publisher. There is one frontend. Only /v3/wrapped.html and /v3/wrapped-data/ require authentication. Visiting the protected page and signing in reveals the launch banner, archive and player links in the same browser tab. The session hint controls discoverability only. Nginx checks every file. No password goes in Git, JS, a query string or Vite settings.
 
-## Prepare offline
+## Prerequisites before an approved update
 
-Use a private, fresh checkout with Node 24 or later and the archive described in WRAPPED.md. Build only on a workstation. From apps/web run npm ci and then the following in Bash.
+- The existing publisher requires the V3 read-only match API. The candidate branch feature/v3-match-preview-api contains api/src/routes/matches.js and api/src/lib/matchArchive.js on the main baseline. Review and release this API change separately through the normal API deployment process. Leave the web root on main. The preview route skips MVP persistence and the archive exposes previewMatch=true. No bot restart or schema migration is required by these two files. Verify both the list flag and a known completed match at /api/match/ID/preview. No fallback to the older GET.
+- Prepare the private data archive offline. From a full review branch checkout run the following with Node 24 or newer and an existing generated archive as described in WRAPPED.md.
 
-    VITE_WRAPPED=true npm run build -- --base=/v3/wrapped-preview/ --outDir=dist-v3
-    cd ../..
-    node scripts/package-wrapped-review.mjs /private/archive /private/elo.db /private/bundle/site
+    node scripts/package-wrapped-review.mjs /private/archive /private/elo.db /private/bundle
     cp scripts/stage-wrapped-review.sh deploy/nginx/wrapped-review.conf /private/bundle/
-    tar -C /private/bundle -czf /private/wrapped-v3-private.tgz .
+    tar -C /private/bundle -czf /private/wrapped-only.tgz .
 
-Do not use publish-v3.sh for this build. The private build uses same-origin HTTP authentication only for its own static review path. The standard V3 API requests still omit credentials. The match report requires the read-only preview API and may remain unavailable until the planned API upgrade. Do not fall back to a legacy write-capable GET.
+The data reflects the snapshot's privacy preferences. Regenerate if they change. Keep the archive outside all public roots. A reviewer can read all included recaps. No database or website build belongs in this package.
 
-## Install only after approval
+## One-time setup on the webserver after approval
 
-1. Upload the private archive by SSH to /root. Use a fresh root-only extraction directory. On Debian or Ubuntu install apache2-utils if htpasswd is missing. Inspect nginx -T to identify the worker group, the active TLS virtual host, any competing location rules and inherited cache or security settings. Back up that configuration outside the included Nginx directories.
-2. From the extracted folder run bash stage-wrapped-review.sh www-data as root, substituting the actual worker group. The installer refuses existing targets. Set a unique password for ricky at the prompt. This step stages files outside the public directory and does not reload the server.
-3. Inside only the nonamepickup.servehalflife.com HTTPS server block, add the following line. Exclude this prefix from any CDN cache. Retain the site's own required security headers when merging the snippet.
+1. Transfer wrapped-only.tgz via SSH into /root. Inspect nginx -T for the active HTTPS host, worker group, competing rules and security headers. Back up the active config outside included directories. Install apache2-utils if htpasswd is missing on Debian or Ubuntu. Extract into a fresh private directory.
+
+    mkdir -m 700 /root/wrapped-only
+    tar -xzf /root/wrapped-only.tgz -C /root/wrapped-only
+    cd /root/wrapped-only
+    bash stage-wrapped-review.sh www-data
+
+2. Substitute the actual worker group if different. Set a unique password for ricky at the prompt. The script stages only the data and authentication files and refuses to overwrite an existing installation. Add this line inside the correct TLS server block, preserving any required security headers. Bypass CDN caching on both protected paths.
 
     include /etc/nginx/snippets/noname-wrapped-review.conf;
 
-4. Run nginx -t before reloading. After approval run systemctl reload nginx. Verify unauthenticated GET requests to /v3/wrapped-preview/, /v3/wrapped-preview/wrapped.html, /v3/wrapped-preview/recaps/2026/community.json and /v3/wrapped-preview/recaps/2026/community.png all receive 401. Confirm the ordinary /v3/ homepage stays public. If any review content is visible without authentication, remove the include and validate and reload immediately.
-5. Use a private browser window to sign in. Close the window when done. Before launch, remove the include, validate and reload Nginx, and retire the private files and credentials. Use WRAPPED.md for the separately approved public launch.
+3. Validate with nginx -t before systemctl reload nginx. Check that unauthenticated requests to wrapped.html and the private JSON and PNG URLs receive a Basic 401. Verify that /v3/ and normal profiles remain public. Never enable the preview flag before installing protection.
+4. Use the current V3 source checkout, not the public build directory. If the branch has already been merged into v3, stay on v3 and skip the fetch and switch. Otherwise, with a clean working tree, fetch the candidate branch explicitly for single-branch clones.
+
+    cd "$HOME/noname-v3"
+    git fetch origin feature/v3-wrapped:refs/remotes/origin/feature/v3-wrapped
+    git switch -c feature/v3-wrapped origin/feature/v3-wrapped
+    VITE_WRAPPED=review bash scripts/publish-v3.sh --update
+
+5. Later updates need only the last command from this checkout. It checks the API and authentication challenges before replacing files. Navigate to https://nonamepickup.servehalflife.com/v3/wrapped.html and sign in. Return to Home or a player profile in that tab. Use a private window and close it to end the review.
+6. For rollback restore the prior approved public V3 artifacts. Remove the preview include, validate and reload Nginx, and retire the private data and credentials. Follow WRAPPED.md for the separately approved public launch using the API and final annual data.

@@ -7,7 +7,12 @@ if [[ "$(pwd -P)/" == "$(realpath /var/www/tfcbot)/"* ]]; then
   echo 'Use the separate checkout outside /var/www/tfcbot.' >&2
   exit 1
 fi
-if [[ $(git branch --show-current) != v3 ]]; then
+branch=$(git branch --show-current)
+if [[ $branch == feature/v3-wrapped && ${VITE_WRAPPED:-} != review ]]; then
+  echo 'Use VITE_WRAPPED=review on the review branch.' >&2
+  exit 1
+fi
+if [[ $branch != v3 && $branch != feature/v3-wrapped ]]; then
   echo 'Run this from the separate v3 branch checkout.' >&2
   exit 1
 fi
@@ -21,7 +26,7 @@ if [[ -e "$target" && ! -f "$target/.noname-v3" ]]; then
 fi
 
 if [[ ${1:-} == --update ]]; then
-  git pull --ff-only origin v3
+  git pull --ff-only origin "$branch"
   exec bash scripts/publish-v3.sh
 elif (( $# )); then
   echo 'Usage: bash scripts/publish-v3.sh [--update]' >&2
@@ -36,6 +41,17 @@ const response = await fetch("https://nonamepickup.servehalflife.com/api/matches
 });
 if (!response.ok || (await response.json()).previewMatch !== true) {
   throw new Error("Publication stopped. The API needs read-only match support. See docs/v3/RELEASE.md.");
+}
+if (process.env.VITE_WRAPPED === "review") {
+  for (const path of ["wrapped.html", "wrapped-data/years/community.json",
+                      "wrapped-data/2026/community.json", "wrapped-data/2026/community.png"]) {
+    const check = await fetch("https://nonamepickup.servehalflife.com/v3/" + path, {
+      redirect: "manual", signal: AbortSignal.timeout(10000)
+    });
+    if (check.status !== 401 || !/^Basic /i.test(check.headers.get("www-authenticate") || "")) {
+      throw new Error("Publication stopped. Check the Wrapped password gate on " + path);
+    }
+  }
 }
 NODE
 

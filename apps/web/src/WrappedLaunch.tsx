@@ -4,12 +4,26 @@ import { read } from "./feeds";
 import h from "./home.module.css";
 import s from "./wrapped.module.css";
 
-export const enabled = import.meta.env.VITE_WRAPPED === "true";
+const privateBuild = import.meta.env.VITE_WRAPPED === "review";
+const onStory = location.pathname.endsWith("/wrapped.html");
+const reviewerHint = "noname.wrapped.review";
+export const enabled =
+  import.meta.env.VITE_WRAPPED === "true" ||
+  (privateBuild && (onStory || hasReviewed()));
+
+// This hint controls links only. Nginx authenticates the page and every file.
+function hasReviewed() {
+  try {
+    return sessionStorage.getItem(reviewerHint) === "yes";
+  } catch {
+    return false;
+  }
+}
 // Only the password-protected static review build uses browser credentials.
 // Public V3 feeds continue to omit credentials.
-export const privateBuild = import.meta.env.BASE_URL === "/v3/wrapped-preview/";
+
 export const archiveRoot = privateBuild
-  ? import.meta.env.BASE_URL + "recaps/"
+  ? import.meta.env.BASE_URL + "wrapped-data/"
   : "/api/wrapped/";
 export async function readWrapped<T>(
   url: string,
@@ -22,7 +36,15 @@ export async function readWrapped<T>(
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Private recap unavailable");
-  return response.json();
+  const result = await response.json();
+  if (onStory && result.preview && result.years?.length) {
+    try {
+      sessionStorage.setItem(reviewerHint, "yes");
+    } catch {
+      /* Links can stay hidden when tab storage is unavailable. */
+    }
+  }
+  return result;
 }
 export const recapPath = (id: string, year: string) =>
   "wrapped.html?" + new URLSearchParams({ year, id });

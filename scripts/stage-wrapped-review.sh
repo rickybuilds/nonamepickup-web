@@ -12,14 +12,14 @@ snippet=/etc/nginx/snippets/noname-wrapped-review.conf
 for file in "$target" "$snippet" "$password"; do
   if [[ -e "$file" || -L "$file" ]]; then echo "Already exists: $file. Stopping without overwriting."; exit 1; fi
 done
-[[ -f site/index.html && -f site/wrapped.html && -f site/recaps/2026/community.json && -f wrapped-review.conf ]]
+[[ -f recaps/2026/community.json && -f recaps/2026/community.png && -f wrapped-review.conf ]]
 umask 027
 echo "Choose a new password for the Wrapped reviewer account (ricky)."
 htpasswd -cB "$password" ricky
 chown root:"$group" "$password"
 chmod 640 "$password"
 install -d -m 750 -g "$group" "$target"
-cp -R site/. "$target/"
+cp -R recaps/. "$target/"
 chown -R root:"$group" "$target"
 find "$target" -type d -exec chmod 750 {} +
 find "$target" -type f -exec chmod 640 {} +
