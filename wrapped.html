@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>NoName PUGs • Wrapped</title>
+    <link rel="stylesheet" href="assets/css/wrapped.css" />
+    <script defer src="assets/js/wrapped.js"></script>
+  </head>
+  <body>
+    <main>
+      <div id="track" aria-hidden="true"></div>
+      <header>
+        <a id="brand" href="/">NN <em>//</em> TFC</a>
+        <select id="archive" aria-label="Year"></select>
+        <a id="switch" hidden>Community</a>
+        <button id="full" aria-label="Toggle fullscreen">⛶</button>
+      </header>
+      <section id="story" aria-live="polite">
+        <p>Loading the match tape…</p>
+      </section>
+      <footer>
+        <div id="date"></div>
+        <nav>
+          <button id="back" aria-label="Previous slide">←</button>
+          <button id="play">Play</button>
+          <button id="next" aria-label="Next slide">→</button>
+          <span id="position"></span>
+          <button id="card">Share ↗</button>
+        </nav>
+      </footer>
+    </main>
+    <dialog>
+      <button id="close" aria-label="Close">×</button>
+      <img alt="Wrapped summary card" />
+      <div>
+        <a id="download" download>Save PNG</a
+        ><button id="copy">Copy link</button><button id="send">Share</button>
+      </div>
+      <p id="tip">Save the card for Discord or use /wrapped in the server.</p>
+    </dialog>
+  </body>
+</html>

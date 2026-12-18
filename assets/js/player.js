@@ -471,6 +471,11 @@ async function loadPlayerV3(){
     ? 'Record: <strong>'+escapeHtml(ratings.record||"-")+'</strong> <span>| Win%: <b class="good">'+(ratings.win_pct??0)+'%</b></span>'
     : 'Status: <strong class="player-inactive-status">Inactive</strong>');
   setText("steam-line",player.steam_id?"SteamID: "+player.steam_id:"SteamID: Not linked");
+  const recap=document.createElement("a");
+  recap.className="player-profile-link";
+  recap.textContent="▶ Play Wrapped";
+  recap.href="wrapped.html?id="+encodeURIComponent(playerId);
+  document.querySelector("#player-profile-links")?.after(recap);
   renderSpeedrunProfileLink(playerId);
   setText("player2-current-elo",ratings.hidden?"Hidden":String(Number(ratings.elo||0)));
   setText("player2-elo-rank",ratings.hidden?"Hidden":eloTier);
