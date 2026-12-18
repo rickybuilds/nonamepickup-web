@@ -162,6 +162,30 @@ function resolveParserLogs(root, matchId) {
   for (const name of names) logs.resolve(matchId + "/" + name, ".log");
   return { logDir, logManifest, logResult, logCount: names.length };
 }
+// The translation supervisor takes an exclusive flock before checking our queue
+// and keeps it through docker stop. A committed processing row blocks new leases.
+async function waitForTranslationDrain() {
+  if (process.platform !== "linux") return;
+  let fd;
+  try {
+    fd = fs.openSync("/run/pug-translation/workload.lock", "r");
+  } catch (error) {
+    if (error.code === "ENOENT") return; // No on-demand supervisor installed.
+    throw error;
+  }
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn("/usr/bin/flock", ["-s", "-w", "90", "3"], {
+        stdio: ["ignore", "ignore", "ignore", fd],
+      });
+      child.on("error", reject);
+      child.on("close", code => code === 0 ? resolve() : reject(new Error("translation drain unavailable")));
+    });
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 async function runPending(registry, options) {
   if (options.runId != null && !/^[a-f0-9-]{36}$/.test(options.runId)) throw new Error("Invalid upstream run ID");
   if (!options.enabled) return { enabled: false, processed: 0 };
@@ -187,6 +211,17 @@ async function runPending(registry, options) {
   heartbeat.unref();
   let directory;
   try {
+    try {
+      await (options.waitForTranslationDrain || waitForTranslationDrain)();
+    } catch {
+      // Keep evidence, hold, and queue position. Retry on the next worker pass.
+      registry.db.transaction(() => {
+        registry.db.prepare("DELETE FROM hltv_upstream_heartbeats WHERE run_id=?").run(run.id);
+        registry.db.prepare("UPDATE hltv_upstream_runs SET status='queued',started_at=NULL WHERE id=? AND status='processing'").run(run.id);
+      }).immediate();
+      console.warn("[HLTV upstream] translation drain deferred", run.id);
+      return { enabled: true, processed: 0, run_id: run.id, reason: "translation_drain_deferred" };
+    }
     if (registry.storage.freeBytes() < registry.minFreeBytes) throw new Error("insufficient_storage_headroom");
     if (process.platform === "linux") {
       const available = Number(/^MemAvailable:\s+(\d+)/m.exec(fs.readFileSync("/proc/meminfo", "utf8"))?.[1]) * 1024;

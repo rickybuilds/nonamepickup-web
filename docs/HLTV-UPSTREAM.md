@@ -131,3 +131,11 @@ The updater output and `active.json` record `previous`. Keep old releases while 
 Upstream's MIT license and credits remain in every untouched checkout. Optional GPL server plugins are not installed by this adapter. No Valve/Steam content is bundled. Rights to hosted game assets must be resolved before publishing any viewer asset bundle.
 
 The temporary compatibility check requires only Git, Node and Python. Activation on Linux verifies the transient-service memory limit. Use the one-demo procedure above to verify the pipeline with the server's private demo, parser log and game assets.
+
+## Coexistence with on-demand LibreTranslate
+
+Install this worker revision before enabling the PugBot translation supervisor. Both must use the same absolute HLTV_REGISTRY_DB and local /run/pug-translation directory. The worker needs read access to workload.lock and /usr/bin/flock. No Docker permissions are needed. Restart noname-hltv-worker.service only between analyses after changing worker code or group membership.
+
+Every runPending path claims the run as processing before waiting up to 90 seconds on a shared lock. The supervisor holds an exclusive lock from just before its last queue check through container shutdown. Queued or processing rows suppress translation startup. An absent lock means no supervisor is installed. A timeout or access error requeues the run with its original position and hold. Repeated translation_drain_deferred warnings require checking journalctl -u pug-translation, socket directory permissions and the container. Do not remove a live lock file. Stop the supervisor and confirm the container is stopped before rolling this integration back.
+
+The original MemAvailable check (HLTV_UPSTREAM_MEMORY_BYTES plus 256 MiB), storage checks, sandbox and worker limits are unchanged. Already failed runs require manual review and retry. See the companion tfcbot docs/translation.md for installation, validation and rollback.
