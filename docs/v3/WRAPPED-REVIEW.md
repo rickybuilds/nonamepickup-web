@@ -52,3 +52,11 @@ After January 1, 2027 at midnight Eastern, once late matches and imports finish,
     python3 scripts/refresh_wrapped.py --install-review --final
 
 The upper bound is strictly before 2027-01-01 00:00:00 America/New_York (05:00 UTC). A December 31 pickup created at 23:59:59 Eastern counts once completed, even if it ended on January 1. A January 1 pickup is excluded. The refresh stops for unresolved games or December 31 pickups missing player stats. Inspect any outstanding imports and rerun after they finish. Review the last match, totals and coverage. The refresh never switches to public mode. Use WRAPPED.md for the separate public archive release.
+
+## Class and personality slides
+
+Class time, class percentages, map and month preferences, and class-specific kills use the defending team recorded for each round. The importer can reverse sides, so neither the class name nor the round number alone determines the role. Unknown sides do not count. Defensive kills require an exact attacker class. Total game hours and overall combat stats still include both sides.
+
+Offensive personalities use only verified attacking rounds. Each player's strongest qualifying rate relative to players with at least ten attacking rounds selects a title. Captures, opening touches and enemy damage are per attacking round. Delivery Driver requires at least 20 touches. Kamikaze requires five caps and upper-quartile enemy deaths per capture. Speed Demon and Infiltrator require upper-quartile usage and at least 15% Scout or 5% Spy time on offense. Ties use the metric order in wrapped_offense.py. Low-volume results say Early read. Profiles without linked attacking rounds use verified attacking kills or deaths if available, otherwise Mystery Runner. These limited records stay out of the community distribution.
+
+After a code update, regenerate the JSON and cards with scripts/refresh_wrapped.py --install-review and rebuild V3 with VITE_WRAPPED=review. Old JSON has no defensive fields. The new UI skips the affected slides until the refresh completes.

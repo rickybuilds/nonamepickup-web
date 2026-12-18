@@ -67,7 +67,18 @@ for folder in sorted(root.glob("[0-9][0-9][0-9][0-9]"), reverse=True):
         draw.polygon([(0, 830), (540, 945), (1080, 821), (1080, 1030), (0, 1030)], ink)
         label(68, 60, "NN  //  TFC     +     NONAME PUGS", 40, gold)
         label(68, 155, p["name"].upper(), 151)
-        label(68, 331, p["title"].upper(), 54, hot)
+        main = (
+            max(p["classes"], key=p["classes"].get) if s.get("defenseSeconds") else None
+        )
+        attack = p.get("attack", {}).get("title")
+        if p.get("attackStyles"):
+            attack = max(p["attackStyles"], key=p["attackStyles"].get)
+        if attack:
+            label(68, 304, "OFFENSE   //   " + attack.upper(), 42, hot)
+            if main:
+                label(68, 359, "DEFENSE   //   " + main.upper(), 38, gold)
+        else:
+            label(68, 331, p["title"].upper(), 54, hot)
         label(331, 577, folder.name, 164, ink, 428)
         label(343, 750, "WRAPPED", 75, ink, 395)
         for i, (k, title) in enumerate(

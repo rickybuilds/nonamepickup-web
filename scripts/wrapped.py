@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, date
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from wrapped_offense import assign_offense
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument(
@@ -64,6 +65,7 @@ def profile():
         stats=Counter(),
         maps=defaultdict(Counter),
         classes=Counter(),
+        offense=Counter(),
         weapons=Counter(),
         days=Counter(),
         hours=Counter(),
@@ -234,21 +236,57 @@ for m in matches:
                 ):
                     p["maps"][arena][k] += n
                     record(p, k, n)
-    for table, group, key, value in [
-        ("match_player_classes", "classes", "class_name", "seconds"),
-        ("match_player_weapons", "weapons", "weapon", "kills"),
-    ]:
-        for r in rows(table):
-            for p in both(keys.get(r["player_key"])):
-                label = r[key]
-                if group == "classes" and label:
-                    p["classMonths"][month][label] += r[value] or 0
-                    p["classMaps"][arena][label] += r[value] or 0
-                if group == "weapons":
-                    label = r["weapon_name"] or weapons.get(label, label)
-                p[group][label.replace("-", " ") if label else "unknown"] += (
-                    r[value] or 0
-                )
+    # Team A does not always attack first. Ignore unknown/conflicting sides.
+    sides = {}
+    for r in rows("match_rounds"):
+        attack, defend = r["offense_team"], r["defense_team"]
+        if attack and defend and attack != defend:
+            sides[r["round_num"], attack] = "attack"
+            sides[r["round_num"], defend] = "defend"
+    assignments = {}
+    for r in rows("match_player_round_stats"):
+        pid = owner(r["steam_id"] or r["player_key"])
+        if pid in roster:
+            for k in ["flag_captures", "kills", "enemy_damage"]:
+                record(people[pid], "round " + k, r[k] or 0)
+        side = sides.get((r["round_num"], r["team_name"]))
+        assignments[r["round_num"], r["player_key"]] = side
+        if side == "attack":
+            for p in both(pid):
+                o = p["offense"]
+                o["rounds"] += 1
+                for k in (
+                    "flag_captures",
+                    "flag_touches",
+                    "initial_touches",
+                    "enemy_damage",
+                    "deaths_by_enemy",
+                ):
+                    o[k] += r[k] or 0
+        elif side == "defend":
+            count(pid, "defenseRounds")
+    for r in rows("match_player_classes"):
+        side = assignments.get((r["round_num"], r["player_key"]))
+        label = (r["class_name"] or "unknown").lower()
+        seconds = r["seconds"] or 0
+        if seconds <= 0:
+            continue
+        for p in both(keys.get(r["player_key"])):
+            p["stats"]["seconds"] += seconds
+            if side == "attack":
+                p["offense"]["seconds"] += seconds
+                if label in ("scout", "spy"):
+                    p["offense"][label] += seconds
+            elif side == "defend" and label not in ("unknown", "random", "(unknown)"):
+                p["classes"][label] += seconds
+                p["classMonths"][month][label] += seconds
+                p["classMaps"][arena][label] += seconds
+    for r in rows("match_player_weapons"):
+        label = r["weapon_name"] or weapons.get(r["weapon"], r["weapon"])
+        for p in both(keys.get(r["player_key"])):
+            p["weapons"][label.replace("-", " ") if label else "unknown"] += (
+                r["kills"] or 0
+            )
     for key in sorted(canonical[mid], key=str):
         pid = owner(key)
         count(pid, "MVP")
@@ -272,12 +310,6 @@ for m in matches:
                             and p["records"]["carry distance"][0] == r["distance_units"]
                         ):
                             p["replay"] = [mid, r["round_number"]]
-    if "match_player_round_stats" in tables:
-        for r in rows("match_player_round_stats"):
-            pid = owner(r["steam_id"])
-            if pid in roster:
-                for k in ["flag_captures", "kills", "enemy_damage"]:
-                    record(people[pid], "round " + k, r[k] or 0)
     if (
         "nn_mvp_player_key" in m.keys()
         and m["nn_mvp_player_key"]
@@ -300,20 +332,30 @@ for m in matches:
                     record(p, "early cap", r["game_time_seconds"], True)
     for r in sql(
         """select attacker_discord_id,victim_discord_id,is_enemy_kill,is_team_kill,
-        is_flag_carrier_kill,round_num,weapon,attacker_class,attacker_class_confidence,event_time_seconds from match_kill_events where match_id=?
+        is_flag_carrier_kill,round_num,attacker_team,victim_team,attacker_class,attacker_class_confidence,event_time_seconds from match_kill_events where match_id=?
         order by round_num,event_time_seconds,id""",
         (mid,),
     ):
         found.add("events")
-        a, b, enemy, tk, flag, rnd, weapon, cls, confidence, sec = r
+        a, b, enemy, tk, flag, rnd, attacker_team, victim_team, cls, confidence, sec = r
         streak[rnd, b] = 0
         if enemy:
             if flag:
                 count(a, "carrierKills")
+            side = sides.get((rnd, attacker_team))
+            if (
+                side == "defend"
+                and cls
+                and cls.lower() not in ("unknown", "(unknown)", "random")
+                and str(confidence).startswith("exact")
+            ):
+                for p in both(a if a in roster else None):
+                    p["classKills"][cls.lower()] += 1
+            if side == "attack" and a in roster:
+                people[a]["offense"]["enemyKills"] += 1
+            if sides.get((rnd, victim_team)) == "attack" and b in roster:
+                people[b]["offense"]["enemyDeaths"] += 1
             if a in roster:
-                if cls and str(confidence).startswith("exact"):
-                    for p in both(a):
-                        p["classKills"][cls] += 1
                 if sec is not None:
                     times = bursts[rnd, a]
                     times.append(sec)
@@ -455,6 +497,7 @@ def name(pid):
 
 players = {k: p for k, p in people.items() if k != "community"}
 allp["stats"]["players"] = len(players)
+assign_offense(players, allp, minimum)
 allp["leaders"] = {}
 for k in ["games", "flag_captures", "kills", "conc_jumps", "MVP", "winsStreak"]:
     pid, n = best(players, lambda p: p["stats"][k])
@@ -574,7 +617,7 @@ for pid, p in people.items():
         del p[group]
     for key in ["days", "months", "hours", "weekdays", "weapons", "mvpDays"]:
         p[key] = best(p.get(key))
-    s["seconds"] = sum(p["classes"].values())
+    s["defenseSeconds"] = sum(p["classes"].values())
     if pid == "community":
         title = "The whole server"
     elif s["games"] < minimum:
@@ -598,12 +641,11 @@ for pid, p in people.items():
             del p["percentiles"]
         scores = {
             "The Ironman": s["games"] / 500,
-            "The Flag Goblin": s["flag_captures"] / s["games"] / 3,
             "The Night Owl": (
                 p["hours"][1] / s["games"] * 3 if p["hours"][0] < 5 else 0
             ),
             "The Specialist": max(p["classes"].values(), default=0)
-            / max(1, s["seconds"]),
+            / max(1, s["defenseSeconds"]),
             "The Social Butterfly": s["teammates"] / 100,
             "The Demolition Crew": s["sentry_kills"] / s["games"] / 2,
         }

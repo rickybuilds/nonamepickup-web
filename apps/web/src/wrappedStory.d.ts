@@ -13,4 +13,4 @@ export function story(
     extra: string;
   }[];
 };
-export function fortress(index: number): string;
+export function fortress(index: number, headline: string): string;

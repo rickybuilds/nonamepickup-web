@@ -329,7 +329,7 @@ function Player({
         <div
           className={s.art}
           data-paused={!playing}
-          dangerouslySetInnerHTML={{ __html: fortress(i) }}
+          dangerouslySetInnerHTML={{ __html: fortress(i, slide.headline) }}
         />
         <article aria-live="polite">
           <span className={h.label}>{slide.tag}</span>

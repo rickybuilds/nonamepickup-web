@@ -1,4 +1,17 @@
-export function fortress(i) {
+export function fortress(i, headline) {
+  const icon =
+    new Map([
+      ["soldier", 3],
+      ["demoman", 1],
+      ["medic", 2],
+      ["The Wrecking Ball", 3],
+      ["The Flag Goblin", 0],
+      ["The Delivery Driver", 0],
+      ["The Door Opener", 0],
+      ["The Kamikaze", 1],
+      ["The Speed Demon", 3],
+      ["The Infiltrator", 0],
+    ]).get(headline) ?? i % 4;
   const tone = ["#447ec5", "#ff5845", "#ad77f9", "#27ba99"][i % 4];
   const tower = (x, y, c) => `<g transform="translate(${x} ${y})">
     <path stroke="#fff3d7" stroke-width="6" d="M70 5V-151"/>
@@ -20,7 +33,7 @@ export function fortress(i) {
     <circle cx="350" cy="337" r="223" fill="#ff9e51"/>
     ${Array.from({ length: 14 }, (_, j) => `<path d="M85 ${353 + j * 15}h535" stroke="${tone}" stroke-width="${j + 1}"/>`).join("")}
     <path fill="#282a43" d="M23 490l134-180 119 160 103-113 78 72 91-154 132 215v199H23z"/>
-    <g transform="translate(341 269) rotate(${i % 2 ? 18 : -16}) scale(1.5)" stroke="#101320" stroke-width="9" stroke-linejoin="round">${icons[i % 4]}</g>
+    <g transform="translate(341 269) rotate(${i % 2 ? 18 : -16}) scale(1.5)" stroke="#101320" stroke-width="9" stroke-linejoin="round">${icons[icon]}</g>
     ${tower(37, 406, "#ff6864")}${tower(439, 357, "#447ec5")}
     <path fill="#0a0c19" d="M0 550l325 73 375-125v252H0z"/>
     <path fill="#353950" d="M0 564l334 72 366-119v15L330 658 0 586z"/>
@@ -99,7 +112,12 @@ export function story(p, community) {
           (s.games >= t.minimum
             ? " A " + fmt((100 * (s.wins || 0)) / s.games) + "% win rate."
             : ""),
-    "First up on " + p.first[0] + ". Last seen " + p.last[0] + ".",
+    (s.seconds ? fmt(s.seconds / 3600) + " hours across both sides. " : "") +
+      "First up on " +
+      p.first[0] +
+      ". Last seen " +
+      p.last[0] +
+      ".",
     "<p>" +
       link(p.first[1], "First game") +
       " · " +
@@ -157,47 +175,177 @@ export function story(p, community) {
       .filter(Boolean)
       .join(". "),
   );
-  if (s.seconds) {
+  const displayClass = (key) =>
+    key === "hwguy" ? "HWGuy" : key.charAt(0).toUpperCase() + key.slice(1);
+  if (s.defenseSeconds) {
     const [main, sec] = bestEntry(classes);
     const bars = Object.entries(classes)
       .sort((a, b) => b[1] - a[1])
       .map(
         ([c, n]) =>
           '<div class="bar"><span>' +
-          esc(c) +
+          esc(displayClass(c)) +
           '</span><b style="width:' +
-          (60 * n) / s.seconds +
+          (60 * n) / s.defenseSeconds +
           '%"></b>' +
-          fmt((100 * n) / s.seconds) +
+          fmt((100 * n) / s.defenseSeconds) +
           "%</div>",
       )
       .join("");
     add(
-      "Class select  /  " + fmt(s.seconds / 3600) + " recorded hours",
+      "Defense only  /  " + fmt(s.defenseSeconds / 3600) + " recorded hours",
       main,
-      fmt(sec / 3600) + " hours on duty",
-      Object.keys(classes).length +
-        " classes played. Least time on " +
-        bestEntry(classes, true)[0] +
-        ".",
+      fmt((100 * sec) / s.defenseSeconds) + "% of defensive time",
+      fmt(sec / 3600) +
+        " hours on " +
+        displayClass(main) +
+        ". " +
+        ({
+          soldier: "The floor took most of the splash damage.",
+          engineer: "That sentry had a longer shift than the night crew.",
+          demoman:
+            "You left a little something by the flag. Several little somethings.",
+          hwguy: "Nobody got through without a very loud conversation.",
+          medic: "Yes, on defense. We checked twice.",
+        }[main] || "The flag room remembers."),
       "",
       bars,
     );
   }
-  if (Object.keys(p.classKills || {}).length) {
+  if (s.defenseRounds && Object.keys(p.classKills || {}).length) {
     const [role, n] = bestEntry(p.classKills);
     const favorite = p.classMaps[r.mapsgames[0]];
     const month = p.classMonths[p.months[0]];
     add(
-      "Class specialist",
+      "Defensive class specialist",
       role,
-      fmt(n) + " confirmed enemy kills",
+      fmt(n) + " enemy kills on defense",
       (favorite
-        ? "On " + r.mapsgames[0] + ", the go-to class was " + favorite[0] + ". "
+        ? "On " +
+          r.mapsgames[0] +
+          ", the go-to class was " +
+          displayClass(favorite[0]) +
+          ". "
         : "") +
-        (month ? "In " + p.months[0] + ", it was " + month[0] + "." : ""),
-      "Only exact class matches count toward kills. Preferences use recorded time.",
+        (month
+          ? "In " + p.months[0] + ", it was " + displayClass(month[0]) + "."
+          : ""),
+      "Only confirmed defensive classes count. Map and month picks use time on defense.",
     );
+  }
+  if (p.offense && p.attack && !community) {
+    const o = p.offense;
+    const { title, metric, value } = p.attack;
+    const stat = (k) => fmt(o[k] || 0);
+    const evidence = {
+      caps: [
+        stat("flag_captures") + " flags delivered",
+        fmt(value) +
+          " captures per attacking round. The flag stand has started asking for a deposit.",
+      ],
+      openers: [
+        stat("initial_touches") + " initial touches",
+        fmt(value) +
+          " per attacking round. You got the flag moving. Somebody else got the parade.",
+      ],
+      damage: [
+        stat("enemy_damage") + " damage on offense",
+        fmt(value) +
+          " per attacking round. The plan was to get past defense. You chose demolition.",
+      ],
+      conversion: [
+        fmt(value * 100) + " caps per 100 touches",
+        stat("flag_captures") +
+          " captures from " +
+          stat("flag_touches") +
+          " touches. No signature required.",
+      ],
+      deaths: [
+        fmt(value) + " deaths to defenders per cap",
+        "Defenders took you out " +
+          stat("deaths_by_enemy") +
+          " times. You came back with " +
+          stat("flag_captures") +
+          " flags. Respawn was part of the route.",
+      ],
+      scout: [
+        fmt(value * 100) + "% Scout on offense",
+        fmt((o.scout || 0) / 60) +
+          " minutes at full sprint. The rest of the team is still catching up.",
+      ],
+      spy: [
+        fmt(value * 100) + "% Spy on offense",
+        fmt((o.spy || 0) / 60) +
+          " minutes undercover. Their defense is still counting teammates.",
+      ],
+      kills: [
+        stat("enemyKills") + " attacking kills",
+        "The round report went missing. The kill feed kept receipts.",
+      ],
+      respawns: [
+        stat("enemyDeaths") + " deaths on offense",
+        "The kill feed caught you making repeat visits to spawn.",
+      ],
+      rounds: [
+        stat("rounds") + " attacking rounds",
+        "You clocked in on offense. The flag kept its distance.",
+      ],
+      unknown: [
+        num("games") + " rostered pickups",
+        "No verified attacking rounds or combat events. Your playbook stays classified.",
+      ],
+    }[metric];
+    if (evidence)
+      add(
+        "Your offensive personality",
+        title,
+        evidence[0],
+        evidence[1],
+        o.rounds
+          ? (o.rounds < t.minimum ? "Early read • " : "") +
+              stat("rounds") +
+              " attacking rounds logged."
+          : "Limited coverage • no linked round totals.",
+      );
+  }
+  if (community && p.attackStyles) {
+    const styles = Object.entries(p.attackStyles).sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    );
+    const total = styles.reduce((sum, [, n]) => sum + n, 0);
+    if (total) {
+      const [title, n] = styles[0];
+      add(
+        "Community  /  Offensive personalities",
+        title,
+        n + " of " + total + " attackers",
+        (styles[1]?.[1] === n
+          ? "Joint most common style. "
+          : "Most common style. ") +
+          "One flag, " +
+          styles.length +
+          " ways to make the defense miserable.",
+        styles
+          .slice(1)
+          .map(([label, count]) => label.replace(/^The /, "") + " " + count)
+          .join(" · ") +
+          " • " +
+          t.minimum +
+          " attacking rounds minimum.",
+      );
+    }
+    const o = p.offense;
+    if (o.rounds)
+      add(
+        "Community  /  On offense",
+        fmt(o.flag_captures || 0) + " caps",
+        fmt(o.initial_touches || 0) + " opening touches",
+        fmt(o.enemy_damage || 0) +
+          " enemy damage across " +
+          fmt(o.rounds) +
+          " attacking player-rounds.",
+        "Only rounds with known sides count here. The full match totals include both sides.",
+      );
   }
   if (s.statRows) {
     add(
@@ -490,9 +638,7 @@ export function story(p, community) {
         "The Guest Star":
           "A short run. Just enough time to make someone check the scoreboard.",
         "The Specialist":
-          "All those class buttons, and you kept picking " +
-          bestEntry(classes)?.[0] +
-          ".",
+          "On defense, you kept picking " + bestEntry(classes)?.[0] + ".",
         "The Ironman":
           num("games") +
           " games. At this point you’re part of the map geometry.",
