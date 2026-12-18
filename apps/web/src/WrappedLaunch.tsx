@@ -5,6 +5,25 @@ import h from "./home.module.css";
 import s from "./wrapped.module.css";
 
 export const enabled = import.meta.env.VITE_WRAPPED === "true";
+// Only the password-protected static review build uses browser credentials.
+// Public V3 feeds continue to omit credentials.
+export const privateBuild = import.meta.env.BASE_URL === "/v3/wrapped-preview/";
+export const archiveRoot = privateBuild
+  ? import.meta.env.BASE_URL + "recaps/"
+  : "/api/wrapped/";
+export async function readWrapped<T>(
+  url: string,
+  signal: AbortSignal,
+): Promise<T> {
+  if (!privateBuild) return read<T>(url, signal);
+  const response = await fetch(url, {
+    signal,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Private recap unavailable");
+  return response.json();
+}
 export const recapPath = (id: string, year: string) =>
   "wrapped.html?" + new URLSearchParams({ year, id });
 export function useYears(id: string) {
@@ -15,8 +34,11 @@ export function useYears(id: string) {
     staleTime: 60000,
     retry: false,
     queryFn: ({ signal }) =>
-      read<{ years: string[]; preview: boolean }>(
-        "/api/wrapped/years.json?id=" + encodeURIComponent(id),
+      readWrapped<{ years: string[]; preview: boolean }>(
+        archiveRoot +
+          (privateBuild
+            ? "years/" + encodeURIComponent(id) + ".json"
+            : "years.json?id=" + encodeURIComponent(id)),
         signal,
       ),
   });

@@ -13,9 +13,15 @@ import {
   Share2,
   X,
 } from "lucide-react";
-import { read } from "./feeds";
+
 import { profile } from "./players";
-import { enabled, recapPath, useYears } from "./WrappedLaunch";
+import {
+  archiveRoot,
+  enabled,
+  readWrapped,
+  recapPath,
+  useYears,
+} from "./WrappedLaunch";
 import { story, fortress, type Recap } from "./wrappedStory";
 import h from "./home.module.css";
 import s from "./wrapped.module.css";
@@ -34,13 +40,14 @@ export default function Wrapped() {
   const choices = years.data?.years || [];
   const year = query.get("year") || choices[0];
   const active = choices.includes(year);
-  const path = "/api/wrapped/" + year + "/" + id;
+  const path = archiveRoot + year + "/" + id;
   const { data, isPending, isError } = useQuery({
     queryKey: ["wrapped", year, id],
     enabled: active,
     retry: false,
     gcTime: 0,
-    queryFn: ({ signal }) => read<{ data: Recap }>(path + ".json", signal),
+    queryFn: ({ signal }) =>
+      readWrapped<{ data: Recap }>(path + ".json", signal),
   });
   const loading = enabled && (years.isPending || (active && isPending));
   return (
