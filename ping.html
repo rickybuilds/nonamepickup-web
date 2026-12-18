@@ -41,20 +41,160 @@ textarea{width:100%;background:#101d30;color:inherit;padding:12px;border:1px sol
 #feedback{color:#8ac6ff}
 @media(min-width:760px){aside{grid-template-columns:repeat(6,1fr)}}
 @media(min-width:621px) and (max-width:759px){aside{grid-template-columns:repeat(3,1fr);gap:9px}}
+form,.boardHead{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+input{background:#0b1220;color:inherit;border:1px solid #354a68;border-radius:6px;padding:8px 10px;font:inherit;width:160px}
+#publish{background:#4da6ff;color:#030711}
+#progress{font-size:13px;color:#8ac6ff}
+.boardHead{justify-content:space-between;margin-top:18px}
+h2{font-size:18px;margin:0}
+.results{overflow:auto;border:1px solid #223249;border-radius:10px;max-height:365px}
+table{border-collapse:collapse;width:100%;background:#0b1220;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #223249}
+th{color:#a7b8ce;background:#101d30;position:sticky;top:0}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-weight:600;unicode-bidi:plaintext}
+td:nth-child(2){color:#56e2b0}
+button:disabled{cursor:default}
 </style>
 <header><div><a href="/">NN // TFC</a></div><span id="status">Connecting</span></header>
 <section><div><h1>Miami, FL</h1><code>Vultr · fl-us-ping.vultr.com</code></div><div class="actions"><button id="save" disabled>↓ &nbsp; Export CSV</button><button id="share" disabled>Share results</button></div></section>
 <p id="feedback" role="status"></p>
 <textarea hidden readonly rows="4" aria-label="Results to copy"></textarea>
+<form id="player">
+ <label for="nickname">TFC nickname</label>
+ <input id="nickname" maxlength="24" required autocomplete="nickname" placeholder="Your nickname">
+ <button id="publish">Start &amp; publish</button>
+ <button type="button" id="forget" hidden>Stop &amp; forget</button>
+ <span id="progress" role="status"></span>
+</form>
+<p>Publish your nickname and results after 30 attempts. This browser remembers you and updates your public row on each visit. Forgetting stops future updates.</p>
 <main><nav><div><small>Best HTTPS latency</small><article><strong id="now">—</strong><span>ms</span></article></div>
 <div id="ranges"><button value="60">1m</button><button value="300">5m</button><button value="3600">1h</button><button value="86400">24h</button></div></nav>
 <canvas aria-label="Latency in milliseconds over time. Red marks indicate missed replies."></canvas>
 <aside></aside></main>
 <footer><span id="count"></span><span>HTTPS · Every 2s after warm-up</span></footer>
+<div class="boardHead">
+ <h2>Community results</h2>
+ <div><button id="prev" disabled>Previous</button><button id="refresh">Refresh</button><button id="next" disabled>Next</button></div>
+</div>
+<div class="results">
+ <table aria-label="Miami HTTPS results">
+ <thead><tr><th>Nickname</th><th>Best</th><th>Median</th><th>Jitter</th><th>Replies</th><th>Updated</th></tr></thead>
+ <tbody id="players"></tbody>
+ </table>
+</div>
+<p id="notice" role="status">Loading results…</p>
 <p>Best shows the fastest HTTPS response in the selected range. Median shows a typical response. Jitter measures the average change between consecutive replies.</p>
-<p>Your browser contacts Miami directly while this tab is visible. HTTPS includes server processing, so CMD ping can be lower. Failed requests can include browser blocks. History clears on reload.</p>
+<p>Your browser contacts Miami directly while this tab is visible. HTTPS includes server processing, so CMD ping can be lower. Failed requests can include browser blocks. The local chart clears on reload.</p>
 <script>
 const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d')
+const endpoint='/api/miami-ping',nickname=$('#nickname'),progressLabel=$('#progress')
+let page=0,requestId=0,run=null
+async function loadBoard(target=page){
+ const id=++requestId
+ try{
+  const response=await fetch(endpoint+'?page='+target,{cache:'no-store'})
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(id!==requestId)return
+  page=target
+  const ms=value=>value===null?'—':value.toFixed(1)+' ms'
+  const body=$('#players')
+  body.replaceChildren()
+  for(const player of data.rows){
+   const row=body.insertRow()
+   for(const value of [player.nickname,ms(player.best),ms(player.median),ms(player.jitter),
+    player.replies+'/30',new Date(player.updated).toLocaleString()]){
+    row.insertCell().textContent=value
+   }
+  }
+  $('#prev').disabled=page===0
+  $('#next').disabled=!data.more
+  $('#notice').textContent=data.rows.length?'Page '+(page+1)+' · Latest per browser · Self-reported nicknames':'No public results yet.'
+ }catch{
+  if(id===requestId)$('#notice').textContent='Results unavailable. Try Refresh.'
+ }
+}
+$('#prev').onclick=()=>loadBoard(page-1)
+$('#next').onclick=()=>loadBoard(page+1)
+$('#refresh').onclick=()=>loadBoard()
+loadBoard()
+setInterval(()=>{if(!document.hidden&&page===0)loadBoard()},30000)
+
+const nameSlot='miami.nickname',keySlot='miami.key'
+let key
+try{
+ key=localStorage.getItem(keySlot)
+ nickname.value=localStorage.getItem(nameSlot)||''
+}catch{}
+function startRun(){
+ const name=nickname.value.trim()
+ if(!name||/[\p{Cc}\p{Cf}]/u.test(name)){
+  progressLabel.textContent='Enter a visible nickname.'
+  return
+ }
+ if(!key)key=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
+ try{
+  localStorage.setItem(keySlot,key)
+  localStorage.setItem(nameSlot,name)
+ }catch{
+  #player + p.textContent='Browser storage unavailable. This run will be public, but your nickname may not be remembered.'
+ }
+ run={nickname:name,key,samples:[]}
+ nickname.value=name
+ nickname.disabled=true
+ $('#publish').disabled=true
+ $('#forget').hidden=false
+ progressLabel.textContent='Collecting 0/30'
+}
+function finishRun(message,label){
+ nickname.disabled=false
+ $('#publish').disabled=false
+ $('#publish').textContent=label
+ progressLabel.textContent=message
+}
+async function sendRun(batch){
+ $('#publish').disabled=true
+ nickname.disabled=true
+ progressLabel.textContent='Saving…'
+ try{
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(batch),signal:AbortSignal.timeout(12000)})
+  if(run!==batch)return
+  if(response.status!==204)throw Error()
+  run=null
+  finishRun('Published · 30/30','Run again')
+  loadBoard(0)
+ }catch{
+  if(run===batch)finishRun('Save failed. Retry to keep these readings.','Retry save')
+ }
+}
+function collect(value){
+ if(!run||run.samples.length>=30)return
+ run.samples.push(value)
+ progressLabel.textContent='Collecting '+run.samples.length+'/30'
+ if(run.samples.length===30){
+  if(run.samples.some(v=>v!==null))sendRun(run)
+  else{
+   run=null
+   finishRun('No replies. Nothing published.','Run again')
+  }
+ }
+}
+$('#player').onsubmit=e=>{
+ e.preventDefault()
+ if(run?.samples.length===30&&nickname.value.trim()===run.nickname)sendRun(run)
+ else startRun()
+}
+$('#forget').onclick=()=>{
+ run=null
+ key=null
+ nickname.value=''
+ try{localStorage.removeItem(nameSlot);localStorage.removeItem(keySlot)}catch{}
+ $('#forget').hidden=true
+ finishRun('Automatic updates stopped.','Start & publish')
+}
+if(key&&nickname.value)startRun()
 let summary=""
 let rows=[],view=[],seconds=60,online=false
 function draw(){
@@ -209,6 +349,7 @@ async function poll(id,warmup,burst=8){
  if(id!==generation)return
  if(!warmup||value===null){
   rows.push([Date.now(),value])
+  collect(value)
   while(rows[0][0]<Date.now()-86400000)rows.shift()
   online=true
   draw()
