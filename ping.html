@@ -2,22 +2,22 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Miami Ping | NoName TFC</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;width:min(94%,1000px);font:15px "Segoe UI",sans-serif;color:#182239;background:#f7f9fc}
+*{box-sizing:border-box}body{margin:auto;width:min(94%,860px);font:15px "Segoe UI",sans-serif;color:#182239;background:#f7f9fc}
 header,section,nav,footer,article{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header{padding:24px 0;border-bottom:1px solid #dae1eb;font-size:18px;font-weight:650}
+header{padding:10px 0;border-bottom:1px solid #dae1eb;font-size:18px;font-weight:650}
 header div{display:flex;align-items:center;gap:9px}
 #status{font:600 14px "Segoe UI";color:#087758}#status:before{content:"";display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:8px}
-section{margin:46px 0 28px}h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.045em;margin:0 0 6px}
+section{margin:14px 0}h1{font-size:clamp(24px,3vw,30px);letter-spacing:-.045em;margin:0 0 2px}
 code,footer,small{color:#56657b;font-size:14px}
 button{font:600 14px "Segoe UI";cursor:pointer;background:none;color:#52627a;border:0;border-radius:6px;padding:7px 14px}
 button:hover{background:#edf2fc}button[aria-pressed=true]{background:#e5edff;color:#184bc7}
 #save{border:1px solid #cdd6e4;background:white;color:#26364f;padding:10px 16px}
-main{background:white;border:1px solid #dce3ee;border-radius:16px;padding:30px;box-shadow:0 4px 15px #23345b06}
-article{justify-content:flex-start;align-items:baseline;gap:6px}strong{font-size:58px;font-weight:600;letter-spacing:-.05em}article span{color:#596981;font-size:21px}
-canvas{display:block;width:100%;height:clamp(200px,32vh,350px);margin:22px 0}
-aside{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #e2e7ef;padding-top:22px}
-b{display:block;font-size:23px;font-weight:600;margin-top:4px}footer{margin:16px 3px;flex-wrap:wrap}
-@media(max-width:620px){body{width:92%}main{padding:18px}section{margin:26px 0;flex-wrap:wrap}nav{align-items:start;flex-direction:column}aside{grid-template-columns:1fr 1fr;gap:14px}button{padding:7px 11px}strong{font-size:46px}}
+main{background:white;border:1px solid #dce3ee;border-radius:16px;padding:14px 18px;box-shadow:0 4px 15px #23345b06}
+article{justify-content:flex-start;align-items:baseline;gap:6px}strong{font-size:36px;line-height:1.1;font-weight:600;letter-spacing:-.05em}article span{color:#596981;font-size:16px}
+canvas{display:block;width:100%;height:clamp(120px,21vh,190px);margin:8px 0}
+aside{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #e2e7ef;padding-top:9px}
+b{display:block;font-size:17px;font-weight:600;margin-top:1px}footer{margin:9px 3px;flex-wrap:wrap}
+@media(max-width:620px){body{width:92%}main{padding:12px}nav{align-items:start;flex-direction:column}aside{grid-template-columns:1fr 1fr;gap:9px}button{padding:7px 11px}}
 body{background:#030711;color:#e5e7eb}
 header,aside{border-color:#223249}
 main,#save{background:#0b1220;border-color:#253956;color:#e5e7eb}
@@ -25,7 +25,14 @@ code,footer,small,button,article span,p{color:#a7b8ce}
 button:hover,button[aria-pressed=true]{background:#173458;color:#8ac6ff}
 #status{color:#56e2b0}
 a{color:#4da6ff;text-decoration:none;font-weight:800}
-p{line-height:1.6;font-size:14px}
+p{line-height:1.45;font-size:13px;margin:8px 0}
+#feedback:empty{display:none}
+@media(min-width:621px) and (max-height:700px){
+ nav>div:first-child{display:flex;align-items:center;gap:12px}
+ header{padding:6px 0}
+ section{margin:9px 0}
+ main{padding:10px 16px}
+}
 section,.actions{flex-wrap:wrap}
 .actions{display:flex;gap:8px}
 #share{background:#4da6ff;color:#030711;padding:10px 16px}
@@ -33,7 +40,7 @@ button:disabled{opacity:.55;cursor:default}
 textarea{width:100%;background:#101d30;color:inherit;padding:12px;border:1px solid #4da6ff}
 #feedback{color:#8ac6ff}
 @media(min-width:760px){aside{grid-template-columns:repeat(6,1fr)}}
-@media(min-width:621px) and (max-width:759px){aside{grid-template-columns:repeat(3,1fr);gap:14px}}
+@media(min-width:621px) and (max-width:759px){aside{grid-template-columns:repeat(3,1fr);gap:9px}}
 </style>
 <header><div><a href="/">NN // TFC</a></div><span id="status">Connecting</span></header>
 <section><div><h1>Miami, FL</h1><code>Vultr · fl-us-ping.vultr.com</code></div><div class="actions"><button id="save" disabled>↓ &nbsp; Export CSV</button><button id="share" disabled>Share results</button></div></section>
