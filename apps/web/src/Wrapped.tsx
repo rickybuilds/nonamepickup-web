@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -168,6 +168,33 @@ function Player({
     8800,
     (slide.text.length + slide.detail.length) * 65,
   );
+  // One clock owns both the fill and the transition. Retire it before
+  // the next slide paints, including when the viewer moves backwards.
+  const fill = useRef<HTMLElement>(null);
+  const clock = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    if (last || !fill.current) return;
+    const timer = fill.current.animate(
+      [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+      { duration, fill: "both" },
+    );
+    clock.current = timer;
+    timer.onfinish = () => {
+      if (clock.current !== timer || timer.playState !== "finished") return;
+      touch.current = null;
+      set((current) => (current === i ? i + 1 : current));
+      if (i + 1 === slides.length - 1) play(false);
+    };
+    return () => {
+      clock.current = null;
+      timer.onfinish = null;
+      timer.cancel();
+    };
+  }, [i, duration, last, slides.length]);
+  useLayoutEffect(() => {
+    if (playing) clock.current?.play();
+    else clock.current?.pause();
+  }, [playing, i, duration, last, slides.length]);
   const canonical = new URL(
     recapPath(id, String(recap.period.year)),
     location.href,
@@ -178,6 +205,7 @@ function Player({
       play(true);
       return;
     }
+    touch.current = null;
     set(Math.max(0, n));
     if (n === slides.length - 1) play(false);
   }
@@ -215,8 +243,14 @@ function Player({
         return;
       if (e.key === "ArrowRight") go(i + 1);
       if (e.key === "ArrowLeft") go(i - 1);
-      if (e.key === "Home") go(0);
-      if (e.key === "End") go(slides.length - 1);
+      if (e.key === "Home") {
+        e.preventDefault();
+        go(0);
+      }
+      if (e.key === "End") {
+        e.preventDefault();
+        go(slides.length - 1);
+      }
       if (e.key === " " && !(e.target as HTMLElement).closest("button")) {
         e.preventDefault();
         toggle();
@@ -239,24 +273,10 @@ function Player({
   }
   return (
     <section ref={stage} className={s.stage} aria-label="NoName Wrapped">
-      <div className={s.track} key={i} aria-hidden="true">
+      <div className={s.track} aria-hidden="true">
         {slides.map((_, n) => (
           <span key={n}>
-            {n <= i && (
-              <b
-                className={n === i && !last ? s.progress : ""}
-                style={
-                  {
-                    "--duration": duration + "ms",
-                    animationDuration: duration + "ms",
-                    animationPlayState: playing ? "running" : "paused",
-                  } as React.CSSProperties
-                }
-                onAnimationEnd={() => {
-                  if (n === i && !last) go(i + 1);
-                }}
-              />
-            )}
+            {n <= i && <b ref={n === i && !last ? fill : undefined} />}
           </span>
         ))}
       </div>
@@ -282,10 +302,13 @@ function Player({
         </a>
       </div>
       <div
-        key={i}
+        key={"scene-" + i}
         className={s.scene}
         data-cover={i === 0 || last}
         data-theme={i % 4}
+        onTouchCancel={() => {
+          touch.current = null;
+        }}
         onTouchStart={(e) => {
           const t = e.touches[0];
           touch.current = { x: t.clientX, y: t.clientY };

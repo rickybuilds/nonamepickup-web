@@ -78,7 +78,7 @@ export function WrappedLaunch({ id = "community" }: { id?: string }) {
       </a>
     );
   return (
-    <div className={h.wrap}>
+    <div className={h.wrap + " " + s.launchSlot}>
       <a className={s.launch} href={href}>
         <Flag size={38} strokeWidth={1.5} />
         <div>

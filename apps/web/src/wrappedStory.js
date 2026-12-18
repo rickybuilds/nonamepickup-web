@@ -60,15 +60,14 @@ export function story(p, community) {
   const jump = (k) =>
     b[k] ? link(b[k][1], "Open " + b[k][3] + " • " + b[k][2]) : "";
   const under = t.minimum + " games minimum";
+  const partial =
+    t.partial ??
+    (t.start !== t.year + "-01-01" || t.until !== t.year + 1 + "-01-01");
+  const through = t.through
+    ? t.through.slice(0, 16).replace("T", " ")
+    : t.lastMatch;
   const period =
-    (t.start !== t.year + "-01-01" || t.until !== t.year + 1 + "-01-01"
-      ? "Partial • "
-      : "") +
-    t.start +
-    " – " +
-    t.lastMatch +
-    " · " +
-    t.zone;
+    (partial ? "Partial • " : "") + t.start + " – " + through + " · " + t.zone;
 
   add(
     "NoName PUGs  //  " + t.year,
@@ -513,7 +512,10 @@ export function story(p, community) {
     "Behind the numbers",
     "The fine print",
     period,
-    t.coverage.match_player_stats +
+    "Latest recorded game • " +
+      t.lastMatch +
+      ". " +
+      t.coverage.match_player_stats +
       " of " +
       t.games +
       " pickups with player stats. " +

@@ -36,3 +36,19 @@ The data reflects the snapshot's privacy preferences. Regenerate if they change.
 
 5. Later updates need only the last command from this checkout. It checks the API and authentication challenges before replacing files. Navigate to https://nonamepickup.servehalflife.com/v3/wrapped.html and sign in. Return to Home or a player profile in that tab. Use a private window and close it to end the review.
 6. For rollback restore the prior approved public V3 artifacts. Remove the preview include, validate and reload Nginx, and retire the private data and credentials. Follow WRAPPED.md for the separately approved public launch using the API and final annual data.
+
+## Refresh the installed password-protected 2026 preview
+
+From /root/noname-v3 on feature/v3-wrapped, use git pull --ff-only origin feature/v3-wrapped. Rebuild the UI with VITE_WRAPPED=review bash scripts/publish-v3.sh after frontend changes. An isolated Node runtime from the installer may be needed in PATH for the build. Data-only refreshes do not need Node 24, npm, an API restart or an Nginx reload.
+
+On Ubuntu with Python 3.10+, install python3-pil and fonts-dejavu-core. Run as the owner of the PM2 services (root on this host).
+
+    python3 scripts/refresh_wrapped.py --install-review
+
+The helper locates elo.db from the open files of tfcapi and tfcbot. If needed, supply --database with the verified absolute path to the active database. It snapshots SQLite read-only into a private temporary directory. Allow the database size plus 2 GiB free under /srv. It runs at reduced priority, generates the same player and community JSON and PNGs, checks the totals and hidden ratings, and exchanges the complete data tree with /srv/noname-wrapped-review in one Linux renameat2 operation. The timestamp records the reporting boundary, while the last match date comes from completed games. Prior review trees stay in private /srv/wrapped-* folders for rollback. Keep those outside the document root. Running without --install-review does a staged build only.
+
+After January 1, 2027 at midnight Eastern, once late matches and imports finish, run:
+
+    python3 scripts/refresh_wrapped.py --install-review --final
+
+The upper bound is strictly before 2027-01-01 00:00:00 America/New_York (05:00 UTC). A December 31 pickup created at 23:59:59 Eastern counts once completed, even if it ended on January 1. A January 1 pickup is excluded. The refresh stops for unresolved games or December 31 pickups missing player stats. Inspect any outstanding imports and rerun after they finish. Review the last match, totals and coverage. The refresh never switches to public mode. Use WRAPPED.md for the separate public archive release.

@@ -17,6 +17,9 @@ parser.add_argument("out", type=Path)
 parser.add_argument("year", type=int)
 parser.add_argument("--start")
 parser.add_argument("--until", required=True, help="Exclusive local date, YYYY-MM-DD")
+parser.add_argument(
+    "--as-of", type=int, help="Optional snapshot timestamp in Unix seconds"
+)
 parser.add_argument("--zone", default="America/New_York")
 parser.add_argument("--minimum", type=int, default=10)
 args = parser.parse_args()
@@ -30,6 +33,11 @@ lo, hi = [
     int(datetime.combine(d, datetime.min.time(), zone).timestamp())
     for d in (start, end)
 ]
+if args.as_of is not None:
+    hi = min(hi, args.as_of + 1)
+    if hi <= lo:
+        parser.error("Snapshot predates the reporting period")
+through = datetime.fromtimestamp(hi - 1, zone)
 db = sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)
 db.row_factory = sqlite3.Row
 sql = db.execute
@@ -480,6 +488,9 @@ meta = dict(
     linkedPool=sum(bool(o["statRows"]) for o in eligible),
     games=len(matches),
     lastMatch=day,
+    through=through.isoformat(),
+    partial=start != date(year, 1, 1)
+    or hi < int(datetime(year + 1, 1, 1, tzinfo=zone).timestamp()),
 )
 destination = args.out / str(year)
 destination.mkdir(parents=True, exist_ok=True)

@@ -94,10 +94,11 @@ for folder in sorted(root.glob("[0-9][0-9][0-9][0-9]"), reverse=True):
                 34,
                 hot,
             )
+        through = period.get("through", period["lastMatch"])[:10]
         label(
             68,
             1264,
-            f"{period['start']}  /  THROUGH {period['lastMatch']}    •    RECORDED TOTALS",
+            f"{period['start']}  /  THROUGH {through}    •    RECORDED TOTALS",
             30,
         )
         label(
