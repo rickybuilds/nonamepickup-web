@@ -1,3 +1,4 @@
+import { useYears } from "./WrappedLaunch";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -388,6 +389,7 @@ export const directoryGroups = [
   },
 ];
 export function Directory() {
+  const archive = useYears("community").data?.years;
   return (
     <footer id="directory" tabIndex={-1} className={s.footer}>
       <div className={h.wrap}>
@@ -395,6 +397,9 @@ export function Directory() {
           {directoryGroups.map(({ title, links }) => (
             <section key={title}>
               <h2>{title}</h2>
+              {title === "Community" && !!archive?.length && (
+                <a href="wrapped.html">Wrapped archive</a>
+              )}
               {links.map(([name, path]) => (
                 <a key={path} href={path}>
                   {name}

@@ -10,6 +10,7 @@ import {
   date,
   compare,
 } from "./players";
+import { WrappedLaunch } from "./WrappedLaunch";
 import { classArt, ProfileFrame, Metrics, useProfileTab } from "./ProfileFrame";
 import { Failure } from "./PlayerUI";
 import { HistoryPanel } from "./HistoryPanel";
@@ -275,6 +276,7 @@ export default function Profile() {
       }
       links={
         <>
+          <WrappedLaunch id={id} />
           <a href={"speedrun-player.html?id=" + encodeURIComponent(id)}>
             Speedruns →
           </a>

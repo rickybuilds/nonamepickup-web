@@ -1,0 +1,633 @@
+"""Offline, single-process build from a consistent SQLite backup."""
+
+import argparse, json, sqlite3, tempfile
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, date
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--side-games",
+    action="store_true",
+    help="Include optional side games for private analysis only",
+)
+parser.add_argument("database", type=Path)
+parser.add_argument("out", type=Path)
+parser.add_argument("year", type=int)
+parser.add_argument("--start")
+parser.add_argument("--until", required=True, help="Exclusive local date, YYYY-MM-DD")
+parser.add_argument("--zone", default="America/New_York")
+parser.add_argument("--minimum", type=int, default=10)
+args = parser.parse_args()
+year, minimum = args.year, args.minimum
+zone = ZoneInfo(args.zone)
+start = date.fromisoformat(args.start or f"{year}-01-01")
+end = date.fromisoformat(args.until)
+if not date(year, 1, 1) <= start < end <= date(year + 1, 1, 1) or minimum < 5:
+    parser.error("Invalid reporting interval or sample size")
+lo, hi = [
+    int(datetime.combine(d, datetime.min.time(), zone).timestamp())
+    for d in (start, end)
+]
+db = sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)
+db.row_factory = sqlite3.Row
+sql = db.execute
+sql("pragma query_only=on")
+sql("pragma cache_size=-16384")
+sql("pragma threads=0")
+sql("begin")
+names = dict(sql("select player_id,display_name from ratings"))
+hidden = {r[0] for r in sql("select player_id from user_prefs where hide_elo=1")}
+links = defaultdict(set)
+for steam, pid in sql(
+    "select steam_id,discord_id from player_steam_ids where steam_id!=''"
+):
+    links[steam].add(pid)
+
+
+def owner(key):
+    ids = links.get(key)
+    return next(iter(ids)) if ids and len(ids) == 1 else None
+
+
+def profile():
+    return dict(
+        stats=Counter(),
+        maps=defaultdict(Counter),
+        classes=Counter(),
+        weapons=Counter(),
+        days=Counter(),
+        hours=Counter(),
+        weekdays=Counter(),
+        months=Counter(),
+        classKills=Counter(),
+        classMonths=defaultdict(Counter),
+        classMaps=defaultdict(Counter),
+        withTeam=defaultdict(Counter),
+        against=defaultdict(Counter),
+        victims=Counter(),
+        killers=Counter(),
+        friendly=Counter(),
+        deniers=Counter(),
+        records={},
+        elo=[],
+        monthlyElo=Counter(),
+        extras=Counter(),
+    )
+
+
+people = defaultdict(profile)
+allp = people["community"]
+fields = "kills deaths enemy_damage team_damage damage_taken flag_captures team_kills conc_jumps flag_touches initial_touches flag_time_seconds conced_kills sentry_kills suicides".split()
+
+
+def record(p, key, n, smallest=False):
+    old = p["records"].get(key)
+    if not old or (n < old[0] if smallest else n > old[0]):
+        p["records"][key] = [n, mid, day, arena]
+
+
+def both(pid):
+    yield allp
+    if pid in people and pid != "community":
+        yield people[pid]
+
+
+def count(pid, k, n=1):
+    for p in both(pid):
+        p["stats"][k] += n
+
+
+coverage = Counter()
+first = {}
+matches = list(
+    sql(
+        """select * from matches where status='completed' and match_type='pickup'
+    and created_at>=? and created_at<? order by created_at,match_id""",
+        (lo, hi),
+    )
+)
+if not matches:
+    raise SystemExit("No completed pickups")
+tables = {r[0] for r in sql("select name from sqlite_master where type='table'")}
+for m in matches:
+    for t in ("blue", "red"):
+        for i in json.loads(m[t + "_ids"]):
+            people[str(i)]
+canonical = defaultdict(set)
+for mid, key in sql("select match_id,mvp_player_key from canonical_match_mvps"):
+    canonical[mid].add(key)
+weapons = dict(
+    sql(
+        """select weapon,replace(weapon_name,'-',' ') from match_player_weapons
+    where weapon_name is not null group by weapon having count(distinct replace(weapon_name,'-',' '))=1"""
+    )
+)
+for m in matches:
+    mid, arena = m["match_id"], m["map_name"]
+    dt = datetime.fromtimestamp(m["created_at"], zone)
+    day, month = dt.date().isoformat(), dt.strftime("%B")
+    teams = {t: json.loads(m[t + "_ids"]) for t in ("blue", "red")}
+    roster = {str(i): t for t, ids in teams.items() for i in ids}
+    winner = m["winner"].lower()
+    changes = {
+        r["player_id"]: r
+        for r in sql("select * from rating_changes where match_id=?", (mid,))
+    }
+    score = m["score_blue"], m["score_red"]
+    for pid, team in [("community", None), *roster.items()]:
+        p = people[pid]
+        s = p["stats"]
+        mp = p["maps"][arena]
+        s["games"] += 1
+        mp["games"] += 1
+        half = "early" if dt.month <= 6 else "late"
+        mp[half] += 1
+        mp[half + "Wins"] += int(team == winner)
+        mp["mates"] = mp.get("mates", set()) | {
+            i for i, t in roster.items() if t == team and i != pid
+        }
+        for k, v in [
+            ("days", day),
+            ("months", month),
+            ("hours", dt.hour),
+            ("weekdays", dt.strftime("%A")),
+        ]:
+            p[k][v] += 1
+        p.setdefault("first", [day, mid])
+        p["last"] = [day, mid]
+        result = (
+            "ties"
+            if winner == "tie"
+            else ("wins" if team == winner else "losses") if team else winner
+        )
+        s[result] += 1
+        mp[result] += 1
+        if None not in score:
+            margin = abs(score[0] - score[1])
+            record(p, "highest total score", sum(score))
+            if result == "wins" or (team is None and margin):
+                record(p, "blowout", margin)
+                record(p, "closest win", margin, True)
+                record(p, "winning score", max(score))
+                if m["avg_blue"] and m["avg_red"]:
+                    gap = (m["avg_red"] - m["avg_blue"]) * (
+                        1 if winner == "blue" else -1
+                    )
+                    if gap > 0:
+                        record(p, "upset", round(gap))
+        if not team:
+            continue
+        for k in ("wins", "losses"):
+            s[k + "Run"] = s[k + "Run"] + 1 if result == k else 0
+            s[k + "Streak"] = max(s[k + "Streak"], s[k + "Run"])
+        c = changes.get(pid)
+        if c and pid not in hidden:
+            delta = c["delta"]
+            p["elo"].append([day, c["before"], c["after"], mid])
+            p["monthlyElo"][month] += delta
+            mp["elo"] += delta
+            record(p, "gain", delta)
+            record(p, "drop", delta, True)
+        for other, t in roster.items():
+            if other == pid:
+                continue
+            pair = p["withTeam" if team == t else "against"][other]
+            pair["games"] += 1
+            pair[result] += 1
+            if c and pid not in hidden:
+                pair["elo"] += delta
+    found = set()
+
+    def rows(table):
+        for row in sql(f"select * from {table} where match_id=?", (mid,)):
+            found.add(table)
+            yield row
+
+    keys = {}
+    for r in rows("match_player_stats"):
+        pid = owner(r["steam_id"] or r["player_key"])
+        keys[r["player_key"]] = pid
+        for p in both(pid):
+            s = p["stats"]
+            s["statRows"] += 1
+            if pid and pid not in roster:
+                s["outsideRoster"] += 1
+            for k in fields:
+                n = r[k] or 0
+                s[k] += n
+                if k in (
+                    "flag_captures",
+                    "deaths",
+                    "flag_touches",
+                    "kills",
+                    "enemy_damage",
+                ):
+                    p["maps"][arena][k] += n
+                    record(p, k, n)
+    for table, group, key, value in [
+        ("match_player_classes", "classes", "class_name", "seconds"),
+        ("match_player_weapons", "weapons", "weapon", "kills"),
+    ]:
+        for r in rows(table):
+            for p in both(keys.get(r["player_key"])):
+                label = r[key]
+                if group == "classes" and label:
+                    p["classMonths"][month][label] += r[value] or 0
+                    p["classMaps"][arena][label] += r[value] or 0
+                if group == "weapons":
+                    label = r["weapon_name"] or weapons.get(label, label)
+                p[group][label.replace("-", " ") if label else "unknown"] += (
+                    r[value] or 0
+                )
+    for key in sorted(canonical[mid], key=str):
+        pid = owner(key)
+        count(pid, "MVP")
+        for p in both(pid):
+            p["maps"][arena]["MVP"] += 1
+            p.setdefault("mvpDays", Counter())[day] += 1
+    for table, stat in [
+        ("pickup_flag_carry_players", "carry_count"),
+        ("pickup_flag_deaths", "flagDeaths"),
+    ]:
+        if table in tables:
+            for r in rows(table):
+                pid = owner(r["steam_id"])
+                count(pid, stat, 1 if stat == "flagDeaths" else r[stat])
+                if stat == "carry_count":
+                    count(pid, "distance", r["distance_units"] or 0)
+                    for p in both(pid):
+                        record(p, "carry distance", r["distance_units"] or 0)
+                        if (
+                            p["records"]["carry distance"][1] == mid
+                            and p["records"]["carry distance"][0] == r["distance_units"]
+                        ):
+                            p["replay"] = [mid, r["round_number"]]
+    if "match_player_round_stats" in tables:
+        for r in rows("match_player_round_stats"):
+            pid = owner(r["steam_id"])
+            if pid in roster:
+                for k in ["flag_captures", "kills", "enemy_damage"]:
+                    record(people[pid], "round " + k, r[k] or 0)
+    if (
+        "nn_mvp_player_key" in m.keys()
+        and m["nn_mvp_player_key"]
+        and m["nn_mvp_status"] == "available"
+    ):
+        found.add("matchMVP")
+        count(
+            owner(m["nn_mvp_steam_id"]) or keys.get(m["nn_mvp_player_key"]), "matchMVP"
+        )
+    streak = Counter()
+    bursts = defaultdict(list)
+    if "match_flag_events" in tables:
+        for r in rows("match_flag_events"):
+            if (
+                r["flag_event_type"] == "cap"
+                and r["subtype"] != "PlayerCapturedBonusFlag"
+                and (r["game_time_seconds"] or 0) > 0
+            ):
+                for p in both(owner(r["steam_id"])):
+                    record(p, "early cap", r["game_time_seconds"], True)
+    for r in sql(
+        """select attacker_discord_id,victim_discord_id,is_enemy_kill,is_team_kill,
+        is_flag_carrier_kill,round_num,weapon,attacker_class,attacker_class_confidence,event_time_seconds from match_kill_events where match_id=?
+        order by round_num,event_time_seconds,id""",
+        (mid,),
+    ):
+        found.add("events")
+        a, b, enemy, tk, flag, rnd, weapon, cls, confidence, sec = r
+        streak[rnd, b] = 0
+        if enemy:
+            if flag:
+                count(a, "carrierKills")
+            if a in roster:
+                if cls and str(confidence).startswith("exact"):
+                    for p in both(a):
+                        p["classKills"][cls] += 1
+                if sec is not None:
+                    times = bursts[rnd, a]
+                    times.append(sec)
+                    while times[0] < sec - 10:
+                        times.pop(0)
+                    for p in both(a):
+                        record(p, "ten seconds", len(times))
+                streak[rnd, a] += 1
+                record(people[a], "kill run", streak[rnd, a])
+            if a in roster and b in roster and a != b:
+                people[a]["victims"][b] += 1
+                people[b]["killers"][a] += 1
+                if flag:
+                    people[b]["deniers"][a] += 1
+        elif tk and a in roster and b in roster and a != b:
+            people[a]["friendly"][b] += 1
+    if changes:
+        found.add("ratings")
+    coverage.update(found)
+    for k in found:
+        first.setdefault(k, day)
+    if allp["stats"]["games"] % 250 == 0:
+        print(day, flush=True)
+
+# Side games have millisecond clocks and do not affect pickup rankings.
+tables = {r[0] for r in sql("select name from sqlite_master where type='table'")}
+
+
+def side(label, source, stamp, identity, where="1"):
+    if not args.side_games or any(
+        part.split()[0] not in tables for part in source.split(" join ")
+    ):
+        return
+    for pid, n, ts in sql(
+        f"""select {identity},count(*),min({stamp}) from {source}
+        where {stamp}>=? and {stamp}<? and {where} group by {identity}""",
+        (lo * 1000, hi * 1000),
+    ):
+        for p in both(pid):
+            p["extras"][label] += n
+        d = datetime.fromtimestamp(ts / 1000, zone).date().isoformat()
+        first[label] = min(first.get(label, d), d)
+
+
+side(
+    "predictions",
+    "prediction_bets b join prediction_markets m on m.id=b.market_id",
+    "b.created_at",
+    "b.discord_id",
+    "b.status='settled'",
+)
+side(
+    "correct",
+    "prediction_bets b join prediction_markets m on m.id=b.market_id",
+    "b.created_at",
+    "b.discord_id",
+    "b.status='settled' and b.pick=m.result",
+)
+side(
+    "blackjack hands",
+    "point_blackjack_hands h join point_blackjack_rounds r on r.id=h.round_id",
+    "r.created_at",
+    "h.user_id",
+)
+side(
+    "craps bets",
+    "point_craps_bets b join point_craps_rounds r on r.id=b.round_id",
+    "r.updated_at",
+    "b.user_id",
+)
+side(
+    "duels",
+    "one_v_one_matches",
+    "completed_at",
+    "challenger_discord_id",
+    "status='completed'",
+)
+side(
+    "duels",
+    "one_v_one_matches",
+    "completed_at",
+    "challenged_discord_id",
+    "status='completed'",
+)
+allp["extras"]["duels"] //= 2
+if args.side_games and "one_v_one_matches" in tables:
+    for (steam,) in sql(
+        "select winner_steam_id from one_v_one_matches where status='completed' and completed_at>=? and completed_at<?",
+        (lo * 1000, hi * 1000),
+    ):
+        pid = owner(steam)
+        if pid in people:
+            people[pid]["extras"]["duelWins"] += 1
+if args.side_games and "prediction_transactions" in tables:
+    for pid, game, net in sql(
+        """select account_id,json_extract(metadata,'$.game'),sum(amount)
+            from prediction_transactions where created_at>=? and created_at<? and kind in ('game_stake','game_payout')
+            group by 1,2""",
+        (lo * 1000, hi * 1000),
+    ):
+        for p in both(pid):
+            p.setdefault("casino", {})[game or "other"] = net
+    backed = defaultdict(Counter)
+    for pid, pick, blue, red, net in sql(
+        """select b.discord_id,b.pick,m.blue_ids,m.red_ids,
+        sum(case when t.kind in ('stake','settlement','refund','cancel') then t.amount else 0 end)
+        from prediction_bets b join prediction_markets pm on pm.id=b.market_id
+        join matches m on m.match_id=pm.match_id join prediction_transactions t
+        on t.market_id=b.market_id and t.account_id=b.discord_id
+        where b.status='settled' and b.created_at>=? and b.created_at<?
+        and t.created_at>=? and t.created_at<? group by b.discord_id,b.market_id
+        having count(distinct b.id)=1 and sum(t.kind='stake')=1""",
+        (lo * 1000, hi * 1000, lo * 1000, hi * 1000),
+    ):
+        for p in both(pid):
+            x = p["extras"]
+            x["bestNet"] = max(x["bestNet"], net)
+            x["worstNet"] = min(x["worstNet"], net)
+            if pick in ("blue", "red"):
+                for i in json.loads(blue if pick == "blue" else red):
+                    backed[pid][str(i)] += net
+                if pid in json.loads(red if pick == "blue" else blue):
+                    x["againstSelf"] += 1
+    for pid, profits in backed.items():
+        if pid in people:
+            i = max(profits, key=profits.get)
+            people[pid]["backed"] = [names.get(i) or "Unknown", profits[i]]
+
+
+def best(data, score=lambda x: x):
+    if data:
+        k = max(data, key=lambda k: score(data[k]))
+        return [k, score(data[k])]
+
+
+def name(pid):
+    return names.get(pid) or "Unknown player"
+
+
+players = {k: p for k, p in people.items() if k != "community"}
+allp["stats"]["players"] = len(players)
+allp["leaders"] = {}
+for k in ["games", "flag_captures", "kills", "conc_jumps", "MVP", "winsStreak"]:
+    pid, n = best(players, lambda p: p["stats"][k])
+    allp["leaders"][k] = [name(pid), n]
+duos = {
+    (i, j): v["games"]
+    for i, p in players.items()
+    for j, v in p["withTeam"].items()
+    if i < j
+}
+rivals = {
+    (i, j): v + players[j]["victims"][i]
+    for i, p in players.items()
+    for j, v in p["victims"].items()
+}
+for k, data in [("duo", duos), ("rivalry", rivals)]:
+    if data:
+        (a, b), n = best(data)
+        allp["leaders"][k] = [name(a) + " × " + name(b), n]
+
+eligible = [p["stats"] for p in players.values() if p["stats"]["games"] >= minimum]
+meta = dict(
+    year=year,
+    start=str(start),
+    until=str(end),
+    zone=args.zone,
+    coverage=coverage,
+    first=first,
+    minimum=minimum,
+    pool=len(eligible),
+    linkedPool=sum(bool(o["statRows"]) for o in eligible),
+    games=len(matches),
+    lastMatch=day,
+)
+destination = args.out / str(year)
+destination.mkdir(parents=True, exist_ok=True)
+staging = tempfile.TemporaryDirectory(dir=args.out)
+out = Path(staging.name)
+for pid, p in people.items():
+    s = p["stats"]
+    for group in ["classMonths", "classMaps"]:
+        p[group] = {k: best(v) for k, v in p[group].items()}
+    p["name"] = "NoName PUGs" if pid == "community" else name(pid)
+    p["period"] = meta
+    dates = sorted(map(date.fromisoformat, p["days"]))
+    run = 0
+    for i, d in enumerate(dates):
+        run = run + 1 if i and d - dates[i - 1] == timedelta(days=1) else 1
+        s["consecutive"] = max(run, s["consecutive"])
+    s["teammates"] = len(p["withTeam"])
+    p["social"] = {}
+    for key in ["killers", "victims", "deniers", "friendly"]:
+        data = p[key]
+        if data:
+            who, n = best(data)
+            p["social"][key] = [
+                name(who),
+                n,
+                p["victims"][who] if key == "killers" else p["killers"][who],
+            ]
+    rivalry = p["killers"] + p["victims"]
+    dif = p["victims"] - p["killers"]
+    for key, data in [("rivalry", rivalry), ("edge", dif)]:
+        if data:
+            who, n = best(data)
+            p["social"][key] = [name(who), n]
+    for key in ["killers", "victims", "deniers", "friendly"]:
+        del p[key]
+    if pid != "community":
+        k, n = best(p["maps"], lambda r: len(r["mates"]) if "mates" in r else 0)
+        p["social"]["mapFriends"] = [k, n]
+        halves = {
+            k: r for k, r in p["maps"].items() if min(r["early"], r["late"]) >= minimum
+        }
+        if halves:
+            p["social"]["improved"] = best(
+                halves,
+                lambda r: round(
+                    100 * (r["lateWins"] / r["late"] - r["earlyWins"] / r["early"]), 1
+                ),
+            )
+    for group, metrics in [
+        ("withTeam", ["games", "wins", "rate", "elo"]),
+        ("against", ["losses"]),
+        ("maps", ["games", "rate", "worst", "elo", "flag_captures", "deaths", "MVP"]),
+    ]:
+        data = p[group]
+        for metric in metrics:
+            pool = {
+                i: r
+                for i, r in data.items()
+                if r["games"] >= minimum or metric not in ("rate", "worst", "elo")
+            }
+            if metric in ("rate", "worst", "games", "elo", "wins", "losses"):
+                pool = {i: r for i, r in pool.items() if r["games"]}
+            if not pool or (pid == "community" and metric in ("rate", "worst", "elo")):
+                continue
+            pick = best(
+                pool,
+                lambda r: (
+                    round(100 * r["wins"] / r["games"], 1)
+                    * (-1 if metric == "worst" else 1)
+                    if metric in ("rate", "worst")
+                    else r[metric]
+                ),
+            )
+            who, n = pick
+            if n or metric in ("rate", "worst"):
+                p["social"][group + metric] = [
+                    who if group == "maps" else name(who),
+                    abs(n) if metric == "worst" else n,
+                    pool[who]["games"],
+                ]
+        del p[group]
+    for key in ["days", "months", "hours", "weekdays", "weapons", "mvpDays"]:
+        p[key] = best(p.get(key))
+    s["seconds"] = sum(p["classes"].values())
+    if pid == "community":
+        title = "The whole server"
+    elif s["games"] < minimum:
+        title = "The Guest Star"
+    else:
+        p["percentiles"] = {}
+        for k in [
+            "games",
+            "kills",
+            "flag_captures",
+            "conc_jumps",
+            "MVP",
+            "enemy_damage",
+        ]:
+            pool = [o for o in eligible if k == "games" or o["statRows"]]
+            if len(pool) >= 2 and (k == "games" or s["statRows"]):
+                p["percentiles"][k] = round(
+                    100 * sum(o[k] < s[k] for o in pool) / len(pool), 1
+                )
+        if not p["percentiles"]:
+            del p["percentiles"]
+        scores = {
+            "The Ironman": s["games"] / 500,
+            "The Flag Goblin": s["flag_captures"] / s["games"] / 3,
+            "The Night Owl": (
+                p["hours"][1] / s["games"] * 3 if p["hours"][0] < 5 else 0
+            ),
+            "The Specialist": max(p["classes"].values(), default=0)
+            / max(1, s["seconds"]),
+            "The Social Butterfly": s["teammates"] / 100,
+            "The Demolition Crew": s["sentry_kills"] / s["games"] / 2,
+        }
+        title = max(scores, key=scores.get)
+    p["title"] = title
+    if not args.side_games:
+        p["extras"] = {}
+    if not pid.isdecimal() and pid != "community":
+        raise ValueError("Unexpected player identifier")
+    ids = [k for k, v in links.items() if pid in v and len(v) == 1]
+    if ids:
+        marks = ",".join("?" * len(ids))
+        totals = sql(
+            f"""select count(distinct match_id),sum(kills),sum(flag_captures),sum(deaths),sum(enemy_damage),sum(conc_jumps)
+            from match_player_stats join matches using(match_id)
+            where status='completed' and match_type='pickup' and created_at>=? and created_at<?
+            and (steam_id in ({marks}) or (player_key in ({marks}) and coalesce(steam_id,'') not in ({marks})))""",
+            [lo, hi] + ids * 3,
+        ).fetchone()
+        s["linkedMatches"] = totals[0]
+        for k, n in zip(
+            ["kills", "flag_captures", "deaths", "enemy_damage", "conc_jumps"],
+            totals[1:],
+        ):
+            if s[k] != (n or 0):
+                raise ValueError(f"Profile mismatch: {pid} {k} {s[k]} vs {n}")
+    (out / (pid + ".json")).write_text(
+        json.dumps(p, ensure_ascii=False, sort_keys=True), encoding="utf8"
+    )
+# Publish into the offline build directory only after every profile validates.
+for f in out.glob("*.json"):
+    f.replace(destination / f.name)
+for f in destination.glob("*.json"):
+    if f.stem.isdecimal() and f.stem not in players:
+        f.unlink()
+        f.with_suffix(".png").unlink(missing_ok=True)
+staging.cleanup()
+print(meta, len(players))

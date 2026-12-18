@@ -13,6 +13,8 @@ import { LiveBoard } from "./LiveBoard";
 import { Results } from "./Results";
 import s from "./home.module.css";
 
+import { WrappedLaunch } from "./WrappedLaunch";
+const Wrapped = lazy(() => import("./Wrapped"));
 const Club = lazy(() => import("./Club"));
 const Tracker = lazy(() => import("./Tracker"));
 const LivePage = lazy(() => import("./LivePage"));
@@ -133,6 +135,7 @@ function Navigation() {
             <a
               href={import.meta.env.BASE_URL}
               aria-current={
+                page === "wrapped.html" ||
                 extra ||
                 runner ||
                 speedruns ||
@@ -258,6 +261,7 @@ function Home() {
             <LiveBoard />
           </div>
         </section>
+        <WrappedLaunch />
         <Activity />
         <Results />
         <Community />
@@ -338,7 +342,9 @@ createRoot(root).render(
   <QueryClientProvider client={client}>
     <Navigation />
     <Suspense fallback={null}>
-      {speedruns || defense ? null : runner ? (
+      {speedruns || defense ? null : page === "wrapped.html" ? (
+        <Wrapped />
+      ) : runner ? (
         <Runner />
       ) : page === "tracker.html" ? (
         <Tracker />
