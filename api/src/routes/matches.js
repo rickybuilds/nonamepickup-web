@@ -1,5 +1,6 @@
 "use strict";
 
+const { archiveQuery } = require("../lib/matchArchive");
 const express = require("express");
 const {
   loadNnMvpInputs,
@@ -56,22 +57,27 @@ function createMatchesRouter({
       const rawLimit = positiveInt(req.query.limit, 100, 1, maxMatchLimit);
       const offset = nonNegativeInt(req.query.offset, 0, 1_000_000);
       const includePending = req.query.includePending === "1";
-      const whereClause = includePending
+      const base = includePending
         ? "WHERE match_type = 'pickup' AND player_format = '4v4' AND expected_players = 8"
         : "WHERE status = 'completed' AND match_type = 'pickup' AND player_format = '4v4' AND expected_players = 8";
+      const archive = req.query.archive === "1";
+      const { where, order, args } = archiveQuery(archive ? req.query : {}, base);
       const cacheKey = `matches:${rawLimit}:${offset}:${includePending ? 1 : 0}`;
 
-      const payload = cachedFor(cacheKey, 1000, () => {
+      const load = () => {
         const matchServers = readMatchServers(dataDir);
-        const total = db.prepare(`SELECT COUNT(*) as c FROM matches ${whereClause}`).get().c;
+        // Search expands both JSON rosters. Count its matches in the same pass.
+        const search = archive && !!String(req.query.q || "").trim();
         const sql = `
-        SELECT ${matchColumns("m")}
+        SELECT ${matchColumns("m")}${search ? ", COUNT(*) OVER () AS match_count" : ""}
         FROM matches AS m
-        ${whereClause}
-        ORDER BY m.created_at DESC
+        ${where}
+        ORDER BY ${order}
         LIMIT ? OFFSET ?
       `;
-        const rows = db.prepare(sql).all(rawLimit, offset);
+        const rows = db.prepare(sql).all(...args, rawLimit, offset);
+        const total = rows[0]?.match_count ?? (search && !offset ? 0 :
+          db.prepare(`SELECT COUNT(*) AS c FROM matches AS m ${where}`).get(...args).c);
         const playersByMatch = loadMatchPlayers(rows);
         const out = rows.map(row => {
           const match = serializeMatch(row, playersByMatch);
@@ -82,8 +88,9 @@ function createMatchesRouter({
             serverIp: server?.serverIp || null
           };
         });
-        return { ok: true, data: out, count: out.length, total, offset, limit: rawLimit };
-      });
+        return { ok: true, ...(archive ? { archive: true, previewMatch: true } : {}), data: out, count: out.length, total, offset, limit: rawLimit };
+      };
+      const payload = archive ? load() : cachedFor(cacheKey, 1000, load);
 
       res.setHeader("Cache-Control", "public, max-age=1, stale-while-revalidate=2");
       res.json(payload);
@@ -93,7 +100,9 @@ function createMatchesRouter({
     }
   });
 
-  router.get("/match/:matchId",(req,res)=>{
+  router.get("/match/:matchId/preview",(req,res)=>matchDetail(req,res,true));
+  router.get("/match/:matchId",(req,res)=>matchDetail(req,res,false));
+  function matchDetail(req,res,preview){
     try{
       const matchId=cleanString(req.params.matchId,100);
 
@@ -339,7 +348,7 @@ function createMatchesRouter({
       const nnMvp=calculateMatchNnMvp(db,matchId,{playerStats,roundPlayerStats,flagCarrierKills});
       const eloPerformance=calculateMatchEloPerformance(db,matchId,{playerStats,roundPlayerStats,flagCarrierKills});
       const mvpSource=canonicalMvpSource(match.created_at);
-      if(mvpSource==="nn"&&String(match.status||"")==="completed"){
+      if(!preview && mvpSource==="nn"&&String(match.status||"")==="completed"){
         persistMatchNnMvp(db,matchId,nnMvp);
       }
 
@@ -483,7 +492,7 @@ function createMatchesRouter({
       logRouteError("[/api/match/:matchId]",e);
       sendError(res,500,"match_failed");
     }
-  });
+  }
 
   return router;
 }
