@@ -10,7 +10,7 @@
   z-index: 2;
 }
 .report-hero h1 {
-  font-size: clamp(40px, 4vw, 64px);
+  font-size: var(--text-page);
   margin: 6px 0;
 }
 .report-hero p {
@@ -22,7 +22,7 @@
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .report-tools > a:first-child {
   margin-right: auto;
@@ -64,7 +64,7 @@
   padding: 7px 12px;
   font-weight: 500;
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 #match-analytics
   :is(.analytics-tabs, .analytics-filter)
@@ -98,11 +98,11 @@
   padding: 7px 6px 10px;
 }
 #match-analytics h2 {
-  font: 700 21px/1 var(--display);
+  font: 700 var(--text-heading)/1 var(--display);
   margin: 0;
 }
 #match-analytics .analytics-team-score strong {
-  font: 700 32px/1 var(--display);
+  font: 700 var(--text-title)/1 var(--display);
 }
 #match-analytics :is(.analytics-player-team, .analytics-team-score) h2 {
   color: var(--analytics-blue);
@@ -136,7 +136,7 @@
   font-weight: 600;
 }
 #match-analytics .analytics-weapon-mini {
-  font-size: 12px;
+  font-size: var(--text-caption);
   height: 14px;
 }
 #match-analytics .weapon-icon {
@@ -236,7 +236,7 @@
     row-gap: 10px;
   }
   #match-analytics .analytics-player-metrics dd {
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   #match-analytics .analytics-team-summary {
     display: block;
@@ -251,10 +251,10 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   #match-analytics .analytics-team-summary dt {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   #match-analytics .analytics-team-summary dd {
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   #match-analytics .analytics-tabs {
     display: grid;
@@ -262,7 +262,7 @@
     width: 100%;
   }
   #match-analytics :is(.analytics-tabs, .analytics-filter) button {
-    font-size: 13px;
+    font-size: var(--text-meta);
     padding: 6px 8px;
     min-height: 40px;
   }
@@ -407,7 +407,7 @@
 }
 #match-analytics :is(#zoom-in, #zoom-out) {
   min-width: 36px;
-  font-size: 19px;
+  font-size: var(--text-subtitle);
 }
 #match-analytics #zoom-level {
   min-width: 40px;
@@ -474,12 +474,12 @@
   }
   #match-analytics .vision-controls button {
     padding: 6px;
-    font-size: 12px;
+    font-size: var(--text-caption);
     min-height: 40px;
   }
   #match-analytics :is(#zoom-in, #zoom-out) {
     min-width: 32px;
-    font-size: 17px;
+    font-size: var(--text-lead);
   }
   #match-analytics .map-vision-player #flag-status {
     flex-basis: 100%;
@@ -503,7 +503,7 @@
   padding: 10px 18px;
   z-index: 3;
   color: white;
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .report-alert b {
   color: var(--accent);
@@ -526,7 +526,7 @@
   flex: 0 1 auto;
 }
 #match-analytics .report-elo {
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 600;
   white-space: nowrap;
   color: var(--soft);

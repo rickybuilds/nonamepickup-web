@@ -89,12 +89,12 @@
     text-align: left;
   }
   .times tr td:nth-child(n + 5):not(:last-child) {
-    font-size: 13px;
+    font-size: var(--text-meta);
     text-align: left;
   }
   .times tr td:last-child {
     grid-column: 1/-1;
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   .times td[data-label]::before {
     content: attr(data-label) " ";
@@ -125,7 +125,7 @@
   .career > span:first-child {
     grid-column: 1/-1;
     color: var(--soft);
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   .career small {
     display: inline;

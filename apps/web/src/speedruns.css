@@ -24,19 +24,19 @@
   color: white;
 }
 .timed .speedrun-main h1 {
-  font-size: clamp(44px, 5vw, 70px);
+  font-size: var(--text-page);
   letter-spacing: 0;
   line-height: 1;
   overflow-wrap: anywhere;
   margin: 8px 0 12px;
 }
 .timed .speedrun-main h2 {
-  font-size: clamp(22px, 2vw, 29px);
+  font-size: var(--text-card);
   letter-spacing: 0;
   line-height: 1.1;
 }
 .timed .speedrun-main h3 {
-  font-size: 21px;
+  font-size: var(--text-heading);
 }
 .timed
   .speedrun-main
@@ -49,7 +49,7 @@
   ) {
   color: var(--soft);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--text-small);
   font-weight: 400;
   line-height: 1.4;
   margin-top: 6px;
@@ -62,7 +62,7 @@
     .speedrun-kicker,
     .speedrun-updated a
   ) {
-  font: 700 12px/1.4 "IBM Plex Sans Variable";
+  font: 700 var(--text-caption)/1.4 var(--sans);
   text-transform: uppercase;
   color: var(--accent);
   letter-spacing: 0.1em;
@@ -152,7 +152,7 @@
   )
   article
   span {
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-weight: 600;
   letter-spacing: 0.07em;
   color: var(--soft);
@@ -167,7 +167,7 @@
   article
   strong,
 .timed .speedrun-map-v2-record-spotlight > strong {
-  font: 700 clamp(25px, 2.5vw, 36px)/1 var(--display);
+  font: 700 clamp(1.5625rem, 2.5vw, 2.25rem)/1 var(--display);
   color: white;
   margin-top: 5px;
 }
@@ -191,12 +191,12 @@
   gap: 6px;
 }
 .timed .speedrun-featured-mapline a {
-  font-size: 16px;
+  font-size: var(--text-control);
   font-weight: 650;
   color: white;
 }
 .timed .speedrun-featured-time {
-  font: 700 32px/1 var(--display);
+  font: 700 var(--text-title)/1 var(--display);
   color: var(--accent);
 }
 .timed
@@ -208,7 +208,7 @@
     .speedrun-map-metric span,
     .speedrun-map-v2-date
   ) {
-  font-size: 13px;
+  font-size: var(--text-meta);
   font-weight: 450;
   color: var(--soft);
 }
@@ -225,7 +225,7 @@
   font-family: inherit;
 }
 .timed .speedrun-text-action {
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .timed
   .speedrun-main
@@ -236,7 +236,7 @@
     .speedrun-profile-link,
     .speedrun-map-v2-tabs :where(button)
   ) {
-  font: 650 14px/1.2 "IBM Plex Sans Variable";
+  font: 650 var(--text-small)/1.2 var(--sans);
   letter-spacing: 0;
   text-transform: none;
   background: #202c39;
@@ -246,7 +246,7 @@
   border: none;
 }
 .timed .speedrun-main .speedrun-replay-link {
-  font-size: 12px;
+  font-size: var(--text-caption);
   min-height: 28px;
   height: auto;
   width: auto;
@@ -278,7 +278,7 @@
   border: 1px solid #3a4654;
   padding: 9px 12px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-small);
   height: auto;
   max-width: 100%;
 }
@@ -315,7 +315,7 @@
 }
 .timed table :is(td, th) {
   padding: 12px;
-  font: 500 14px/1.4 "IBM Plex Sans Variable";
+  font: 500 var(--text-small)/1.4 var(--sans);
   color: #edf2f7;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
@@ -324,7 +324,7 @@
 .timed .speedrun-map-columns {
   background: #19232e;
   color: var(--soft);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 600;
   letter-spacing: 0.03em;
 }
@@ -353,7 +353,7 @@
   font-size: 0.85em;
 }
 .timed #sr-player-title .supporter-badge {
-  font-size: 23px;
+  font-size: var(--text-section);
 }
 .timed [hidden] {
   display: none;
@@ -404,16 +404,16 @@
     gap: 8px;
   }
   .timed .speedrun-featured-mapline a {
-    font-size: 14px;
+    font-size: var(--text-small);
   }
   .timed .speedrun-featured-time {
-    font-size: 26px;
+    font-size: var(--text-panel);
   }
 }
 .timed .speedrun-hub-hero-copy .speedrun-subtitle {
   max-width: none;
   font-weight: 450;
-  font-size: 16px;
+  font-size: var(--text-control);
 }
 .timed .speedrun-hub-panel {
   border-radius: 0;
@@ -423,7 +423,7 @@
   padding: 13px 10px;
 }
 .timed .speedrun-map-v2-stats article strong {
-  font-size: clamp(22px, 2vw, 29px);
+  font-size: var(--text-card);
   white-space: normal;
 }
 .timed .speedrun-map-v2-stats article :is(span, small) {
@@ -434,7 +434,7 @@
   color: var(--accent);
 }
 .timed .speedrun-map-v2-info :is(dd, dt) {
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .timed .speedrun-main .speedrun-map-v2-tabs {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -492,12 +492,12 @@
     .speedrun-section-heading p,
     .speedrun-map-v2-panel-heading p
   ) {
-  font-size: 14px;
+  font-size: var(--text-small);
   color: var(--soft);
   font-weight: 450;
 }
 .timed .speedrun-main .speedrun-map-record-actions .speedrun-replay-link {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .timed .speedrun-main .speedrun-map-v2-tabs-wrap {
   overflow: visible;

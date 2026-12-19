@@ -39,7 +39,7 @@
   gap: 14px;
 }
 .row h1 {
-  font: 700 clamp(42px, 5vw, 64px)/1 var(--display);
+  font: 700 var(--text-page)/1 var(--display);
   margin: 0;
   text-transform: uppercase;
   overflow-wrap: anywhere;
@@ -58,7 +58,7 @@
 .teams h3,
 .board > h3,
 .cover strong {
-  font: 700 29px/1.1 var(--display);
+  font: 700 var(--text-panel)/1.1 var(--display);
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -68,7 +68,7 @@
 .rounds,
 .pager,
 .lookup {
-  font-size: 14px;
+  font-size: var(--text-small);
   font-weight: 650;
 }
 .row a:hover,
@@ -110,13 +110,13 @@
   background: linear-gradient(15deg, #070c12 5%, #0a1118cf 35%, #080c121a 90%);
 }
 .eyebrow {
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 .overlay h2 {
-  font: 700 clamp(32px, 4.2vw, 58px)/1.05 var(--display);
+  font: 700 clamp(2rem, 4.2vw, 3.625rem)/1.05 var(--display);
   margin: 8px 0;
   overflow-wrap: anywhere;
   max-width: 100%;
@@ -160,7 +160,7 @@
   margin-bottom: 12px;
 }
 .queue strong {
-  font: 700 28px/1 var(--display);
+  font: 700 var(--text-panel)/1 var(--display);
   color: var(--accent);
 }
 .queue span,
@@ -203,12 +203,12 @@
   overflow-wrap: anywhere;
 }
 .queue li > span:first-child {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .queue small,
 .films small,
 .board small {
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .queue a,
 .teams a {
@@ -228,7 +228,7 @@
 }
 .teams h3,
 .board > h3 {
-  font-size: 22px;
+  font-size: var(--text-heading);
   padding-bottom: 8px;
 }
 .teams h3 {
@@ -281,7 +281,7 @@
   z-index: 1;
 }
 .cover span {
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .play {
   min-height: 44px;
@@ -348,7 +348,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .row h2 {
-    font-size: 26px;
+    font-size: var(--text-panel);
   }
   .lookup input {
     width: 132px;
@@ -364,7 +364,7 @@
     margin-top: 28px;
   }
   .caption {
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   .stream {
     aspect-ratio: auto;

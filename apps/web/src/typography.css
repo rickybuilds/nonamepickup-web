@@ -1,0 +1,23 @@
+/* Keep rem tied to the reader’s browser settings. */
+:root {
+  --sans: "IBM Plex Sans Variable", sans-serif;
+  --display: "Barlow Condensed", sans-serif;
+  --text-caption: 0.75rem;
+  --text-meta: 0.8125rem;
+  --text-small: 0.875rem;
+  --text-body: 0.9375rem;
+  --text-control: 1rem;
+  --text-lead: 1.125rem;
+  --text-subtitle: 1.25rem;
+  --text-heading: 1.375rem;
+  --text-section: 1.5rem;
+  --text-panel: 1.75rem;
+  --text-title: 2rem;
+  --text-feature: 2.25rem;
+  --text-page: clamp(2.625rem, 1.5rem + 3.5vw, 4.25rem);
+  --text-card: clamp(1.375rem, 1rem + 1vw, 1.875rem);
+}
+
+body {
+  font: var(--text-body)/1.5 var(--sans);
+}

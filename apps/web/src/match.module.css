@@ -78,11 +78,11 @@
   flex: none;
 }
 .thumb b {
-  font-size: 17px;
+  font-size: var(--text-lead);
 }
 .rosters {
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .rosters div {
   border-left: 3px solid #79bbff;
@@ -101,7 +101,7 @@
   text-align: right;
 }
 .result span {
-  font: 700 28px var(--display);
+  font: 700 var(--text-panel) var(--display);
   display: inline-block;
   min-width: 44px;
 }
@@ -133,7 +133,7 @@
   filter: brightness(1.2);
 }
 .gallery strong {
-  font-size: 18px;
+  font-size: var(--text-lead);
 }
 .hero {
   isolation: isolate;
@@ -187,7 +187,7 @@
   gap: 10px;
 }
 .summary strong {
-  font: 700 32px var(--display);
+  font: 700 var(--text-title) var(--display);
 }
 .summary div:nth-child(3) {
   color: #79bbff;
@@ -196,16 +196,14 @@
   color: #ff8784;
 }
 .score {
-  font: 700 clamp(44px, 6vw, 82px)/1 var(--display);
+  font: 700 clamp(2.75rem, 6vw, 5.125rem)/1 var(--display);
   text-align: center;
   color: #9cadbf;
 }
 .score small {
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  font:
-    600 14px "IBM Plex Sans Variable",
-    sans-serif;
+  font: 600 var(--text-small) var(--sans);
   margin-top: 6px;
   color: white;
 }
@@ -223,7 +221,7 @@
   width: 100%;
   border-collapse: collapse;
   text-align: right;
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .table th,
 .table td {
@@ -235,7 +233,7 @@
 .table th button {
   background: #17202a;
   color: var(--soft);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .table th button {
   padding: 0;
@@ -332,7 +330,7 @@
     justify-self: center;
   }
   .tools select {
-    font-size: 14px;
+    font-size: var(--text-small);
   }
   .fixture {
     padding: 12px 0;
@@ -341,7 +339,7 @@
     gap: 8px;
   }
   .thumb b {
-    font-size: 15px;
+    font-size: var(--text-body);
   }
   .thumb img,
   .thumb > span:first-child {
@@ -349,24 +347,24 @@
     height: 48px;
   }
   .thumb small {
-    font-size: 11px;
+    font-size: var(--text-caption);
   }
   .result {
     gap: 2px;
   }
   .result span {
     min-width: 32px;
-    font-size: 23px;
+    font-size: var(--text-section);
   }
   .rosters {
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
   .rosters div {
     column-gap: 8px;
   }
   .pager {
     gap: 4px;
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   .pager button {
     padding: 6px;
@@ -385,7 +383,7 @@
     margin: 12px 0 18px;
   }
   .score small {
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
   .table th:first-child {
     min-width: 102px;

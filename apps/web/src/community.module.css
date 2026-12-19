@@ -27,13 +27,13 @@
   color: var(--soft);
 }
 .totals b {
-  font: 700 26px var(--display);
+  font: 700 var(--text-panel) var(--display);
   color: white;
 }
 .since,
 .switches button {
   color: var(--soft);
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .switches {
   gap: 4px;
@@ -62,7 +62,7 @@
   gap: 9px;
   color: var(--accent);
   text-transform: uppercase;
-  font: 700 20px var(--display);
+  font: 700 var(--text-subtitle) var(--display);
 }
 .wire a,
 .line a {
@@ -112,7 +112,7 @@
   text-align: right;
 }
 .line small {
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .map {
   grid-template-columns: 22px 76px 1fr 62px;
@@ -120,7 +120,7 @@
 }
 .map b {
   text-align: right;
-  font-size: 16px;
+  font-size: var(--text-control);
 }
 .map img,
 .map > span {
@@ -154,14 +154,14 @@
   grid-template-columns: 1fr 1.15fr 1fr;
 }
 .legends .line strong small {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .footer {
   padding: 32px 0;
   color: var(--soft);
 }
 .footer h2 {
-  font-size: 24px;
+  font-size: var(--text-section);
   color: white;
 }
 .footer > div > div {
@@ -196,10 +196,10 @@
   }
   .since {
     display: block;
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
   .switches button {
-    font-size: 13px;
+    font-size: var(--text-meta);
     padding: 9px;
   }
   .wire {
@@ -218,7 +218,7 @@
   }
   .line small,
   .line strong {
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
 }
 @media (max-width: 390px) {
@@ -227,7 +227,7 @@
   }
   .totals {
     gap: 12px;
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   .line,
   .legends .line {
@@ -253,12 +253,12 @@
   gap: 8px;
 }
 .footer h2 {
-  font-size: 22px;
+  font-size: var(--text-heading);
   margin-bottom: 5px;
 }
 .footer a {
   width: fit-content;
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 @media (max-width: 640px) {
   .footer > div > div {

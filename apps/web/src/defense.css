@@ -11,7 +11,7 @@
   border: none;
 }
 .diq-hero h1 {
-  font-size: clamp(44px, 5vw, 68px);
+  font-size: var(--text-page);
 }
 .diq-hero em {
   font-style: normal;
@@ -19,7 +19,7 @@
 #defense-main p {
   margin: 6px 0 12px;
   color: var(--soft);
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .diq-modes,
 .diq-form,
@@ -39,7 +39,7 @@
 .diq-modes button,
 .diq-primary,
 .diq-secondary {
-  font-size: 14px;
+  font-size: var(--text-small);
   font-weight: 650;
   padding: 12px 18px;
 }
@@ -72,7 +72,7 @@
 }
 .diq-field label {
   display: block;
-  font-size: 13px;
+  font-size: var(--text-meta);
   font-weight: 600;
   color: var(--soft);
   margin-bottom: 7px;
@@ -101,7 +101,7 @@
 }
 #defense-main .diq-control-note {
   margin: 13px 0 0;
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 #defense-main .is-error {
   color: #ff9292;
@@ -116,18 +116,18 @@
   flex-wrap: wrap;
 }
 .diq-result-heading h2 {
-  font-size: 34px;
+  font-size: var(--text-feature);
   overflow-wrap: anywhere;
 }
 .diq-result-heading > a,
 .diq-table a,
 .diq-results-detail summary {
   color: var(--accent);
-  font-size: 14px;
+  font-size: var(--text-small);
   cursor: pointer;
 }
 .diq-unused-toggle {
-  font-size: 13px;
+  font-size: var(--text-meta);
   color: var(--soft);
   flex-wrap: wrap;
 }
@@ -159,12 +159,12 @@
   border-bottom: 1px solid var(--line);
 }
 .diq-player-header h4 {
-  font: 700 19px/1.2 "IBM Plex Sans Variable";
+  font: 700 var(--text-subtitle)/1.2 var(--sans);
   text-transform: none;
   overflow-wrap: anywhere;
 }
 .diq-tag {
-  font-size: 13px;
+  font-size: var(--text-meta);
   color: var(--soft);
   text-align: right;
 }
@@ -178,12 +178,12 @@
   gap: 18px;
   align-items: center;
   padding: 6px 0;
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .diq-column-labels,
 .diq-na,
 .diq-bar-value small {
-  font-size: 13px;
+  font-size: var(--text-meta);
   color: var(--soft);
 }
 .diq-class-name img {
@@ -214,7 +214,7 @@
 .diq-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 14px;
+  font-size: var(--text-small);
   text-align: left;
 }
 .diq-table :is(th, td) {
@@ -252,7 +252,7 @@
   .diq-class-row {
     gap: 9px;
     grid-template-columns: 1.2fr 1fr 1fr;
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
   .diq-class-name {
     gap: 4px;
@@ -262,7 +262,7 @@
     flex-wrap: wrap;
   }
   .diq-bar-value small {
-    font-size: 11px;
+    font-size: var(--text-caption);
   }
   .diq-modes button {
     padding: 10px;

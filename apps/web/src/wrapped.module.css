@@ -64,7 +64,7 @@
   color: var(--soft);
 }
 .launch h2 {
-  font-size: clamp(28px, 4vw, 44px);
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
   margin: 6px 0 8px;
   color: white;
 }
@@ -88,7 +88,7 @@
   padding: 15px 0;
   font-weight: 600;
   gap: 22px;
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .archive a:first-child,
 .top span {
@@ -149,7 +149,7 @@
   z-index: 1;
 }
 .top span {
-  font: 700 22px var(--display);
+  font: 700 var(--text-heading) var(--display);
 }
 .top small {
   color: var(--accent);
@@ -218,7 +218,7 @@
 .scene h1 {
   display: flex;
   white-space: nowrap;
-  font-size: clamp(56px, min(9vw, 14vh), 130px);
+  font-size: clamp(3.5rem, min(9vw, 14vh), 8.125rem);
   line-height: 0.94;
   transform: skew(-4deg);
   margin: 10px 0 15px;
@@ -239,17 +239,17 @@
   font-size: calc(1em * var(--headline-scale, 1));
 }
 .scene h2 {
-  font-size: clamp(24px, 3vw, 42px);
+  font-size: clamp(1.5rem, 3vw, 2.625rem);
 }
 .scene p {
-  font-size: clamp(16px, 1.55vw, 21px);
+  font-size: clamp(1rem, 1.55vw, 1.3125rem);
   line-height: 1.4;
   margin: 12px 0 0;
   text-wrap: pretty;
 }
 .scene p + p,
 .extra p {
-  font-size: 16px;
+  font-size: var(--text-control);
   color: #ccdaea;
 }
 .art {
@@ -298,6 +298,9 @@
 }
 .controls {
   margin-top: 9px;
+}
+.controls span {
+  white-space: nowrap;
 }
 .controls button:last-child {
   margin-left: auto;
@@ -375,7 +378,7 @@
   }
   .archive {
     gap: 10px;
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   .stage {
     height: calc(100svh - 144px);
@@ -389,7 +392,7 @@
     width: 100%;
   }
   .scene h1 {
-    font-size: clamp(52px, 14vw, 82px);
+    font-size: clamp(3.25rem, 14vw, 5.125rem);
   }
   .art {
     opacity: 0.3;
@@ -401,17 +404,17 @@
   }
   .controls {
     gap: 5px;
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   .controls .primary {
     min-width: 76px;
   }
   .top small,
   .bottom small {
-    font-size: 11px;
+    font-size: var(--text-caption);
   }
   .top span {
-    font-size: 17px;
+    font-size: var(--text-lead);
   }
   .top,
   .bottom {
@@ -426,10 +429,10 @@
     font-size: 0;
   }
   .archive select {
-    font-size: 13px;
+    font-size: var(--text-meta);
   }
   .controls span {
-    font-size: 11px;
+    font-size: var(--text-caption);
   }
   .controls button {
     padding: 7px;
@@ -437,8 +440,18 @@
   .top small {
     max-width: 48px;
   }
-  .bottom small {
-    font-size: 10px;
+}
+@media (max-width: 360px) {
+  /* Preserve the arrow icons and give the two-digit counter room. */
+  .bottom .primary svg,
+  .bottom button:last-child svg {
+    display: none;
+  }
+  .bottom .primary {
+    min-width: 4rem;
+  }
+  .bottom .controls {
+    flex-wrap: wrap;
   }
 }
 .extra :global(.medal) {
@@ -468,7 +481,7 @@
   }
   .scene p + p,
   .extra p {
-    font-size: 14px;
+    font-size: var(--text-small);
   }
 }
 @media (prefers-reduced-motion: reduce) {

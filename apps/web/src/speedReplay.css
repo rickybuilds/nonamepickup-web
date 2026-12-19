@@ -32,7 +32,7 @@
   color: var(--accent);
   font-weight: 650;
   letter-spacing: 0.12em;
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .replay-page
   :is(.replay-controls, .replay-topbar, .replay-input-hud, .replay-stats) {
@@ -42,7 +42,7 @@
 }
 .replay-page .replay-actions a {
   color: var(--accent);
-  font-size: 14px;
+  font-size: var(--text-small);
   font-weight: 650;
 }
 @media (min-width: 761px) {
@@ -57,7 +57,7 @@
     padding: 12px 16px;
   }
   .replay-page .replay-topbar h1 {
-    font-size: clamp(24px, 2.5vw, 36px);
+    font-size: clamp(1.5rem, 2.5vw, 2.25rem);
   }
   .replay-page .replay-stats {
     left: 18px;

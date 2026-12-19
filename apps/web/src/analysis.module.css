@@ -23,7 +23,7 @@
   padding-block: 28px;
 }
 .page h1 {
-  font-size: clamp(38px, 6vw, 70px);
+  font-size: var(--text-page);
   letter-spacing: -0.025em;
   margin: 0;
 }
@@ -32,11 +32,11 @@
   color: var(--accent);
 }
 .page h2 {
-  font-size: 32px;
+  font-size: var(--text-title);
   margin: 0;
 }
 .page h3 {
-  font-size: 23px;
+  font-size: var(--text-section);
   margin: 20px 0 10px;
 }
 .page p,
@@ -45,14 +45,14 @@
 .recent,
 .controls label {
   color: var(--soft);
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .page p {
   margin: 14px 0 22px;
 }
 .page small {
   display: block;
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .page p a,
 .row a,
@@ -94,13 +94,13 @@
 .totals > div,
 .formula span {
   color: var(--soft);
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .totals strong,
 .formula b,
 .winner strong {
   display: block;
-  font: 700 36px/1.2 var(--display);
+  font: 700 var(--text-feature)/1.2 var(--display);
   color: white;
 }
 .split,
@@ -128,7 +128,7 @@
   );
   margin: 18px 0;
   color: var(--soft);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .bars > div {
   height: 100%;
@@ -154,7 +154,7 @@
   font-weight: 600;
   line-height: 1.4;
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--text-small);
   text-transform: none;
   margin: 15px 0;
 }
@@ -170,7 +170,7 @@
 }
 .rank > span {
   color: var(--soft);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .rank i {
   position: absolute;
@@ -183,7 +183,7 @@
   background: var(--accent);
 }
 .rank strong {
-  font: 700 23px var(--display);
+  font: 700 var(--text-section) var(--display);
 }
 .rank small {
   font-weight: 400;
@@ -195,7 +195,7 @@
   max-width: 100%;
   font-weight: 500;
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--text-body);
   color: white;
   background: #151d26;
   border: 1px solid #435160;
@@ -239,7 +239,7 @@
 }
 .focus div {
   color: var(--soft);
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .focus b {
   color: white;
@@ -264,7 +264,7 @@
 .page th {
   background: #151d26;
   color: var(--soft);
-  font-size: 14px;
+  font-size: var(--text-small);
   position: sticky;
   top: 0;
 }
@@ -298,7 +298,7 @@
   color: #ff9693;
 }
 .charts summary {
-  font: 700 26px var(--display);
+  font: 700 var(--text-panel) var(--display);
   cursor: pointer;
   text-transform: uppercase;
 }
@@ -318,18 +318,18 @@
 }
 .winner h2,
 .winner strong {
-  font-size: 44px;
+  font-size: var(--text-feature);
   margin: 6px 0;
 }
 .winner small {
   display: inline;
-  font-size: 21px;
+  font-size: var(--text-heading);
 }
 .recent {
   margin-bottom: 32px;
 }
 .formula b {
-  font-size: 28px;
+  font-size: var(--text-panel);
 }
 @media (max-width: 950px) {
   .split {
@@ -342,7 +342,7 @@
     gap: 0 16px;
   }
   .bars {
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
 }
 @media (max-width: 740px) {
@@ -357,18 +357,18 @@
     grid-template-columns: repeat(2, 1fr);
   }
   .page h2 {
-    font-size: 27px;
+    font-size: var(--text-panel);
   }
   .page h1 {
-    font-size: 38px;
+    font-size: var(--text-feature);
   }
   .page td,
   .page th {
     padding: 10px 8px;
-    font-size: 14px;
+    font-size: var(--text-small);
   }
   .tabs a {
-    font-size: 14px;
+    font-size: var(--text-small);
   }
   .formula {
     display: grid;
@@ -380,14 +380,14 @@
   }
   .page .bars {
     height: 182px;
-    font-size: clamp(10px, 2.9vw, 13px);
+    font-size: var(--text-caption);
   }
   .page .bars > div {
     min-width: 0;
     overflow-wrap: normal;
   }
   .winner h2 {
-    font-size: 36px;
+    font-size: var(--text-feature);
   }
   .winner {
     padding: 14px;
