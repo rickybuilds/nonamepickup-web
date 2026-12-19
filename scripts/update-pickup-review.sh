@@ -10,7 +10,7 @@ target=c15ac5a4a04a90c391543be9001ee5a1bea82f4b
 old=fa3ca5b7456c563b3a55df0fca860333ccf04641
 new=$(git -C "$web" rev-parse FETCH_HEAD)
 [[ $EUID == 0 && -s $db && -f $api/v3/.noname-v3 ]]
-[[ $(git -C "$web" rev-parse "$new^") == 931b5c0c3a1571d312e05d1e2e83a8b7015af8b3 ]]
+[[ $(git -C "$web" rev-parse "$new^") == 43d470af5a4d10d197d88659409972a4d734658b ]]
 [[ $(git -C "$web" branch --show-current) == feature/v3-wrapped && $(git -C "$web" rev-parse HEAD) == "$old" ]]
 [[ $(git -C "$api" branch --show-current) == feature/v3-match-preview-api && $(git -C "$api" rev-parse HEAD) == "$base" ]]
 for repo in "$web" "$api"; do git -C "$repo" diff --quiet HEAD --; done
@@ -21,10 +21,23 @@ if ! grep -Fx "$db" < <(readlink /proc/"$pid"/fd/*) >/dev/null; then
   echo "Could not verify that tfcapi has $db open. No update made."
   exit 1
 fi
-for bin in /root/wrapped-only-server/build-tools/node_modules/node-linux-*/bin; do
-  if [[ -x $bin/node ]]; then break; fi
+# Keep the PM2 runtime unchanged. npm's node package may nest the binary.
+tools=/root/noname-build-node24
+legacy=/root/wrapped-only-server/build-tools/node_modules
+buildpath=
+for bin in "$tools/node_modules/node/bin" "$legacy/node/bin" "$legacy/.bin" \
+           "$legacy"/node-linux-*/bin /root/.nvm/versions/node/v24.*/bin "$(dirname "$(command -v node)")"; do
+  if [[ -x $bin/node ]] && "$bin/node" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)'; then
+    buildpath="$bin:$PATH"
+    break
+  fi
 done
-buildpath="$bin:$PATH"
+if [[ -z $buildpath ]]; then
+  echo "Installing a private Node 24 build runtime in $tools"
+  mkdir -p -m 700 "$tools"
+  npm install --prefix "$tools" --no-save --no-package-lock --no-audit --no-fund node@24
+  buildpath="$tools/node_modules/node/bin:$PATH"
+fi
 PATH="$buildpath" node -e 'console.log("Build runtime",process.version); if(parseInt(process.versions.node)<24)process.exit(1)'
 cd "$api"
 git fetch origin refs/heads/feature/pickup-audit-api
