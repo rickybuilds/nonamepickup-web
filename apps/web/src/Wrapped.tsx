@@ -203,9 +203,28 @@ function Player({
     () => !matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const [full, setFull] = useState(false);
-  const [message, setMessage] = useState("");
+  const [expanded, setExpanded] = useState(false);
+
   const stage = useRef<HTMLElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
+
+  async function toggleScreen() {
+    const viewer = stage.current;
+    if (!viewer) return;
+    if (expanded) {
+      setExpanded(false);
+    } else if (document.fullscreenElement === viewer) {
+      await document.exitFullscreen();
+    } else {
+      // Embedded browsers can advertise fullscreen support but deny the request.
+      try {
+        await viewer.requestFullscreen();
+      } catch {
+        setExpanded(true);
+      }
+    }
+  }
+  const [message, setMessage] = useState("");
   const touch = useRef<{ x: number; y: number } | null>(null);
   const slide = slides[i],
     last = i === slides.length - 1;
@@ -265,7 +284,7 @@ function Player({
       if (document.hidden) play(false);
     }
     function screen() {
-      setFull(!!document.fullscreenElement);
+      setFull(document.fullscreenElement === stage.current);
     }
     document.addEventListener("visibilitychange", visibility);
     document.addEventListener("fullscreenchange", screen);
@@ -278,6 +297,8 @@ function Player({
     function keys(e: KeyboardEvent) {
       if (
         dialog.current?.open ||
+        e.defaultPrevented ||
+        (e.target !== document.body && !stage.current?.contains(e.target as Node)) ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
@@ -286,7 +307,8 @@ function Player({
         )
       )
         return;
-      if (e.key === "ArrowRight") go(i + 1);
+      if (e.key === "Escape") setExpanded(false);
+      if (e.key === "ArrowRight" && !last) go(i + 1);
       if (e.key === "ArrowLeft") go(i - 1);
       if (e.key === "Home") {
         e.preventDefault();
@@ -317,7 +339,12 @@ function Player({
     }
   }
   return (
-    <section ref={stage} className={s.stage} aria-label="NoName Wrapped">
+    <section
+      ref={stage}
+      className={s.stage}
+      data-expanded={expanded || undefined}
+      aria-label="NoName Wrapped"
+    >
       <div className={s.track} aria-hidden="true">
         {slides.map((_, n) => (
           <span key={n}>
@@ -330,18 +357,12 @@ function Player({
           NN <em>//</em> WRAPPED {recap.period.year}
         </span>
         {preview && <small>Private preview</small>}
-        {document.fullscreenEnabled && (
-          <button
-            aria-label="Toggle fullscreen"
-            onClick={() =>
-              full
-                ? document.exitFullscreen()
-                : stage.current?.requestFullscreen()
-            }
-          >
-            {full ? <Minimize /> : <Maximize />}
-          </button>
-        )}
+        <button
+          aria-label={full || expanded ? "Exit fullscreen" : "Enter fullscreen"}
+          onClick={toggleScreen}
+        >
+          {full || expanded ? <Minimize /> : <Maximize />}
+        </button>
         <a href={back} aria-label={"Exit to " + backLabel}>
           <X />
         </a>
@@ -371,7 +392,7 @@ function Player({
             Math.abs(dx) > 50 &&
             Math.abs(dx) > 1.5 * Math.abs(t.clientY - p.y)
           )
-            go(i + (dx < 0 ? 1 : -1));
+            go(Math.min(slides.length - 1, i + (dx < 0 ? 1 : -1)));
         }}
       >
         <div
@@ -414,10 +435,11 @@ function Player({
             {last ? "Replay" : playing ? "Pause" : "Play"}
           </button>
           <button
-            aria-label={last ? "Replay" : "Next slide"}
+            aria-label="Next slide"
+            disabled={last}
             onClick={() => go(i + 1)}
           >
-            {last ? <RotateCcw /> : <ChevronRight />}
+            <ChevronRight />
           </button>
           <span>
             {i + 1} / {slides.length}

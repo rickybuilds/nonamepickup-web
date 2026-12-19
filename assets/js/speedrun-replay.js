@@ -118,7 +118,7 @@ const readStoredReplayToggle = (key, defaultValue = true) => {
 };
 const readStoredReplayFov = () => {
   try {
-    const value = Number(window.localStorage?.getItem?.(REPLAY_FOV_STORAGE_KEY));
+    const value = Number(window.localStorage?.getItem?.(REPLAY_FOV_STORAGE_KEY) ?? DEFAULT_REPLAY_FOV);
     if (!Number.isFinite(value)) return DEFAULT_REPLAY_FOV;
     return THREE.MathUtils.clamp(value, MIN_REPLAY_FOV, MAX_REPLAY_FOV);
   } catch {
@@ -390,7 +390,10 @@ function setTrailVisible(visible) {
     zoneRootVisible: zoneRoot?.visible ?? null
   });
   const button = $("replay-trail");
-  if (button) button.classList.toggle("active", state.showTrail);
+  if (button) {
+    button.classList.toggle("active", state.showTrail);
+    button.setAttribute("aria-pressed", String(state.showTrail));
+  }
 }
 
 function setZoneVisualsVisible(visible) {
@@ -401,7 +404,10 @@ function setZoneVisualsVisible(visible) {
     checkpointCount: zoneRoot?.children?.length ?? 0
   });
   const button = $("replay-zones");
-  if (button) button.classList.toggle("active", state.showZones);
+  if (button) {
+    button.classList.toggle("active", state.showZones);
+    button.setAttribute("aria-pressed", String(state.showZones));
+  }
 }
 
 function setZonesEnabled(visible) {
@@ -2648,6 +2654,9 @@ function renderReplayScene() {
 }
 
 function setPlaying(playing) {
+  if (playing && state.duration > 0 && state.playbackTime >= state.duration) {
+    seekToReplayTime(0);
+  }
   state.playing = Boolean(playing);
   document.body.classList.toggle("replay-playing", state.playing);
   const playButton = $("replay-play");
@@ -2729,11 +2738,23 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
-async function exportReplayWebM() {
-  const button = $("replay-export");
-  if (!button || !renderer?.domElement) return;
+function setPlaybackSpeed(speed) {
+  state.speed = speed;
+  document.querySelectorAll("[data-speed]").forEach(button => {
+    const selected = Number(button.dataset.speed) === speed;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+}
 
-  if (!window.MediaRecorder) {
+function exportReplayWebM() {
+  const button = $("replay-export");
+  if (!button || button.disabled || !renderer?.domElement || !state.duration) return;
+
+  const mimeType = ["video/webm;codecs=vp9", "video/webm"].find(type =>
+    window.MediaRecorder?.isTypeSupported?.(type)
+  );
+  if (!mimeType || !renderer.domElement.captureStream) {
     alert("Replay export is not supported in this browser.");
     return;
   }
@@ -2742,27 +2763,42 @@ async function exportReplayWebM() {
   const oldTime = state.playbackTime;
   const oldSpeed = state.speed;
 
+  let stream, recorder, checkDone;
+  const chunks = [];
+  try {
+    stream = renderer.domElement.captureStream(60);
+    recorder = new MediaRecorder(stream, { mimeType });
+    recorder.start();
+  } catch {
+    stream?.getTracks().forEach(track => track.stop());
+    alert("Replay recording could not start in this browser.");
+    return;
+  }
+
   button.disabled = true;
   button.textContent = "Recording...";
-
-  state.playbackTime = 0;
-  state.frameIndex = 0;
-  state.speed = 1;
-  state.playing = true;
-
-  const stream = renderer.domElement.captureStream(60);
-  const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-    ? "video/webm;codecs=vp9"
-    : "video/webm";
-
-  const recorder = new MediaRecorder(stream, { mimeType });
-  const chunks = [];
+  setPlaybackSpeed(1);
+  seekToReplayTime(0);
+  setPlaying(true);
+  let failed = false;
+  recorder.onerror = () => { failed = true; };
 
   recorder.ondataavailable = event => {
     if (event.data?.size) chunks.push(event.data);
   };
 
   recorder.onstop = () => {
+    clearInterval(checkDone);
+    stream.getTracks().forEach(track => track.stop());
+    seekToReplayTime(oldTime);
+    setPlaybackSpeed(oldSpeed);
+    setPlaying(oldPlaying);
+    button.disabled = false;
+    button.textContent = "Export Replay";
+    if (failed || !chunks.length) {
+      alert("Replay recording failed. Try exporting again.");
+      return;
+    }
     const blob = new Blob(chunks, { type: "video/webm" });
     const url = URL.createObjectURL(blob);
 
@@ -2775,21 +2811,11 @@ async function exportReplayWebM() {
     a.download = `${map}_${cls}_${playerName}_replay.webm`.replace(/[^a-z0-9_.-]+/gi, "_");
     a.click();
 
-    URL.revokeObjectURL(url);
-
-    state.playbackTime = oldTime;
-    state.frameIndex = 0;
-    state.speed = oldSpeed;
-    setPlaying(oldPlaying);
-
-    button.disabled = false;
-    button.textContent = "Export Replay";
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  recorder.start();
-
-  const checkDone = setInterval(() => {
-    if (state.playbackTime >= state.duration) {
+  checkDone = setInterval(() => {
+    if (recorder.state !== "inactive" && state.playbackTime >= state.duration) {
       clearInterval(checkDone);
       setPlaying(false);
       recorder.stop();
@@ -2822,11 +2848,11 @@ function wireControls() {
     renderReplayScene();
   });
 
+  setPlaybackSpeed(state.speed);
   document.querySelectorAll("[data-speed]").forEach(button => {
     button.addEventListener("click", () => {
-      state.speed = Number(button.dataset.speed) || 1;
+      setPlaybackSpeed(Number(button.dataset.speed) || 1);
       setOverlaysVisible(true);
-      document.querySelectorAll("[data-speed]").forEach(item => item.classList.toggle("active", item === button));
     });
   });
 

@@ -8,7 +8,7 @@ import { Radio, UsersRound, Menu, X } from "lucide-react";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource-variable/ibm-plex-sans";
 import { useQueue } from "./feeds";
-import { Activity, Community, Directory, directoryGroups } from "./Community";
+import { Activity, Community, Directory, directoryGroups, jumpTo } from "./Community";
 import { LiveBoard } from "./LiveBoard";
 import { Results } from "./Results";
 import s from "./home.module.css";
@@ -72,8 +72,15 @@ function Navigation() {
     menu = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const close = (e: Event) => {
-      if (more.current && !more.current.contains(e.target as Node))
+      const target = e.target as Node;
+      if (more.current && !more.current.contains(target))
         more.current.open = false;
+      if (
+        open &&
+        e.type === "focusin" &&
+        !menu.current?.contains(target) &&
+        !document.getElementById("primary")?.contains(target)
+      ) setOpen(false);
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -96,10 +103,10 @@ function Navigation() {
   }, [open]);
   return (
     <>
-      <a className={s.skip} href="#content">
+      <a className={s.skip} href="#content" onClick={jumpTo}>
         Skip to content
       </a>
-      <header id="top" data-fonts={fonts || undefined}>
+      <header id="top" tabIndex={-1} data-fonts={fonts || undefined}>
         <div className={s.wrap}>
           <a
             href={import.meta.env.BASE_URL}

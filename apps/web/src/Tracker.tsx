@@ -360,7 +360,7 @@ export default function Tracker() {
           <div className={s.row}>
             <h2>Player records</h2>
             <small role="status">
-              {isPlaceholderData ? "Searching…" : number(total) + " matches"}
+              {isPlaceholderData ? "Searching…" : number(total) + (total === 1 ? " match" : " matches")}
             </small>
           </div>
           <div className={s.labels}>
@@ -389,8 +389,8 @@ export default function Tracker() {
               </span>
               <span>{date(p.last_seen)}</span>
               <span>
-                {number(p.alias_count)} aliases
-                <small>{number(p.ip_count)} IPs</small>
+                {number(p.alias_count)} {p.alias_count === 1 ? "alias" : "aliases"}
+                <small>{number(p.ip_count)} {p.ip_count === 1 ? "IP" : "IPs"}</small>
               </span>
               <ChevronRight size={17} />
             </button>

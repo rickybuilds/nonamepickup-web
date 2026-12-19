@@ -76,7 +76,7 @@
         <div class="replay-actions">
           <button id="replay-compare-toggle" type="button" class="replay-compare-button" aria-expanded="false" aria-controls="replay-compare-panel">Add run</button>
           <button id="replay-export" type="button" class="replay-export-button">Export Replay</button>
-          <a id="replay-map-link" href="speedruns.html">Speedruns</a>
+          <a id="replay-map-link" href="speedruns.html">Back to map</a>
         </div>
       </section>
 
@@ -154,7 +154,7 @@
         <label class="replay-scrubber">
           <span id="replay-clock">0:00.000</span>
           <span class="replay-scrubber-track">
-            <input id="replay-slider" type="range" min="0" max="1000" step="1" value="0">
+            <input id="replay-slider" aria-label="Replay position" type="range" min="0" max="1000" step="1" value="0">
             <span id="replay-scrubber-markers" class="replay-scrubber-markers"></span>
           </span>
           <span id="replay-duration">0:00.000</span>

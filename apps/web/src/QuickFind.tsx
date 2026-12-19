@@ -89,7 +89,7 @@ export default function QuickFind() {
         e.metaKey ||
         e.altKey ||
         e.defaultPrevented ||
-        document.querySelector("dialog[open],:fullscreen") ||
+        document.querySelector("dialog[open],:fullscreen,[data-expanded=true]") ||
         (e.target as Element)?.closest?.(
           "input,textarea,select,[contenteditable]",
         )

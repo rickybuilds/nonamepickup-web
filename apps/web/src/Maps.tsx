@@ -52,7 +52,7 @@ function Directory() {
             placeholder="Find a map"
             onChange={(e) => set(e.target.value)}
           />
-          <span>{filtered?.length} maps</span>
+          <span>{filtered?.length} {filtered?.length === 1 ? "map" : "maps"}</span>
         </div>
         {maps.isError ? (
           <Failure what="maps" retry={maps.refetch} />
@@ -67,7 +67,7 @@ function Directory() {
                 <MapImage name={m.map} />
                 <strong>{m.map}</strong>
                 <small>
-                  {m.games} matches · {m.avgScorePerTeam ?? "—"} points per team
+                  {m.games} {m.games === 1 ? "match" : "matches"} · {m.avgScorePerTeam ?? "—"} points per team
                 </small>
               </a>
             ))}
@@ -318,7 +318,7 @@ function MapProfile({ name }: { name: string }) {
                       go(1);
                     }}
                   />
-                  <span>{rows.length} matches</span>
+                  <span>{rows.length} {rows.length === 1 ? "match" : "matches"}</span>
                 </div>
                 <MatchList rows={rows.slice((page - 1) * 12, page * 12)} />
                 <Pager

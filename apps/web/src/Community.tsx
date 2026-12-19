@@ -1,5 +1,5 @@
 import { useYears } from "./WrappedLaunch";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import {
   ArrowRight,
   ChevronLeft,
@@ -31,9 +31,12 @@ const periods = {
   all: "All time",
 } as const;
 
+type Period = keyof typeof periods;
+const periodKeys = Object.keys(periods) as Period[];
+
 export function Activity() {
   const home = useFeed("home");
-  const [period, setPeriod] = useState<keyof typeof periods>("7d");
+  const [period, setPeriod] = useState<Period>("7d");
   const summary = home.data?.summary;
   if (!summary)
     return (
@@ -46,26 +49,23 @@ export function Activity() {
       </div>
     );
   const first = summary.firstMatchAt && new Date(summary.firstMatchAt * 1000);
-  const games =
-    period === "all" ? summary.totalMatches : summary[`matches${period}`];
-  const players =
-    period === "all"
-      ? summary.uniquePlayers
-      : summary[`uniquePlayers${period}`];
+  const totals = (field: "matches" | "uniquePlayers", all: number) =>
+    periodKeys.map((key) => (
+      <b key={key} aria-hidden={key !== period}>
+        {(key === "all" ? all : summary[`${field}${key}`]).toLocaleString()}
+      </b>
+    ));
   return (
     <section className={s.strip} aria-label="Community activity">
       <div className={h.wrap}>
-        <div className={s.totals} aria-live="polite">
-          <span>
-            <b>{games.toLocaleString()}</b> matches
-          </span>
-          <span>
-            <b>{players.toLocaleString()}</b>{" "}
-            {period === "all" ? "rated players" : "players"}
+        <div className={s.totals} aria-live="polite" aria-atomic="true">
+          <span>{totals("matches", summary.totalMatches)} matches</span>
+          <span title={period === "all" ? "All-time count of rated players" : undefined}>
+            {totals("uniquePlayers", summary.uniquePlayers)} players
           </span>
         </div>
         <div className={s.switches}>
-          {(Object.keys(periods) as (keyof typeof periods)[]).map((key) => (
+          {periodKeys.map((key) => (
             <button
               key={key}
               aria-pressed={key === period}
@@ -390,6 +390,16 @@ export const directoryGroups = [
     ],
   },
 ];
+// In-page navigation must preserve the current report tab or replay hash.
+export function jumpTo(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const target = document.getElementById(event.currentTarget.hash.slice(1));
+  if (!target) return;
+  event.preventDefault();
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+}
+
 export function Directory() {
   const archive = useYears("community").data?.years;
   return (
@@ -410,7 +420,7 @@ export function Directory() {
             </section>
           ))}
         </div>
-        <a href="#top">Back to top ↑</a>
+        <a href="#top" onClick={jumpTo}>Back to top ↑</a>
       </div>
     </footer>
   );

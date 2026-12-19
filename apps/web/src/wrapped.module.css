@@ -112,7 +112,20 @@
   margin-bottom: 32px;
   background: #0c1015;
 }
+:global(html):has(.stage[data-expanded]) {
+  scrollbar-gutter: auto;
+}
+:global(body):has(.stage[data-expanded]) {
+  overflow: hidden;
+}
+.stage[data-expanded] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.stage[data-expanded],
 .stage:fullscreen {
+  min-height: 0;
   height: 100dvh;
   border: 0;
   border-radius: 0;

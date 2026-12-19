@@ -40,10 +40,12 @@ function Picker({
             {selected.hidden || selected.elo == null
               ? "Elo private"
               : selected.elo + " Elo"}{" "}
-            · {selected.games} games
+            · {selected.games} {selected.games === 1 ? "game" : "games"}
           </small>
         </div>
-        <button onClick={() => choose("")}>Change</button>
+        <button aria-label={"Change " + side} onClick={() => choose("")}>
+          Change
+        </button>
       </div>
     );
   const choices = players.filter((p) => p.id !== other && matches(p, term));
@@ -51,8 +53,8 @@ function Picker({
     <div className={s.picker}>
       <input
         type="search"
-        aria-label={side}
-        placeholder={side}
+        aria-label={"Search " + side}
+        placeholder={"Search " + side}
         value={term}
         onChange={(e) => set(e.target.value)}
       />
@@ -77,7 +79,7 @@ function Picker({
         </div>
       ) : (
         <select
-          aria-label={"Choose a player"}
+          aria-label={"Choose " + side}
           value=""
           onChange={(e) => choose(e.target.value)}
         >
@@ -128,17 +130,17 @@ export default function Compare() {
         ) : roster.data ? (
           <div className={s.duel}>
             <Picker
-              side="Search first player"
+              side="first player"
               players={roster.data.all}
               id={a}
               other={b}
               choose={(v) => update(v, b)}
             />
-            <button aria-label="Swap players" onClick={() => update(b, a)}>
+            <button aria-label="Swap players" disabled={a === b} onClick={() => update(b, a)}>
               <ArrowLeftRight size={22} />
             </button>
             <Picker
-              side="Search second player"
+              side="second player"
               players={roster.data.all}
               id={b}
               other={a}
@@ -158,19 +160,20 @@ export default function Compare() {
               <section>
                 <h2>As teammates</h2>
                 <p>
-                  {team.gp} matches ·{" "}
+                  {team.gp} {team.gp === 1 ? "match" : "matches"} ·{" "}
                   {team.w + team.l ? team.win_pct + "% of decided games won" : "No decisions"}
                 </p>
                 <div className={s.figures}>
-                  <span>{team.w} wins</span>
-                  <span>{team.l} losses</span>
-                  <span>{team.t} ties</span>
+                  <span>{team.w} {team.w === 1 ? "win" : "wins"}</span>
+                  <span>{team.l} {team.l === 1 ? "loss" : "losses"}</span>
+                  <span>{team.t} {team.t === 1 ? "tie" : "ties"}</span>
                 </div>
               </section>
               <section>
                 <h2>Head to head</h2>
                 <p>
-                  {vs.gp} matches · {vs.t} ties
+                  {vs.gp} {vs.gp === 1 ? "match" : "matches"} · {vs.t}{" "}
+                  {vs.t === 1 ? "tie" : "ties"}
                 </p>
                 {[data.players.p1, data.players.p2].map((p, i) => (
                   <a className={s.bar} key={p.id} href={profile(p.id)}>
@@ -181,7 +184,8 @@ export default function Compare() {
                       value={i ? vs.p2_w : vs.p1_w}
                     />
                     <strong>
-                      {i ? vs.p2_w : vs.p1_w} wins{" "}
+                      {i ? vs.p2_w : vs.p1_w}{" "}
+                      {(i ? vs.p2_w : vs.p1_w) === 1 ? "win" : "wins"}{" "}
                       {vs.p1_w + vs.p2_w > 0 && (
                         <small>
                           {i ? vs.p2_win_pct : vs.p1_win_pct}% decided
