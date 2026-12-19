@@ -205,6 +205,7 @@
   --tone: #ffcc87;
 }
 .scene article {
+  min-width: 0;
   width: 56%;
   position: relative;
   animation: enter 0.44s ease-out;
@@ -215,14 +216,27 @@
   color: var(--tone);
 }
 .scene h1 {
+  display: flex;
+  white-space: nowrap;
   font-size: clamp(56px, min(9vw, 14vh), 130px);
   line-height: 0.94;
-  letter-spacing: -0.02em;
   transform: skew(-4deg);
   margin: 10px 0 15px;
 }
-.scene h1.long {
-  font-size: clamp(40px, min(6vw, 10vh), 84px);
+.measure,
+.fitted {
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.measure {
+  position: absolute;
+  visibility: hidden;
+  width: 0;
+  height: 1em;
+  overflow: hidden;
+}
+.fitted {
+  font-size: calc(1em * var(--headline-scale, 1));
 }
 .scene h2 {
   font-size: clamp(24px, 3vw, 42px);
@@ -376,9 +390,6 @@
   }
   .scene h1 {
     font-size: clamp(52px, 14vw, 82px);
-  }
-  .scene h1.long {
-    font-size: clamp(38px, 9vw, 65px);
   }
   .art {
     opacity: 0.3;

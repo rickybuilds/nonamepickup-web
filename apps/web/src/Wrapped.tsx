@@ -117,6 +117,44 @@ export default function Wrapped() {
   );
 }
 
+function Headline({ value, playing }: { value: string; playing: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const measure = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const box = heading.current!;
+    const sample = measure.current!;
+    // Measure the final value at full size so animated counts stay steady.
+    function fit() {
+      const scale = Math.min(
+        1,
+        (box.clientWidth - 4) / Math.max(1, sample.scrollWidth),
+      );
+      if (scale > 0) box.style.setProperty("--headline-scale", String(scale));
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    observer.observe(sample);
+    document.fonts.addEventListener("loadingdone", fit);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", fit);
+    };
+  }, [value]);
+
+  return (
+    <h1 ref={heading}>
+      <span ref={measure} className={s.measure} aria-hidden="true">
+        {value}
+      </span>
+      <span className={s.fitted}>
+        <Count value={value} playing={playing} />
+      </span>
+    </h1>
+  );
+}
+
 function Count({ value, playing }: { value: string; playing: boolean }) {
   const [text, change] = useState(value);
   useEffect(() => {
@@ -345,11 +383,7 @@ function Player({
         />
         <article aria-live="polite">
           <span className={h.label}>{slide.tag}</span>
-          <h1
-            className={String(slide.headline).length > 12 ? s.long : undefined}
-          >
-            <Count value={String(slide.headline)} playing={playing} />
-          </h1>
+          <Headline value={String(slide.headline)} playing={playing} />
           <h2>{slide.subtitle}</h2>
           <p>{slide.text}</p>
           {slide.detail && <p>{slide.detail}</p>}
