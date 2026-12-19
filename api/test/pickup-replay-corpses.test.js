@@ -87,7 +87,7 @@ test("schema-v3 player visuals are persistent across weapons, crouch, death, and
 
 test("schema-v3 crouch uses baked crouch_idle player geometry instead of scaling", () => {
   const root = path.resolve(__dirname, "..", "..");
-  const playerRoot = path.join(root, "assets", "models", "player");
+  const playerRoot = path.join(root, "assets", "tfc", "models", "player", "variants");
   const crouched = fs.readdirSync(playerRoot, { recursive: true })
     .filter(name => /_(?:blue|red|yellow|green)_crouch\.glb$/.test(name));
   assert.equal(crouched.length, 40);
@@ -163,7 +163,7 @@ test("worker streams large CSVs and branches projectile/objective definitions by
   assert.match(worker, /buildableDefinitions/);
 });
 
-test("catalog provides class-held weapons and distinct buildable team palettes", () => {
+test("catalog provides versioned class-held weapons and distinct buildable team palettes", async () => {
   const root = path.resolve(__dirname, "..", "..");
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "assets", "tfc", "models", "manifest.json"), "utf8"));
   const nailgun = manifest.models["models/p_nailgun.mdl"];
@@ -178,9 +178,34 @@ test("catalog provides class-held weapons and distinct buildable team palettes",
   assert.match(converter, /driver_source/);
   assert.match(converter, /bip01 r clavicle.*bip01 r arm/);
   assert.match(converter, /force_team_recolor/);
-  assert.match(source, /const TFC_MODEL_ASSET_VERSION = "20260731schema3fix5"/);
-  assert.match(source, /url\?\.includes\("\/assets\/tfc\/models\/"\)/);
-  assert.match(source, /loader\.load\(assetUrl/);
+  // Only the catalog can supply a URL, even when telemetry names a plausible weapon.
+  const requests = [];
+  const context = vm.createContext({
+    CLASS_MODELS: { 1: ["scout"] }, state: {}, modelCache: new Map(),
+    fetch: async url => {
+      requests.push(url);
+      return { ok: true, json: async () => manifest };
+    },
+    loader: { load(url, done) { requests.push(url); done({ scene: {} }); } }
+  });
+  const version = source.match(/const TFC_MODEL_ASSET_VERSION = "[^"]+";/)[0];
+  const functions = ["loadTfcModelCatalog", "thirdPersonModelUrl", "loadModelAsset"].map(name =>
+    source.match(new RegExp("(?:async )?function " + name + "\\([^]*?\\n\\}"))[0]
+  );
+  vm.runInContext([version, ...functions].join("\n"), context);
+  context.state.modelCatalog = await context.loadTfcModelCatalog();
+  const weaponUrl = name => context.thirdPersonModelUrl({ kind: "weapon", path: name }, 1);
+  assert.equal(weaponUrl("models/p_custom_server_weapon.mdl"), null);
+  const url = weaponUrl("models/p_nailgun.mdl");
+  assert.equal(url, nailgun.heldVariants.scout);
+  await context.loadModelAsset(url);
+  await context.loadModelAsset(url);
+  assert.equal(requests.length, 2, "the catalog and one cached weapon are fetched once each");
+  const [catalogUrl, assetUrl] = requests.map(item => new URL(item, "https://local.invalid"));
+  assert.equal(catalogUrl.pathname, "/assets/tfc/models/manifest.json");
+  assert.equal(assetUrl.pathname, url);
+  assert.ok(catalogUrl.searchParams.get("v"));
+  assert.equal(assetUrl.searchParams.get("v"), catalogUrl.searchParams.get("v"));
 });
 
 test("catalog allowlists standard rocket and hand-grenade replay fallbacks", () => {

@@ -9,7 +9,19 @@ const css = fs.readFileSync(path.join(root, "assets", "css", "pickup-replay.css"
 const source = fs.readFileSync(path.join(root, "assets", "js", "pickup-replay.js"), "utf8");
 
 test("pickup replay uses the complete site-wide navigation", () => {
-  assert.match(html, /class="site-nav"[\s\S]*href="index\.html"[\s\S]*href="speedruns\.html"[\s\S]*href="live\.html" class="nav-live"[\s\S]*href="matches\.html" aria-current="page"[\s\S]*href="leaderboard\.html"[\s\S]*href="analytics\.html"[\s\S]*href="compare\.html"/);
+  const $ = require("cheerio").load(html);
+  const nav = $("nav.site-nav");
+  assert.equal(nav.length, 1);
+  for (const page of ["index", "matches", "leaderboard", "speedruns", "live"]) {
+    assert.equal(nav.children(`a[href="${page}.html"]`).length, 1, page);
+  }
+  assert.equal(nav.find('[aria-current="page"]').attr("href"), "matches.html");
+  assert.equal(nav.find("a.nav-live").attr("href"), "live.html");
+  const more = nav.find("details.nav-more");
+  assert.equal(more.children("summary").text().trim(), "More");
+  for (const page of ["analytics", "compare"]) {
+    assert.equal(more.find(`a[href="${page}.html"]`).length, 1, page);
+  }
   assert.match(html, /id="global-search"[^>]*autocomplete="off"[^>]*autocorrect="off"[^>]*autocapitalize="off"[^>]*spellcheck="false"/);
 });
 

@@ -43,9 +43,19 @@ test("pickup and speedrun replays use the same launcher projectile colors", () =
   }
 });
 
-test("pickup replay cache key exposes the latest projectile classifier", () => {
-  const module = read("assets/js/pickup-replay.js");
-  assert.match(module, /replay-projectile-visuals\.js\?v=20260731blood2/);
+test("both replay renderers load the same versioned classifier and honor the launcher class", () => {
+  const imports = ["pickup-replay.js", "pickup-replay-v2.js"].map(file => {
+    const specifier = read("assets/js/" + file).match(/from "(\.\/replay-projectile-visuals\.js\?v=[^"]+)"/);
+    assert.ok(specifier, file + " needs a versioned projectile module");
+    return specifier[1];
+  });
+  assert.equal(imports[0], imports[1]);
+  const classifier = read("assets/js/replay-projectile-visuals.js")
+    .replace(/^import .*$/gm, "").replace(/^export /gm, "");
+  const classify = require("node:vm").runInNewContext(classifier + "\nreplayProjectileDefinition");
+  const model = "models/pipebomb.mdl";
+  assert.equal(classify({ model, classname: "tf_gl_pipebomb", ownerWeapon: 18 }).key, "pipe-yellow");
+  assert.equal(classify({ model, classname: "tf_gl_grenade", ownerWeapon: 19 }).key, "pipe-blue");
 });
 
 test("shared pipebomb model cannot override launcher entity class", () => {

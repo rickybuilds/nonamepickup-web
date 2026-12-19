@@ -56,20 +56,24 @@ test("capture API retains genuine zero captures and separates maps without weigh
   assert.deepEqual(payload([], []), []);
 });
 
-test("capture SQL excludes unfinished/unknown maps and resolves Steam roster identities", () => {
+test("capture SQL excludes non-pickups, unfinished games and unknown maps and resolves Steam roster identities", () => {
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(":memory:");
   try {
     db.exec(`
-      CREATE TABLE matches (match_id TEXT, created_at INTEGER, map_name TEXT, blue_ids TEXT, red_ids TEXT, status TEXT);
+      CREATE TABLE matches (match_id TEXT, created_at INTEGER, map_name TEXT, blue_ids TEXT, red_ids TEXT, status TEXT, match_type TEXT);
       CREATE TABLE match_player_stats (match_id TEXT, player_key TEXT, steam_id TEXT, flag_captures INTEGER);
       CREATE TABLE player_steam_ids (steam_id TEXT, discord_id TEXT);
       CREATE TABLE ratings (player_id TEXT, display_name TEXT);
       INSERT INTO player_steam_ids VALUES ('steam-a', 'a'), ('steam-b', 'b');
       INSERT INTO ratings VALUES ('a', 'Alpha');
     `);
-    for (const [id, status, mapName] of [["good", "completed", "well"], ["active", "active", "well"], ["unknown", "completed", "(unknown)"], ["blank", "completed", "  "], ["null", "completed", null]]) {
-      db.prepare("INSERT INTO matches VALUES (?, 100, ?, ?, ?, ?)").run(id, mapName, '["a"]', '["b"]', status);
+    for (const [id, status, mapName, type = "pickup"] of [
+      ["good", "completed", "well"], ["active", "active", "well"],
+      ["unknown", "completed", "(unknown)"], ["blank", "completed", "  "],
+      ["null", "completed", null], ["other", "completed", "well", "scrim"]
+    ]) {
+      db.prepare("INSERT INTO matches VALUES (?, 100, ?, ?, ?, ?, ?)").run(id, mapName, '["a"]', '["b"]', status, type);
       db.prepare("INSERT INTO match_player_stats VALUES (?, ?, ?, ?)").run(id, "steam-a", "steam-a", 6);
       db.prepare("INSERT INTO match_player_stats VALUES (?, ?, ?, ?)").run(id, "steam-b", "steam-b", 2);
     }

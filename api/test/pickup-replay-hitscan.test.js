@@ -5,8 +5,10 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..", "..");
-const source = fs.readFileSync(path.join(root, "assets", "js", "pickup-replay.js"), "utf8");
 const html = fs.readFileSync(path.join(root, "pickup-replay.html"), "utf8");
+const entry = require("cheerio").load(html)('script[type="module"][src]').attr("src");
+const replay = new URL(entry, "https://local.invalid/pickup-replay.html");
+const source = fs.readFileSync(path.join(root, replay.pathname), "utf8");
 
 test("assault cannon fire requires the recorded AC model, +attack, and a living player", () => {
   const body = source.match(/function assaultCannonActive\(frame\) \{[\s\S]*?\n\}/)?.[0];
@@ -53,8 +55,8 @@ test("assault cannon effects originate at the player muzzle and honor the projec
   assert.match(source, /updateAssaultCannonVisual\(track, frame, state\.playbackTime\)/);
   assert.match(source, /hitscanRoot\.visible = state\.showProjectiles/);
   assert.match(source, /if \(track\.acFireVisual\) track\.acFireVisual\.group\.visible = false/);
-  assert.match(html, /pickup-replay\.js\?v=20260802lights5/);
-
+  assert.match(replay.pathname, /^\/assets\/js\/pickup-replay(?:-v\d+)?\.js$/);
+  assert.ok(replay.searchParams.get("v"), "the deployed renderer must be cache-versioned");
 });
 
 test("held weapons inherit the normalized player model scale", () => {
@@ -72,7 +74,7 @@ test("held weapons inherit the normalized player model scale", () => {
       maxX: Math.max(...vectors.map(accessor => accessor.max[0]))
     };
   };
-  const player = glbBounds(path.join(root, "assets", "models", "player", "hvyweapon", "hvyweapon2_red.glb"));
+  const player = glbBounds(path.join(root, "assets", "tfc", "models", "player", "variants", "hvyweapon", "hvyweapon2_red.glb"));
   const cannon = glbBounds(path.join(root, "assets", "tfc", "models", "held", "hvyweapon", "p_mini.glb"));
   const playerScale = 72 / player.height;
   assert.ok(playerScale > 0.9 && playerScale < 0.95);

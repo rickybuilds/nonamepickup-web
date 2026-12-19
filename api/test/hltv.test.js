@@ -91,11 +91,20 @@ test("original upstream comparison executes with real private map and model asse
       await page.addScriptTag({content:'const FX={init(){throw Error("noname_skip_browser_render")}};'});
       for(const file of ["conc.js","conc_aim.js","blood_hits.js","studio.js","viewer.js"])await page.addScriptTag({content:fs.readFileSync(path.join(root,"web",file),"utf8")});
       assert.equal(await page.evaluate(()=>Studio.available()),true,JSON.stringify(errors));
-      const code=`const key=${(shot=>`${shot.slot}|${shot.t}|${shot.weapon}`).toString()};const evidenceQueues=${adapter.evidenceQueues.toString()};const loadViewer=()=>({S,prefs,Studio,ConcEstimate,ConcAim,BloodHits,buildData,loadMap,runConcAim,playerState,serverModelPath,who});const compare=${adapter.compare.toString()};`;
+      // Match the headless adapter's UI setup, retaining the real WebGL geometry and scanner.
+      const code=`
+        renderReview=()=>{}; drawTimeline=()=>{}; shotStats=()=>{};
+        const key=shot=>[shot.slot,shot.t,shot.weapon].join("|");
+        const evidenceQueues=${adapter.evidenceQueues};
+        const loadDemo=${adapter.loadDemo};
+        const loadViewer=()=>({S,prefs,Studio,ConcEstimate,ConcAim,BloodHits,buildData,loadMap,runConcAim,runAnalysis,playerState,serverModelPath,who});
+        const compare=${adapter.compare};
+      `;
       await page.addScriptTag({content:code});
       const browserResult=await page.evaluate(async ({meta,bytes,log})=>compare("",meta,Uint8Array.from(bytes).buffer,log,fetch),{meta,bytes:[...Buffer.concat(parts)],log});
       assert.deepEqual(browserResult.groups,result.groups,"Real WebGL and inert drawing must yield identical counters");
       assert.deepEqual(browserResult.audits,result.audits,"Original geometry and evidence output must agree");
+      assert.deepEqual(browserResult.scanner,result.scanner,"Browser and headless scanners must agree");
       assert.deepEqual(errors,[]);
     }finally{reader.close();await browser.close();}
   }
@@ -118,10 +127,19 @@ test("feature and cleanup default off; cleanup preview defaults on",()=>{
   const c=require("../src/hltv/config").config({});
   assert.equal(c.enabled,false);assert.equal(c.cleanupEnabled,false);assert.equal(c.dryRun,true);
   assert.equal(c.manualRetentionEnabled,false);
-  assert.equal(require("../src/hltv/upstream").upstreamConfig({}).enabled,false);
-  assert.equal(require("../src/hltv/upstream").upstreamConfig({}).statisticsEnabled,false);
-  assert.equal(require("../src/hltv/upstream").upstreamConfig({}).statisticsAutoCollect,false);
-  assert.equal(require("../src/hltv/upstream").upstreamConfig({}).gapReviewEnabled,false);
+  const { upstreamConfig } = require("../src/hltv/upstream");
+  const defaults = upstreamConfig({});
+  assert.equal(defaults.enabled,false);
+  assert.equal(defaults.statisticsEnabled,false);
+  const { queueAutomaticStatistics } = require("../src/hltv/statisticsQueue");
+  const enabled = { HLTV_UPSTREAM_ENABLED: "true", HLTV_STATISTICS_ENABLED: "true" };
+  assert.equal(upstreamConfig(enabled).statisticsAutoCollect,true);
+  // The collection preference alone must never start a job.
+  for (const env of [{}, {HLTV_UPSTREAM_ENABLED:"true"}, {HLTV_STATISTICS_ENABLED:"true"},
+    {...enabled, HLTV_STATISTICS_AUTO_COLLECT:"false"}]) {
+    assert.equal(queueAutomaticStatistics(null,upstreamConfig(env)),null);
+  }
+  assert.equal(defaults.gapReviewEnabled,false);
 });
 test("automatic statistics collection queues once and releases only its own finished lease",t=>{
   const {registry:r,root,manifest}=fixture(t),{queueAutomaticStatistics,releaseStatisticsLeases}=require("../src/hltv/statisticsQueue");

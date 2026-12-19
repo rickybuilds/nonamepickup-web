@@ -225,4 +225,4 @@ if(require.main===module){
   const task=mode==="--pipes"?runPipes(root,directory):run(root,directory,mode===undefined?undefined:Number(mode));
   task.then(result=>process.stdout.write(JSON.stringify(result))).catch(error=>{process.stderr.write(error.message);process.exitCode=1;});
 }
-module.exports = { loadViewer,compare,assetReader,run,evidenceQueues };
+module.exports = { loadViewer, loadDemo, compare, assetReader, run, evidenceQueues };

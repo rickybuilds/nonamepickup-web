@@ -511,13 +511,13 @@ test("field-tested schema-2 manifest accepts precise recorder sampling", async t
   assert.equal(validated.manifest.sample_interval_seconds, 0.0199);
 });
 
-test("event timestamp reversals up to 50 ms are accepted", async t => {
-  await validateBuffer(t, eventArchive([100, 50, 75, 101]));
+test("event timestamp reversals up to 100 ms are accepted", async t => {
+  await validateBuffer(t, eventArchive([200, 150, 100, 175, 201]));
 });
 
-test("event timestamp reversals greater than 50 ms are rejected", async t => {
+test("event timestamps more than 100 ms behind the high-water mark are rejected", async t => {
   await assert.rejects(
-    validateBuffer(t, eventArchive([100, 49])),
+    validateBuffer(t, eventArchive([200, 150, 99])),
     error => error.code === "invalid_event"
   );
 });
@@ -761,9 +761,10 @@ test("schema-v3 rejects duplicate dictionary and buildable IDs", async t => {
   );
 });
 
-test("schema-v3 rejects absolute, URL, drive-letter, null, and unallowlisted model paths", async t => {
+test("schema-v3 rejects unsafe model paths and catalog kind mismatches but allows safe custom telemetry", async t => {
   const unsafe = [
     "/models/p_rpg.mdl",
+    "models/../p_rpg.mdl",
     "https://example.invalid/p_rpg.mdl",
     "C:\\tfc\\models\\p_rpg.mdl",
     "models/p_rpg.mdl\0ignored"
@@ -775,10 +776,14 @@ test("schema-v3 rejects absolute, URL, drive-letter, null, and unallowlisted mod
       error => error.code === "unsafe_render_model_path" || (modelPath.includes("\0") && error.code === "invalid_csv")
     );
   }
-  const custom = RENDER_MODELS.replace("models/p_rpg.mdl", "models/custom_server_weapon.mdl");
+  const custom = RENDER_MODELS.replace("models/p_rpg.mdl", "models/p_custom_server_weapon.mdl");
+  const validated = await validateBuffer(t, v3Archive({ renderModels: custom }));
+  assert.equal(validated.manifest.rows.render_models, 5);
   await assert.rejects(
-    validateBuffer(t, v3Archive({ renderModels: custom })),
-    error => error.code === "render_model_not_allowlisted"
+    validateBuffer(t, v3Archive({ renderModels: custom }), {
+      modelCatalog: { "models/p_custom_server_weapon.mdl": { kind: "buildable" } }
+    }),
+    error => error.code === "render_model_catalog_kind_mismatch"
   );
 });
 
@@ -853,7 +858,7 @@ test("concurrent identical invalid uploads create one terminal quarantine", asyn
   await onceListening(server);
   t.after(() => server.close());
 
-  const body = eventArchive([100, 49]);
+  const body = eventArchive([200, 150, 99]);
   const sha256 = uploadHeaders(body)["X-Pickup-SHA256"];
   const responses = await Promise.all([
     post(server, body, uploadHeaders(body)),

@@ -411,13 +411,13 @@ test("invalid performance and zero variance use equal-share fallback", () => {
   const invalidReplay = replayFixedPool([replayMatch({ available: false })]);
   assert.equal(invalidReplay.games[0].fallback, true);
   assert.ok(invalidReplay.games[0].fallback_reasons.includes("statistics_unavailable"));
-  assert.deepEqual(invalidReplay.games[0].players.filter(row => row.team === "BLUE").map(row => row.wide_delta), [16, 16, 16, 16]);
+  assert.deepEqual(invalidReplay.games[0].players.filter(row => row.team === "BLUE").map(row => row.actual_delta), [16, 16, 16, 16]);
 
   const zeroVariance = replayMatch();
   zeroVariance.performance.players.forEach(player => { player.final_score = 50; });
   const zeroReplay = replayFixedPool([zeroVariance]);
   assert.ok(zeroReplay.games[0].fallback_reasons.includes("blue_team_standard_deviation_zero"));
-  assert.deepEqual(zeroReplay.games[0].players.filter(row => row.team === "RED").map(row => row.gentle_delta), [-20, -20, -20, -20]);
+  assert.deepEqual(zeroReplay.games[0].players.filter(row => row.team === "RED").map(row => row.actual_delta), [-20, -20, -20, -20]);
 });
 
 test("missing, extra, and duplicated identity mappings trigger fallbacks", () => {
@@ -433,15 +433,20 @@ test("missing, extra, and duplicated identity mappings trigger fallbacks", () =>
   assert.ok(replay.games[2].fallback_reasons.includes("performance_identity_duplicated"));
 });
 
-test("fixed-pool replay is chronological, cumulative, separate, and read-only", () => {
+test("fixed-pool replay accumulates performance deltas separately from recorded ratings in chronological order", () => {
   const fixture = [replayMatch({ index: 3 }), replayMatch({ index: 1 }), replayMatch({ index: 2 })];
   const original = structuredClone(fixture);
   const replay = replayFixedPool(fixture);
   assert.deepEqual(replay.games.map(game => game.match_id), ["m1", "m2", "m3"]);
   const player = replay.players.find(row => row.id === "p4");
   assert.equal(player.games, 3);
-  assert.equal(player.actual, 1051);
-  assert.notEqual(player.wide, player.actual);
-  assert.notEqual(player.gentle, player.wide);
+  // The top scorer receives 19 of the 64 points after the 30% cap and rounding.
+  // The recorded fixture awards 16 per match, independently of the simulation.
+  const rows = replay.games.map(game => game.players.find(row => row.id === "p4"));
+  assert.deepEqual(rows.map(row => row.before), [1003, 1019, 1035]);
+  assert.deepEqual(rows.map(row => row.actual_delta), [19, 19, 19]);
+  assert.deepEqual(player.paths.actual, [1003, 1022, 1041, 1060]);
+  assert.equal(player.actual, 1060);
+  assert.deepEqual(replay.validation, []);
   assert.deepEqual(fixture, original, "the replay must not mutate source records");
 });

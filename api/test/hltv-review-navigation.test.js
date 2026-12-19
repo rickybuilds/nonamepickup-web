@@ -3,8 +3,10 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const html=fs.readFileSync(path.join(__dirname,"../src/hltv/review.html"),"utf8");
 const publicNavigation=["index.html","matches.html","leaderboard.html","speedruns.html","live.html","sitemap.xml"].map(file=>fs.readFileSync(path.join(__dirname,"../..",file),"utf8")).join("\n");
 const script=/<script>([\s\S]*?)<\/script>/.exec(html)[1];
-test("authenticated review shell reuses the public NN//TFC header without exposing HLTV publicly",()=>{
-  assert.match(html,/id="authenticatedHeader" class="site-header" hidden/);
+test("review login and workspace share the public NN//TFC header without exposing HLTV publicly",()=>{
+  assert.match(html,/<base href="\/">/);
+  assert.match(html,/<header class="site-header">[\s\S]*<\/header>[\s\S]*id="loginPanel"/);
+  assert.match(html,/<section id="workspace" hidden>/);
   assert.match(html,/src="\/assets\/js\/main\.js[^\"]*" defer/);
   for(const [href,label] of [["index.html","Home"],["matches.html","Matches"],["leaderboard.html","Players"],["speedruns.html","Speedruns"],["live.html","Live"]])
     assert.match(html,new RegExp(`href="${href}"[^>]*>${label}<\\/a>`));
@@ -15,7 +17,12 @@ test("authenticated review shell reuses the public NN//TFC header without exposi
   assert.doesNotMatch(publicNavigation,/HLTV|hltv-review|\/admin\/hltv/);
 });
 function section(start,end){const a=script.indexOf(start),b=script.indexOf(end,a);assert.ok(a>=0&&b>a);return script.slice(a,b);}
-const runtime=[section("const pendingControls=","function tableControls("),section("async function refresh(){","async function open("),section("function navigateRegistry(","function renderRecoveryLinks(")].join("\n");
+function handler(name) {
+  const match=script.match(new RegExp("^(?:async )?function "+name+"\\([^]*?\\n\\}", "m"));
+  assert.ok(match, "Missing review handler: "+name);
+  return match[0];
+}
+const runtime=[section("const pendingControls=","function tableControls("),handler("refresh"),handler("navigateRegistry")].join("\n");
 const storage=count=>({current_demos:count,demos:count,open_reviews:0,high_priority_reviews:0,free_bytes:1073741824,low_disk:false,policy:[{class:"normal",days:7}]});
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
 function harness(responder=async route=>route.startsWith("/demos?")?[]:storage(1)){
