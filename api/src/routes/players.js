@@ -75,7 +75,7 @@ router.get("/players/search",(req,res)=>{
       LEFT JOIN primary_steam ps ON CAST(ps.discord_id AS TEXT)=CAST(r.player_id AS TEXT)
       LEFT JOIN steam_profiles sp ON sp.steam_id=ps.steam_id
       LEFT JOIN rating_changes rc ON rc.player_id=r.player_id
-      LEFT JOIN matches m ON m.match_id=rc.match_id AND m.status='completed'
+      LEFT JOIN matches m ON m.match_id=rc.match_id AND m.status='completed' AND m.match_type='pickup'
       WHERE CAST(r.player_id AS TEXT)=?
          OR LOWER(COALESCE(r.display_name,'')) LIKE LOWER(?) ESCAPE '\\'
       GROUP BY r.player_id
@@ -296,13 +296,13 @@ function withGranularEventSnapshot(identityWhere,victimWhere,matchFilter,matchPa
   try{
     timedGranularQuery(timingPrefix+":selectEvents",()=>db.prepare(`
       CREATE TEMP TABLE ${attackerTable} AS
-      SELECT e.* FROM main.match_kill_events e
+      SELECT e.* FROM match_kill_events e
       WHERE ${identityWhere.sql} ${matchFilter}
     `).run(...identityWhere.params,...matchParams));
     if(includeVictims){
       timedGranularQuery(timingPrefix+":selectVictimEvents",()=>db.prepare(`
         CREATE TEMP TABLE ${victimTable} AS
-        SELECT e.* FROM main.match_kill_events e
+        SELECT e.* FROM match_kill_events e
         WHERE ${victimWhere.sql} ${matchFilter}
       `).run(...victimWhere.params,...matchParams));
     }
@@ -334,8 +334,8 @@ function buildGranularPlayerPayload(identity,options){
         COUNT(DISTINCT e.match_id || ':' || e.round_num) AS rounds,
         SUM(CASE WHEN COALESCE(e.is_enemy_kill,0)=1 THEN 1 ELSE 0 END) AS enemyKills,
         SUM(CASE WHEN COALESCE(e.is_team_kill,0)=1 THEN 1 ELSE 0 END) AS teamKills,
-        SUM(CASE WHEN COALESCE(e.is_conced,0)=1 THEN 1 ELSE 0 END) AS concededKills,
-        SUM(CASE WHEN COALESCE(e.is_flag_carrier_kill,0)=1 THEN 1 ELSE 0 END) AS flagCarrierKills,
+        SUM(CASE WHEN e.is_enemy_kill=1 AND COALESCE(e.is_conced,0)=1 THEN 1 ELSE 0 END) AS concededKills,
+        SUM(CASE WHEN e.is_enemy_kill=1 AND COALESCE(e.is_flag_carrier_kill,0)=1 THEN 1 ELSE 0 END) AS flagCarrierKills,
         SUM(CASE WHEN ${officialWhere} THEN 1 ELSE 0 END) AS officialClassKills,
         SUM(CASE WHEN NOT (${officialWhere}) THEN 1 ELSE 0 END) AS uncertainClassKills
       FROM ${attackerTable} e
@@ -352,7 +352,7 @@ function buildGranularPlayerPayload(identity,options){
       SELECT
         ${records.sample}
       FROM matches m
-      WHERE m.status='completed'
+      WHERE m.status='completed' AND m.match_type='pickup'
         AND m.match_id IN (
           SELECT DISTINCT e.match_id
           FROM ${attackerTable} e
@@ -415,7 +415,7 @@ function buildGranularPlayerPayload(identity,options){
           AND COALESCE(e.is_enemy_kill,1)=1
           ${matchFilter}
       ) cm
-      JOIN matches m ON m.match_id=cm.match_id AND m.status='completed'
+      JOIN matches m ON m.match_id=cm.match_id AND m.status='completed' AND m.match_type='pickup'
       GROUP BY cm.class
       ORDER BY matches DESC,cm.class
     `).all(
@@ -519,7 +519,7 @@ function buildGranularPlayerPayload(identity,options){
       FROM ${attackerTable} e
       WHERE ${identityWhere.sql}
         AND ${officialWhere}
-        AND COALESCE(e.is_flag_carrier_kill,0)=1
+        AND e.is_enemy_kill=1 AND COALESCE(e.is_flag_carrier_kill,0)=1
         ${matchFilter}
       GROUP BY class,e.weapon
       ORDER BY kills DESC,class,e.weapon
@@ -535,7 +535,7 @@ function buildGranularPlayerPayload(identity,options){
       FROM ${attackerTable} e
       WHERE ${identityWhere.sql}
         AND ${officialWhere}
-        AND COALESCE(e.is_conced,0)=1
+        AND e.is_enemy_kill=1 AND COALESCE(e.is_conced,0)=1
         ${matchFilter}
       GROUP BY class,e.weapon
       ORDER BY kills DESC,class,e.weapon
@@ -551,14 +551,14 @@ function buildGranularPlayerPayload(identity,options){
         FROM ${attackerTable} e
         WHERE ${identityWhere.sql}
           AND ${officialWhere}
-          AND COALESCE(e.is_flag_carrier_kill,0)=1
+          AND e.is_enemy_kill=1 AND COALESCE(e.is_flag_carrier_kill,0)=1
           ${matchFilter}
         UNION ALL
         SELECT 'conced' AS objective,e.match_id
         FROM ${attackerTable} e
         WHERE ${identityWhere.sql}
           AND ${officialWhere}
-          AND COALESCE(e.is_conced,0)=1
+          AND e.is_enemy_kill=1 AND COALESCE(e.is_conced,0)=1
           ${matchFilter}
       )
       GROUP BY objective
@@ -584,7 +584,7 @@ function buildGranularPlayerPayload(identity,options){
         FROM ${attackerTable} e
         WHERE ${identityWhere.sql}
           AND ${officialWhere}
-          AND COALESCE(e.is_flag_carrier_kill,0)=1
+          AND e.is_enemy_kill=1 AND COALESCE(e.is_flag_carrier_kill,0)=1
           ${matchFilter}
         UNION ALL
         SELECT
@@ -594,7 +594,7 @@ function buildGranularPlayerPayload(identity,options){
         FROM ${attackerTable} e
         WHERE ${identityWhere.sql}
           AND ${officialWhere}
-          AND COALESCE(e.is_conced,0)=1
+          AND e.is_enemy_kill=1 AND COALESCE(e.is_conced,0)=1
           ${matchFilter}
       )
       GROUP BY objective,class
@@ -956,7 +956,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
         ${records.profile}
       FROM rating_changes rc
       JOIN matches m ON m.match_id=rc.match_id
-      WHERE rc.player_id=? AND m.status='completed'
+      WHERE rc.player_id=? AND m.status='completed' AND m.match_type='pickup'
     `).get(discordId);
 
     const historyRows=db.prepare(`
@@ -972,7 +972,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
       FROM rating_changes rc
       LEFT JOIN matches m ON m.match_id=rc.match_id
       WHERE rc.player_id=?
-        AND m.status='completed'
+        AND m.status='completed' AND m.match_type='pickup'
       ORDER BY rc.ts ASC, rc.match_id ASC
     `).all(discordId);
 
@@ -1039,7 +1039,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
         AND (
           SELECT DISTINCT rc.match_id FROM rating_changes rc
           JOIN matches m ON m.match_id=rc.match_id
-          WHERE rc.player_id=r.player_id AND m.status='completed'
+          WHERE rc.player_id=r.player_id AND m.status='completed' AND m.match_type='pickup'
           LIMIT 1 OFFSET 9
         ) IS NOT NULL
     `).get(player.rating,player.rating,discordId).rank;
@@ -1090,6 +1090,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
         SUM(flag_time_seconds) AS flag_time,
         SUM(conc_jumps) AS conc_jumps
       FROM player_rows
+      WHERE match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')
     `).get(...steamIds,...steamIds,...steamIds):null;
 
     const classRows=steamIds.length?db.prepare(`
@@ -1097,7 +1098,8 @@ router.get("/player/:discordId/v3",(req,res)=>{
             SUM(seconds) AS seconds,
             COUNT(DISTINCT match_id) AS matches
       FROM match_player_classes
-      WHERE player_key IN (${placeholders(steamIds)})
+      WHERE match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')
+        AND player_key IN (${placeholders(steamIds)})
       GROUP BY class_name
       ORDER BY seconds DESC
     `).all(...steamIds):[];
@@ -1221,7 +1223,7 @@ router.get("/player/:id/recent", (req, res) => {
       FROM rating_changes rc
       JOIN matches m ON m.match_id = rc.match_id
       WHERE rc.player_id = ?
-        AND m.status = 'completed'
+        AND m.status = 'completed' AND m.match_type='pickup'
       ORDER BY m.created_at DESC
       LIMIT ?
     `).all(pid, limit);
@@ -1290,7 +1292,7 @@ router.get("/player/:id/recent", (req, res) => {
       SELECT DISTINCT m.server_name
       FROM rating_changes rc
       JOIN matches m ON m.match_id = rc.match_id
-      WHERE rc.player_id = ? AND m.status = 'completed'
+      WHERE rc.player_id = ? AND m.status = 'completed' AND m.match_type='pickup'
         AND m.server_name IS NOT NULL AND TRIM(m.server_name) != ''
       ORDER BY m.server_name COLLATE NOCASE
     `).all(pid).map(row => row.server_name);
@@ -1369,7 +1371,7 @@ router.get("/topplayers", (req, res) => {
           FROM rating_changes r
           JOIN matches m ON m.match_id = r.match_id
           LEFT JOIN user_prefs prefs ON prefs.player_id = r.player_id
-          WHERE m.status='completed' AND m.created_at >= ? AND COALESCE(prefs.hide_elo,0)=0
+          WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ? AND COALESCE(prefs.hide_elo,0)=0
           GROUP BY r.player_id
           HAVING games > 0
           ORDER BY delta DESC
@@ -1387,7 +1389,7 @@ router.get("/topplayers", (req, res) => {
         JOIN matches m ON m.match_id = r.match_id
         LEFT JOIN ratings rt ON rt.player_id = td.player_id
         LEFT JOIN user_prefs up ON up.player_id = td.player_id
-        WHERE m.status='completed' AND m.created_at >= ?
+        WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ?
         GROUP BY td.player_id
         ORDER BY td.delta DESC
         LIMIT 20

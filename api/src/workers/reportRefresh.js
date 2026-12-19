@@ -15,9 +15,19 @@ const start = process.hrtime.bigint();
 const cpu = process.cpuUsage();
 try {
   db = new Database(process.env.REPORT_DB, { readonly: true, fileMustExist: true, timeout: 1000 });
+  db.pragma("temp_store = FILE");
+  // Scope this disposable read-only worker to the same population as Wrapped.
+  // Some report sections aggregate fact tables without joining matches.
+  if (process.env.REPORT_KIND === "analytics") {
+    db.exec(require("node:fs").readFileSync(require.resolve("../db/weaponTotals.sql"), "utf8"));
+    db.exec("CREATE TEMP VIEW matches AS SELECT * FROM main.matches WHERE status='completed' AND match_type='pickup'");
+    for (const table of ["match_player_stats", "match_player_round_stats", "canonical_match_mvps"]) {
+      db.exec(`CREATE TEMP VIEW ${table} AS SELECT f.* FROM main.${table} f
+        WHERE f.match_id IN (SELECT match_id FROM temp.matches)`);
+    }
+  }
   db.pragma("query_only = ON");
   db.pragma("cache_size = -8192");
-  db.pragma("temp_store = FILE");
   db.exec("BEGIN");
   const bodies = {};
   if (process.env.REPORT_KIND === "analytics") {

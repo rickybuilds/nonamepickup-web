@@ -36,7 +36,7 @@ def clean(rows, signature, kind, audit, expected=None):
 def kills(sql, mid, stats, audit):
     events = list(
         sql(
-            """select round_num,event_time_seconds,attacker_key,victim_key,
+            """select id,round_num,event_time_seconds,attacker_key,victim_key,
         attacker_discord_id,victim_discord_id,attacker_name,victim_name,
         is_enemy_kill,is_team_kill,is_flag_carrier_kill,attacker_team,victim_team,
         attacker_class,attacker_class_confidence,weapon,weapon_name

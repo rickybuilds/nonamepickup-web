@@ -71,7 +71,8 @@ function linkedSteamIds(rows, direct = []) {
 
 function mvpSource(steamIds) {
   const slots = placeholders(steamIds);
-  return `FROM canonical_match_mvps WHERE mvp_player_key IN (${slots}) OR steam_id IN (${slots})`;
+  return `FROM canonical_match_mvps WHERE (mvp_player_key IN (${slots}) OR steam_id IN (${slots}))
+    AND match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')`;
 }
 
 function countPlayerMvps(db, steamIds) {
@@ -123,7 +124,7 @@ function combatFilters(db, cleanString, identity, options, events = false) {
   const profileVictimWhere = eventWhere(identity, "victim");
   const officialWhere = officialKillConfidenceWhere("e");
   function matchScope(alias) {
-    const filters = [],
+    const filters = [`AND ${alias}.match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')`],
       params = [];
     if (serverName) {
       filters.push(`AND ${alias}.match_id IN (SELECT match_id FROM matches WHERE server_name=?)`);
@@ -149,9 +150,9 @@ function combatFilters(db, cleanString, identity, options, events = false) {
     matchParams.push(weaponFilter);
   }
   if (objectiveFilter === "flag") {
-    matchFilters.push("AND COALESCE(e.is_flag_carrier_kill,0)=1");
+    matchFilters.push("AND e.is_enemy_kill=1 AND COALESCE(e.is_flag_carrier_kill,0)=1");
   } else if (objectiveFilter === "conced") {
-    matchFilters.push("AND COALESCE(e.is_conced,0)=1");
+    matchFilters.push("AND e.is_enemy_kill=1 AND COALESCE(e.is_conced,0)=1");
   }
   if (victimFilter) {
     matchFilters.push(`AND (

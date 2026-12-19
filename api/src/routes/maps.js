@@ -50,7 +50,7 @@ function createMapsRouter({
       FROM rating_changes rc
       JOIN matches m ON m.match_id = rc.match_id
       LEFT JOIN ratings r ON r.player_id = rc.player_id
-      WHERE m.status='completed' AND m.map_name=?
+      WHERE m.status='completed' AND m.match_type='pickup' AND m.map_name=?
       GROUP BY rc.player_id
       HAVING gp > 0
       ORDER BY w DESC, gp DESC
@@ -87,7 +87,7 @@ function createMapsRouter({
       SELECT ${matchColumns("m")}
       FROM matches m
       WHERE m.map_name = ?
-        AND m.status IN ('completed','in_progress')
+        AND m.match_type='pickup' AND m.status IN ('completed','in_progress')
       ORDER BY m.created_at DESC
       LIMIT ?
     `).all(map, limit);
@@ -110,7 +110,7 @@ function createMapsRouter({
           COUNT(*) AS games,
           ROUND(AVG((score_blue + score_red) / 2.0), 1) AS avg_score_per_team
         FROM matches
-        WHERE status='completed'
+        WHERE status='completed' AND match_type='pickup'
         GROUP BY map_name
         ORDER BY games DESC
       `).all();

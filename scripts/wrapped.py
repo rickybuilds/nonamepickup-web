@@ -46,6 +46,8 @@ through = datetime.fromtimestamp(hi - 1, zone)
 db = sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)
 db.row_factory = sqlite3.Row
 sql = db.execute
+weapon_view = Path(__file__).resolve().parents[1] / "api/src/db/weaponTotals.sql"
+db.executescript(weapon_view.read_text(encoding="utf8"))
 sql("pragma query_only=on")
 sql("pragma cache_size=-16384")
 sql("pragma threads=0")
@@ -189,6 +191,12 @@ def match_summary():
     audit = Counter()
     keys = {}
     stats = list(rows("match_player_stats"))
+    round_stats = list(rows("match_player_round_stats"))
+    # Older imports populated these fields only on the round rows.
+    round_totals = defaultdict(Counter)
+    for rr in round_stats:
+        for field in ("conced_kills", "sentry_kills", "suicides"):
+            round_totals[rr["player_key"]][field] += rr[field] or 0
     for r in stats:
         pid = owner(r["steam_id"] or r["player_key"])
         keys[r["player_key"]] = pid
@@ -199,6 +207,8 @@ def match_summary():
                 s["outsideRoster"] += 1
             for k in fields:
                 n = r[k] or 0
+                if not n and r["source"] in ("hampalyzer", "tfcstats"):
+                    n = round_totals[r["player_key"]][k]
                 s[k] += n
                 if k in (
                     "flag_captures",
@@ -217,7 +227,7 @@ def match_summary():
             sides[r["round_num"], attack] = "attack"
             sides[r["round_num"], defend] = "defend"
     assignments = {}
-    for r in rows("match_player_round_stats"):
+    for r in round_stats:
         pid = owner(r["steam_id"] or r["player_key"])
         if pid in roster:
             for k in ["flag_captures", "kills", "enemy_damage"]:

@@ -13,6 +13,8 @@ function createDatabase(databasePath, analyticsRetentionDays) {
   initializeSchema(db);
   cleanupAnalytics(db, analyticsRetentionDays);
 
+  db.exec(require("node:fs").readFileSync(require.resolve("../db/weaponTotals.sql"), "utf8"));
+  require("./eventIndex")(db, databasePath);
   return db;
 }
 

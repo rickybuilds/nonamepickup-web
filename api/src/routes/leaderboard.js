@@ -37,7 +37,7 @@ function createLeaderboardHandler({
          FROM rating_changes activity_rc
          JOIN matches activity_match ON activity_match.match_id = activity_rc.match_id
          WHERE activity_rc.player_id = rt.player_id
-           AND activity_match.status = 'completed') AS last_game_at,
+           AND activity_match.status = 'completed' AND activity_match.match_type='pickup') AS last_game_at,
         ${records.standings}
       FROM ratings rt
       LEFT JOIN user_prefs up ON up.player_id = rt.player_id
@@ -45,7 +45,7 @@ function createLeaderboardHandler({
       LEFT JOIN steam_profiles sp ON sp.steam_id = ps.steam_id
       LEFT JOIN rating_changes r ON r.player_id = rt.player_id
       LEFT JOIN matches m ON m.match_id = r.match_id
-           AND m.status='completed'
+           AND m.status='completed' AND m.match_type='pickup'
            ${days > 0 ? "AND m.created_at >= ?" : ""}
       GROUP BY rt.player_id
       ORDER BY COALESCE(up.hide_elo,0), CASE WHEN COALESCE(up.hide_elo,0)=0 THEN rt.rating END DESC, rt.player_id
@@ -116,7 +116,7 @@ function createLeaderboardHandler({
             FROM rating_changes rc
             JOIN matches m ON m.match_id = rc.match_id
             WHERE rc.player_id IN (${placeholders})
-              AND m.status = 'completed'
+              AND m.status = 'completed' AND m.match_type='pickup'
               ${days > 0 ? "AND m.created_at >= ?" : ""}
           )
           SELECT recent.*, EXISTS (
@@ -141,7 +141,7 @@ function createLeaderboardHandler({
           FROM rating_changes rc
           JOIN matches m ON m.match_id = rc.match_id
           WHERE rc.player_id IN (${placeholders})
-            AND m.status = 'completed'
+            AND m.status = 'completed' AND m.match_type='pickup'
             ${days > 0 ? "AND m.created_at >= ?" : ""}
         `,
           )
