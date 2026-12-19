@@ -286,15 +286,17 @@
   animation: wave 2s ease-in-out infinite alternate;
 }
 .extra :global(.bar) {
-  display: flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: 5.25em minmax(0, 1fr) 4em;
+  gap: 8px;
   align-items: center;
   margin: 6px 0;
   font-weight: 600;
   text-transform: capitalize;
 }
-.extra :global(.bar) span {
-  width: 90px;
+.extra :global(.bar) span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .extra :global(.bar) b {
   background: var(--tone);
@@ -408,7 +410,7 @@
     font-size: clamp(3.25rem, 14vw, 5.125rem);
   }
   .art {
-    opacity: 0.3;
+    opacity: 0.2;
     width: min(85%, 40vh);
   }
   .scene[data-cover="true"] .art {

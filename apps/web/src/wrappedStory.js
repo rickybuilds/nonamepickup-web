@@ -50,6 +50,16 @@ const fmt = (n) =>
   n == null
     ? "—"
     : Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 });
+const count = (value, unit, plural = unit + "s") => {
+  const number = fmt(value ?? 0);
+  return number + " " + (number === "1" ? unit : plural);
+};
+const duration = (seconds) =>
+  seconds < 60
+    ? count(seconds, "second")
+    : seconds < 3600
+      ? count(seconds / 60, "minute")
+      : count(seconds / 3600, "hour");
 const esc = (value) =>
   String(value)
     .replaceAll("&", "&amp;")
@@ -73,6 +83,7 @@ export function story(p, community, weaponNames = {}) {
   const { stats: s, period: t, social: r, records: b, elo, classes } = p;
   const who = community ? "The server" : p.name;
   const num = (k) => fmt(s[k] || 0);
+  const tally = (key, unit, plural) => count(s[key], unit, plural);
   const pair = (k) => (r[k] ? r[k][0] + " · " + fmt(r[k][1]) : "—");
   const holder = (k) => community && b[k]?.[4]?.player;
   const record = (k) =>
@@ -127,7 +138,7 @@ export function story(p, community, weaponNames = {}) {
     "The roll call",
     num("games"),
     community
-      ? num("players") + " players answered the call."
+      ? "pickups played by " + tally("players", "player")
       : s.games === 1
         ? "rostered pickup"
         : "rostered pickups",
@@ -138,16 +149,13 @@ export function story(p, community, weaponNames = {}) {
           " blue wins. " +
           num("ties") +
           " ties."
-      : num("wins") +
-          " wins, " +
-          num("losses") +
-          " losses and " +
-          num("ties") +
-          " ties." +
+      : tally("wins", "win") +
+          ", " + tally("losses", "loss", "losses") +
+          " and " + tally("ties", "tie") + "." +
           (s.games >= t.minimum
-            ? " A " + fmt((100 * (s.wins || 0)) / s.games) + "% win rate."
+            ? " Win rate including ties • " + fmt((100 * (s.wins || 0)) / s.games) + "%."
             : ""),
-    (s.seconds ? fmt(s.seconds / 3600) + " hours across both sides. " : "") +
+    (s.seconds ? duration(s.seconds) + (community ? " of combined player time. " : " of logged play. ") : "") +
       "First up on " +
       date(p.first[0]) +
       ". Last seen " +
@@ -162,15 +170,14 @@ export function story(p, community, weaponNames = {}) {
   if (s.games > 1)
     add(
       "Queue history",
-      p.days[1] + (p.days[1] === 1 ? " game" : " games"),
+      count(p.days[1], "game"),
       date(p.days[0]),
       p.days[1] > 1
         ? "The busiest day of the year. The phrase “one more” was doing a lot of work."
         : "One pickup at a time. You actually meant it.",
       p.months[0] +
         " led with " +
-        p.months[1] +
-        (p.months[1] === 1 ? " game. Peak day was " : " games. Peak day was ") +
+        count(p.months[1], "game") + ". Busiest weekday • " +
         p.weekdays[0] +
         ". Busiest start hour • " +
         clock(p.hours[0]) +
@@ -246,7 +253,7 @@ export function story(p, community, weaponNames = {}) {
       r.mapselo ? "Best net ELO • " + pair("mapselo") : "",
       r.mapFriends ? "Most teammates • " + pair("mapFriends") : "",
       r.improved?.[1] > 0
-        ? "Biggest second-half improvement • " + pair("improved") + " points"
+        ? "Largest win-rate gain since July • " + pair("improved") + " percentage points"
         : "",
     ]
       .filter(Boolean)
@@ -256,6 +263,10 @@ export function story(p, community, weaponNames = {}) {
     key === "hwguy" ? "HWGuy" : key.charAt(0).toUpperCase() + key.slice(1);
   if (s.defenseSeconds) {
     const [main, sec] = bestEntry(classes);
+    const share = (n) => {
+      const percent = (100 * n) / s.defenseSeconds;
+      return percent > 0 && percent < 0.1 ? "<0.1%" : fmt(percent) + "%";
+    };
     const bars = Object.entries(classes)
       .sort((a, b) => b[1] - a[1])
       .map(
@@ -263,18 +274,17 @@ export function story(p, community, weaponNames = {}) {
           '<div class="bar"><span>' +
           esc(displayClass(c)) +
           '</span><b style="width:' +
-          (60 * n) / s.defenseSeconds +
+          (100 * n) / s.defenseSeconds +
           '%"></b>' +
-          fmt((100 * n) / s.defenseSeconds) +
-          "%</div>",
+          "<span>" + esc(share(n)) + "</span></div>",
       )
       .join("");
     add(
-      "Defense only  /  " + fmt(s.defenseSeconds / 3600) + " recorded hours",
+      "Time on defense  /  " + duration(s.defenseSeconds),
       main,
-      fmt((100 * sec) / s.defenseSeconds) + "% of defensive time",
-      fmt(sec / 3600) +
-        " hours on " +
+      share(sec) + " of defensive time",
+      duration(sec) +
+        " on " +
         displayClass(main) +
         ". " +
         ({
@@ -316,12 +326,12 @@ export function story(p, community, weaponNames = {}) {
     const stat = (k) => fmt(o[k] || 0);
     const evidence = {
       caps: [
-        stat("flag_captures") + " flags delivered",
-        fmt(value) +
-          " captures per attacking round. The flag stand has started asking for a deposit.",
+        count(o.flag_captures, "flag") + " delivered",
+        count(value, "capture") +
+          " per attacking round. The flag stand has started asking for a deposit.",
       ],
       openers: [
-        stat("initial_touches") + " initial touches",
+        count(o.initial_touches, "opening touch", "opening touches"),
         fmt(value) +
           " per attacking round. You got the flag moving. Somebody else got the parade.",
       ],
@@ -332,10 +342,8 @@ export function story(p, community, weaponNames = {}) {
       ],
       conversion: [
         fmt(value * 100) + " caps per 100 touches",
-        stat("flag_captures") +
-          " captures from " +
-          stat("flag_touches") +
-          " touches. No signature required.",
+        count(o.flag_captures, "capture") + " from " +
+          count(o.flag_touches, "touch", "touches") + ". No signature required.",
       ],
       deaths: [
         fmt(value) + " deaths to defenders per cap",
@@ -368,7 +376,7 @@ export function story(p, community, weaponNames = {}) {
         "You clocked in on offense. The flag kept its distance.",
       ],
       unknown: [
-        num("games") + " rostered pickups",
+        tally("games", "rostered pickup"),
         "No verified attacking rounds or combat events. Your playbook stays classified.",
       ],
     }[metric];
@@ -380,8 +388,7 @@ export function story(p, community, weaponNames = {}) {
         evidence[1],
         o.rounds
           ? (o.rounds < t.minimum ? "Early read • " : "") +
-              stat("rounds") +
-              " attacking rounds logged."
+              count(o.rounds, "attacking round") + " logged."
           : "Limited coverage • no linked round totals.",
       );
   }
@@ -428,20 +435,17 @@ export function story(p, community, weaponNames = {}) {
     add(
       "Frag report",
       num("kills"),
-      "kills • " + num("deaths") + " deaths",
+      (s.kills === 1 ? "kill" : "kills") + " • " + tally("deaths", "death"),
       (s.deaths ? "K/D " + fmt(s.kills / s.deaths) + ". " : "") +
-        num("conced_kills") +
-        " kills while conced. " +
-        num("sentry_kills") +
-        " sentries dismantled.",
+        tally("conced_kills", "kill") + " while concussed. " +
+        tally("sentry_kills", "sentry", "sentries") + " dismantled.",
       p.weapons
         ? "Most kills with " +
             p.weapons[0] +
             " • " +
             fmt(p.weapons[1]) +
             ". " +
-            num("suicides") +
-            " self-inflicted deaths."
+            tally("suicides", "self-inflicted death") + "."
         : "",
     );
     add(
@@ -450,10 +454,10 @@ export function story(p, community, weaponNames = {}) {
       "damage to the other team.",
       num("team_damage") +
         " to teammates. " +
-        num("team_kills") +
+        tally("team_kills", "team kill") +
         (s.team_kills
-          ? " team kills. The uniforms really are different colors."
-          : " team kills. Excellent color recognition."),
+          ? ". The uniforms really are different colors."
+          : ". Excellent color recognition."),
       num("damage_taken") +
         " damage taken." +
         (r.friendly
@@ -463,23 +467,18 @@ export function story(p, community, weaponNames = {}) {
     add(
       "Frequent flyer",
       num("conc_jumps"),
-      "conc jumps",
+      s.conc_jumps === 1 ? "conc jump" : "conc jumps",
       "Gravity filed a complaint. " +
-        num("flag_captures") +
-        " caps, " +
-        num("flag_touches") +
-        " touches and " +
-        num("initial_touches") +
-        " opening touches.",
-      fmt(s.flag_time_seconds / 60) +
-        " minutes holding the flag. " +
-        num("carrierKills") +
-        " enemy carriers stopped.",
+        tally("flag_captures", "cap") + ", " +
+        tally("flag_touches", "touch", "touches") + " and " +
+        tally("initial_touches", "opening touch", "opening touches") + ".",
+      duration(s.flag_time_seconds || 0) + " holding the flag. " +
+        tally("carrierKills", "enemy carrier") + " stopped.",
     );
     add(
       "Map memories",
       r.mapsflag_captures?.[0] || r.mapsgames[0],
-      (r.mapsflag_captures?.[1] || 0) + " captures here",
+      count(r.mapsflag_captures?.[1], "capture") + " here",
       [
         r.mapsdeaths && "Most deaths • " + pair("mapsdeaths"),
         r.mapsMVP && "Most MVPs • " + pair("mapsMVP"),
@@ -522,7 +521,10 @@ export function story(p, community, weaponNames = {}) {
     );
   }
   if (elo.length) {
-    const values = [elo[0][1], ...elo.map((row) => row[2])];
+    // Adjustments between games can set a new low or peak before the next result.
+    const values = elo.flatMap(([, before, after], i) =>
+      i && before === elo[i - 1][2] ? [after] : [before, after],
+    );
     const low = Math.min(...values),
       high = Math.max(...values);
     let floor = values[0],
@@ -540,10 +542,10 @@ export function story(p, community, weaponNames = {}) {
       })
       .join(" ");
     add(
-      "Rating history  /  " + elo.length + " games",
+      "Rating history  /  " + count(elo.length, "rated game"),
       values[0] + " → " + values.at(-1),
       "ELO • low " + low + " / peak " + high,
-      "Biggest recovery from a low • " + bounce + " points.",
+      "Largest rise from an earlier low • " + count(bounce, "point") + ".",
       Object.keys(p.monthlyElo).length === 1
         ? "Only rated month • " + bestEntry(p.monthlyElo).join(" / ")
         : "Best month • " +
@@ -564,7 +566,7 @@ export function story(p, community, weaponNames = {}) {
     add(
       "Ride or die",
       r.withTeamgames[0],
-      r.withTeamgames[1] + " times on your team.",
+      count(r.withTeamgames[1], "game") + " together.",
       "You queued alongside " +
         s.teammates +
         " different teammates." +
@@ -579,7 +581,7 @@ export function story(p, community, weaponNames = {}) {
             r.withTeamrate[2] +
             " games)"
           : "",
-        r.withTeamelo ? "Best shared ELO haul • " + pair("withTeamelo") : "",
+        r.withTeamelo ? "Your best net Elo with a teammate • " + pair("withTeamelo") : "",
         r.againstlosses ? "Most losses against • " + pair("againstlosses") : "",
       ]
         .filter(Boolean)
@@ -598,24 +600,23 @@ export function story(p, community, weaponNames = {}) {
     add(
       "Arch nemesis",
       r.killers[0],
-      fmt(r.killers[1]) + " kills on you.",
+      count(r.killers[1], "kill") + " against you.",
       "You returned the favor " +
-        fmt(r.killers[2]) +
-        " times." +
+        count(r.killers[2], "time") + "." +
         (r.deniers ? " Biggest flag denier • " + pair("deniers") + "." : ""),
     );
   if (r.victims)
     add(
       "Favorite victim",
       r.victims[0],
-      fmt(r.victims[1]) + " kills on them.",
+      count(r.victims[1], "kill") + " against them.",
       r.killers?.[0] === r.victims[0]
         ? "Yes, the same person. At this point it’s a standing appointment."
         : "You two should probably exchange holiday cards.",
       "Biggest rivalry • " +
         pair("rivalry") +
         " combined kills." +
-        (r.edge ? " Largest edge • " + pair("edge") + " kills." : ""),
+        (r.edge ? " Largest edge • " + pair("edge") + (r.edge[1] === 1 ? " kill." : " kills.") : ""),
     );
   if (p.leaders) {
     const awards = [
@@ -706,8 +707,8 @@ export function story(p, community, weaponNames = {}) {
         ? rosterRate
           ? fmt(total * 100) +
             (key === "afterHours"
-              ? "% of pickups started between midnight and 5 AM"
-              : "% of pickups were " + unit)
+              ? "% of their pickups started between midnight and 5 AM"
+              : "% of their pickups were " + unit)
           : total.toFixed(2) + " " + unit + " per tracked game"
         : fmt(total) + " " + unit;
       add(
@@ -745,7 +746,7 @@ export function story(p, community, weaponNames = {}) {
       community
         ? "Server record  /  single player"
         : "Personal best  /  single player",
-      fmt(b.kills[0]) + " kills",
+      count(b.kills[0], "kill"),
       [holder("kills"), b.kills[3]].filter(Boolean).join(" · "),
       community
         ? "One player. One pickup. A lot of trips back to spawn."
@@ -812,7 +813,7 @@ export function story(p, community, weaponNames = {}) {
   }
   if (b["kill run"] || b["round kills"] || b["early cap"]) {
     const plays = [
-      ["kill run", "Longest logged kill run (identified rounds)"],
+      ["kill run", "Longest kill streak in fully identified rounds"],
       ["round kills", "Kills in one round"],
       ["early cap", "Earliest cap (partial logs)"],
     ].filter(([key]) => b[key]);
@@ -821,7 +822,7 @@ export function story(p, community, weaponNames = {}) {
       "Highlight reel",
       holder(key) || b[key][3],
       label + " • " + fmt(b[key][0]) + (key === "early cap" ? " seconds" : ""),
-      [b[key][3], report(key)].filter(Boolean).join(" · "),
+      [holder(key) && b[key][3], report(key)].filter(Boolean).join(" · "),
       "",
       "<p>" +
         jump(key) +
@@ -866,17 +867,19 @@ export function story(p, community, weaponNames = {}) {
         ".",
       "<p>" + jump(b.upset ? "upset" : "blowout") + "</p>",
     );
-  if (s.MVP)
+  if (s.MVP || s.matchMVP)
     add(
       "The trophy room",
       num("MVP"),
-      "MVP games",
-      "Best day • " + p.mvpDays[1] + " on " + date(p.mvpDays[0]) + ".",
+      s.MVP === 1 ? "website MVP game" : "website MVP games",
+      p.mvpDays
+        ? "Best day • " + fmt(p.mvpDays[1]) + " on " + date(p.mvpDays[0]) + "."
+        : "Your NoName MVP awards are tracked separately.",
       "Website awards count once per game." +
         (t.first.matchMVP
           ? " " +
-            num("matchMVP") +
-            " NoName awards recorded since " +
+            tally("matchMVP", "NoName MVP award") +
+            " recorded since " +
             date(t.first.matchMVP) +
             "."
           : ""),
@@ -886,15 +889,15 @@ export function story(p, community, weaponNames = {}) {
     add(
       "Community standings  /  " + under,
       fmt(v) + "%",
-      "of the field behind you in " + k.replaceAll("_", " "),
+      "of qualifying players ranked below you in " + k.replaceAll("_", " "),
       Object.entries(p.percentiles)
         .map(([key, n]) => key.replaceAll("_", " ") + " " + n + "%")
         .join(" · "),
-      "Strictly lower totals among " +
+      "Ties don’t count as lower. We compared " +
         t.pool +
-        " qualifiers for games, " +
+        " players for games and " +
         t.linkedPool +
-        " with linked stats for other categories.",
+        " with linked stats for the other categories.",
     );
   }
   if (!community)
@@ -933,18 +936,16 @@ export function story(p, community, weaponNames = {}) {
     "Latest recorded game • " +
       date(t.lastMatch) +
       ". " +
-      (t.coverage.match_player_stats || 0) +
+      fmt(t.coverage.match_player_stats || 0) +
       " of " +
-      t.games +
+      fmt(t.games) +
       " pickups with player stats. " +
-      (t.coverage.events || 0) +
+      fmt(t.coverage.events || 0) +
       " with event logs. Rivalries use identified roster pairs. Team-kill logs cover only part of the year.",
     community
       ? "Community totals include all recorded player rows."
-      : s.games +
-          " roster appearances. " +
-          (s.linkedMatches || 0) +
-          " linked stat matches, including possible substitutions. Shared Steam links excluded. Missing stats aren’t estimates.",
+      : tally("games", "roster appearance") + ". " +
+          tally("linkedMatches", "linked match", "linked matches") + ", including possible substitutions. Shared Steam links excluded. Missing stats aren’t estimates.",
   );
   const defense = bestEntry(classes)?.[0];
   const signature = p.percentiles && bestEntry(p.percentiles);
@@ -967,7 +968,7 @@ export function story(p, community, weaponNames = {}) {
         ]
           .filter(Boolean)
           .join("  /  ") || "Your first chapter is on the tape.",
-    "Save your card. Tag your rival. See you in the next pickup.",
+    "Save your card. See you in the next pickup.",
   );
   return { slides, period };
 }

@@ -230,7 +230,8 @@ function Player({
     last = i === slides.length - 1;
   const duration = Math.max(
     8800,
-    (slide.text.length + slide.detail.length) * 65,
+    (slide.subtitle.length + slide.text.length + slide.detail.length +
+      slide.extra.replace(/<[^>]+>/g, " ").trim().length) * 65,
   );
   // One clock owns both the fill and the transition. Retire it before
   // the next slide paints, including when the viewer moves backwards.
@@ -410,7 +411,7 @@ function Player({
           <span className={h.label}>{slide.tag}</span>
           <Headline value={String(slide.headline)} playing={playing} />
           <h2>{slide.subtitle}</h2>
-          <p>{slide.text}</p>
+          {slide.text && <p>{slide.text}</p>}
           {slide.detail && <p>{slide.detail}</p>}
           {slide.extra && (
             <div
