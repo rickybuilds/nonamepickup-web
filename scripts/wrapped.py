@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, date
 from pathlib import Path
 from zoneinfo import ZoneInfo
+import wrapped_events
 from wrapped_offense import assign_offense
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -97,10 +98,13 @@ allp = people["community"]
 fields = "kills deaths enemy_damage team_damage damage_taken flag_captures team_kills conc_jumps flag_touches initial_touches flag_time_seconds conced_kills sentry_kills suicides".split()
 
 
-def record(p, key, n, smallest=False):
+def record(p, key, n, smallest=False, detail=None):
     old = p["records"].get(key)
     if not old or (n < old[0] if smallest else n > old[0]):
         p["records"][key] = [n, mid, day, arena]
+        if detail:
+            p["records"][key].append(detail)
+        return True
 
 
 def both(pid):
@@ -114,6 +118,8 @@ def count(pid, k, n=1):
         p["stats"][k] += n
 
 
+event_totals = Counter()
+event_issues = {}
 missing_stats = []
 coverage = Counter()
 first = {}
@@ -180,8 +186,10 @@ def match_summary():
             found.add(table)
             yield row
 
+    audit = Counter()
     keys = {}
-    for r in rows("match_player_stats"):
+    stats = list(rows("match_player_stats"))
+    for r in stats:
         pid = owner(r["steam_id"] or r["player_key"])
         keys[r["player_key"]] = pid
         for p in both(pid):
@@ -200,7 +208,7 @@ def match_summary():
                     "enemy_damage",
                 ):
                     p["maps"][arena][k] += n
-                    record(p, k, n)
+                    record(p, k, n, detail={"pid": pid, "player": r["display_name"]})
     # Team A does not always attack first. Ignore unknown/conflicting sides.
     sides = {}
     for r in rows("match_rounds"):
@@ -213,7 +221,13 @@ def match_summary():
         pid = owner(r["steam_id"] or r["player_key"])
         if pid in roster:
             for k in ["flag_captures", "kills", "enemy_damage"]:
-                record(people[pid], "round " + k, r[k] or 0)
+                for target in both(pid):
+                    record(
+                        target,
+                        "round " + k,
+                        r[k] or 0,
+                        detail={"pid": pid, "round": r["round_num"]},
+                    )
         side = sides.get((r["round_num"], r["team_name"]))
         assignments[r["round_num"], r["player_key"]] = side
         if side == "attack":
@@ -269,7 +283,12 @@ def match_summary():
                 if stat == "carry_count":
                     count(pid, "distance", r["distance_units"] or 0)
                     for p in both(pid):
-                        record(p, "carry distance", r["distance_units"] or 0)
+                        record(
+                            p,
+                            "carry distance",
+                            r["distance_units"] or 0,
+                            detail={"pid": pid, "round": r["round_number"]},
+                        )
                         if (
                             p["records"]["carry distance"][1] == mid
                             and p["records"]["carry distance"][0] == r["distance_units"]
@@ -287,22 +306,45 @@ def match_summary():
     streak = Counter()
     bursts = defaultdict(list)
     if "match_flag_events" in tables:
-        for r in rows("match_flag_events"):
+        flag_rows = list(
+            sql("select * from match_flag_events where match_id=? order by id", (mid,))
+        )
+        if flag_rows:
+            found.add("match_flag_events")
+        for r in wrapped_events.flags(flag_rows, audit):
             if (
                 r["flag_event_type"] == "cap"
                 and r["subtype"] != "PlayerCapturedBonusFlag"
                 and (r["game_time_seconds"] or 0) > 0
             ):
-                for p in both(owner(r["steam_id"])):
-                    record(p, "early cap", r["game_time_seconds"], True)
-    for r in sql(
-        """select attacker_discord_id,victim_discord_id,is_enemy_kill,is_team_kill,
-        is_flag_carrier_kill,round_num,attacker_team,victim_team,attacker_class,attacker_class_confidence,event_time_seconds from match_kill_events where match_id=?
-        order by round_num,event_time_seconds,id""",
-        (mid,),
-    ):
+                pid = owner(r["steam_id"] or r["player_key"])
+                for p in both(pid):
+                    record(
+                        p,
+                        "early cap",
+                        r["game_time_seconds"],
+                        True,
+                        {
+                            "pid": pid,
+                            "player": r["display_name"],
+                            "round": r["round_num"],
+                            "class": r["class_name"],
+                        },
+                    )
+    events = wrapped_events.kills(sql, mid, stats, audit)
+    incomplete = {r["round_num"] for r in events if not r["victim_discord_id"]}
+    audit["roundsExcludedFromRuns"] = len(incomplete)
+    for r in events:
         found.add("events")
-        a, b, enemy, tk, flag, rnd, attacker_team, victim_team, cls, confidence, sec = r
+        a, b = r["attacker_discord_id"], r["victim_discord_id"]
+        enemy, tk, flag = (
+            r["is_enemy_kill"],
+            r["is_team_kill"],
+            r["is_flag_carrier_kill"],
+        )
+        rnd, sec = r["round_num"], r["event_time_seconds"]
+        attacker_team, victim_team = r["attacker_team"], r["victim_team"]
+        cls, confidence = r["attacker_class"], r["attacker_class_confidence"]
         streak[rnd, b] = 0
         if enemy:
             if flag:
@@ -323,13 +365,44 @@ def match_summary():
             if a in roster:
                 if sec is not None:
                     times = bursts[rnd, a]
-                    times.append(sec)
-                    while times[0] < sec - 10:
+                    times.append(
+                        (
+                            sec,
+                            r["weapon_name"]
+                            or weapons.get(r["weapon"])
+                            or r["weapon"]
+                            or "unknown",
+                            cls if str(confidence).startswith("exact") else None,
+                        )
+                    )
+                    while times[0][0] < sec - 10:
                         times.pop(0)
                     for p in both(a):
-                        record(p, "ten seconds", len(times))
-                streak[rnd, a] += 1
-                record(people[a], "kill run", streak[rnd, a])
+                        if record(p, "ten seconds", len(times)):
+                            roles = {event[2] for event in times}
+                            p["records"]["ten seconds"].append(
+                                {
+                                    "pid": a,
+                                    "round": rnd,
+                                    "start": times[0][0],
+                                    "end": sec,
+                                    "class": (
+                                        next(iter(roles)) if len(roles) == 1 else None
+                                    ),
+                                    "weapons": dict(
+                                        Counter(event[1] for event in times)
+                                    ),
+                                }
+                            )
+                if rnd not in incomplete:
+                    streak[rnd, a] += 1
+                    for p in both(a):
+                        record(
+                            p,
+                            "kill run",
+                            streak[rnd, a],
+                            detail={"pid": a, "round": rnd, "end": sec},
+                        )
             if a in roster and b in roster and a != b:
                 people[a]["victims"][b] += 1
                 people[b]["killers"][a] += 1
@@ -338,9 +411,11 @@ def match_summary():
         elif tk and a in roster and b in roster and a != b:
             people[a]["friendly"][b] += 1
 
-    return sorted(found), {
-        pid: {k: v for k, v in data.items() if v} for pid, data in people.items()
-    }
+    return (
+        sorted(found),
+        audit,
+        {pid: {k: v for k, v in data.items() if v} for pid, data in people.items()},
+    )
 
 
 for m in matches:
@@ -425,7 +500,19 @@ for m in matches:
             pair[result] += 1
             if c and pid not in hidden:
                 pair["elo"] += delta
-    found, contributions = cache.get(mid, match_summary) if cache else match_summary()
+    found, audit, contributions = (
+        cache.get(mid, match_summary) if cache else match_summary()
+    )
+    event_totals.update(audit)
+    if audit.get("killRemoved"):
+        event_totals["killMatchesCorrected"] += 1
+    if audit.get("flagRemoved"):
+        event_totals["flagMatchesCorrected"] += 1
+    if any(
+        v and k.endswith(("Mismatch", "Removed", "RepeatedKeysKept"))
+        for k, v in audit.items()
+    ):
+        event_issues[mid] = audit
     found = set(found)
     for who, groups in contributions.items():
         if who not in people:
@@ -436,7 +523,13 @@ for m in matches:
         for group, values in groups.items():
             if group == "records":
                 for key, value in values.items():
-                    record(target, key, value[0], key == "early cap")
+                    record(
+                        target,
+                        key,
+                        value[0],
+                        key == "early cap",
+                        value[4] if len(value) > 4 else None,
+                    )
             elif group in ("maps", "classMonths", "classMaps"):
                 for key, counts in values.items():
                     target[group][key].update(counts)
@@ -630,6 +723,22 @@ rivals = {
 for k, data in [("duo", duos), ("rivalry", rivals)]:
     honor(k, [(name(a) + " × " + name(b), n) for (a, b), n in data.items()])
 
+# The primary burst is the first to reach the record. Link each other
+# holder's first equivalent play, even when multiple holders share a match.
+burst = allp["records"].get("ten seconds")
+if burst:
+    ties = []
+    for pid, profile_data in players.items():
+        play = profile_data["records"].get("ten seconds")
+        if play and play[0] == burst[0] and pid != burst[4]["pid"]:
+            info = dict(play[4])
+            info.pop("pid")
+            ties.append(
+                dict(info, player=name(pid), match=play[1], day=play[2], map=play[3])
+            )
+    if ties:
+        allp["burstTies"] = sorted(ties, key=lambda play: (play["day"], play["player"]))
+
 eligible = [p["stats"] for p in players.values() if p["stats"]["games"] >= minimum]
 meta = dict(
     year=year,
@@ -657,6 +766,13 @@ for pid, p in people.items():
         p[group] = {k: best(v) for k, v in p[group].items()}
     p["name"] = "NoName PUGs" if pid == "community" else name(pid)
     p["period"] = meta
+    for result in p["records"].values():
+        if len(result) > 4:
+            info = result[4]
+            identity = info.pop("pid", None)
+            info["player"] = (
+                names.get(identity) or info.get("player") or "Unlinked player"
+            )
     dates = sorted(map(date.fromisoformat, p["days"]))
     run = 0
     for i, d in enumerate(dates):
@@ -787,12 +903,20 @@ for pid, p in people.items():
     (out / (pid + ".json")).write_text(
         json.dumps(p, ensure_ascii=False, sort_keys=True), encoding="utf8"
     )
+for metric, field in [("enemyScoreboard", "kills"), ("teamScoreboard", "team_kills")]:
+    if event_totals[metric] != allp["stats"][field]:
+        raise ValueError(f"Community scoreboard mismatch for {field}")
 db.close()
+event_audit = dict(totals=event_totals, matches=event_issues)
+print("Wrapped event audit", dict(event_totals), flush=True)
 if cache:
     cache.publish(
         out,
         dict(
-            meta, lastMatchId=matches[-1]["match_id"], missingPlayerStats=missing_stats
+            meta,
+            eventAudit=event_audit,
+            lastMatchId=matches[-1]["match_id"],
+            missingPlayerStats=missing_stats,
         ),
     )
     staging.cleanup()

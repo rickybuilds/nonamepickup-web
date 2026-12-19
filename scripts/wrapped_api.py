@@ -26,14 +26,23 @@ def read(path):
 def fetch(path):
     match = re.fullmatch(r"/(years|[0-9]{4})/(community|[0-9]{1,20})\.(json|png)", path)
     with read(state / "live.db") as db:
-        if path == "/status":
+        if path in ("/status", "/audit"):
+            periods = []
+            for row in db.execute("select period from builds order by year desc"):
+                period = json.loads(row[0])
+                if path == "/status" and "eventAudit" in period:
+                    audit = period["eventAudit"]
+                    issues = audit.pop("matches")
+                    audit["correctedKillMatches"] = [
+                        mid
+                        for mid, counts in issues.items()
+                        if counts.get("killRemoved")
+                    ]
+                periods.append(period)
             return {
                 "ok": True,
                 "lastCheck": (state / "last-check").read_text(),
-                "periods": [
-                    json.loads(r[0])
-                    for r in db.execute("select period from builds order by year desc")
-                ],
+                "periods": periods,
             }
         if not match:
             return None

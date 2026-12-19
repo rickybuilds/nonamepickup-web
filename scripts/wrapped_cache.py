@@ -50,6 +50,7 @@ class Cache:
             (
                 Path(__file__).with_name("wrapped.py").read_bytes(),
                 Path(__file__).read_bytes(),
+                Path(__file__).with_name("wrapped_events.py").read_bytes(),
                 args.zone,
             )
         )

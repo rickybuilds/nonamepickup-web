@@ -2,6 +2,7 @@ export type Recap = { name: string; elo: unknown[]; period: { year: number } };
 export function story(
   data: Recap,
   community: boolean,
+  weaponNames?: Record<string, string>,
 ): {
   period: string;
   slides: {

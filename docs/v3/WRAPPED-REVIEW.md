@@ -88,3 +88,14 @@ The private status route now includes lastMatchId and missingPlayerStats. Compar
 - Streak breakers link to the win immediately following at least three consecutive losses. Ties break the run. No in-match comeback is inferred from the final score.
 - The community duo counts games as teammates. Rivalry totals combine identified enemy kills in both directions. Private ELO and optional side games stay out of awards.
 - Reapply the review installer after pulling this change to restart the card renderer and publish the new UI. The generator version change triggers one initial cache rebuild. The timer handles subsequent match imports.
+
+### Event reconciliation and community highlights
+
+After pulling the review branch, run `bash scripts/install-wrapped-live.sh` in /root/noname-v3. Allow the initial rebuild to finish. The worker recomputes every match in scope once after the generator revision changes. All source queries use the read-only connection. The previous published recap remains readable until validation and publication succeed.
+
+The authenticated /v3/wrapped-data/status endpoint lists yearly counters and corrected kill match IDs. /v3/wrapped-data/audit adds per-match details for corrections, disagreements and retained repeated keys. The timer carries these counts forward with cached match summaries. Source tables stay unchanged.
+
+- Repeated complete streams are collapsed in import order. Kill copies with scoreboard coverage must reconcile to the recorded enemy count. Partial duplicates and paired infection placeholders require independent per-attacker totals. Same-second events alone are insufficient evidence. RepeatedKeysKept includes legitimate repeated actions, especially bonus flag touches.
+- Compare enemyEvents with enemyScoreboard and look for enemyMismatch and teamMismatch (absent counters mean zero). missingTeamLogs counts games with reported team kills and no team-kill events. Team kill totals use the scoreboard. Named friendly-fire stories only use available identified pairs. Rounds missing victim identities cannot set a logged kill run.
+- The ten-second window includes both endpoints within a single round. Tied players get links to each first qualifying play. Weapon and class information comes from recorded events and the V3 weapon labels. A class requires consistent exact attribution. Displayed timestamps are round-relative.
+- The 11/28/2026 snapshot covered 2,540 pickups. Wrapped excluded 637 rows from the doubled kill stream in 5J3Z9T and 672 infection placeholders. The resulting 1,238,259 enemy kills matched scoreboard totals. It also excluded 17,821 repeated flag events across 139 matches. Recheck current counters on the VPS because production contains additional matches.

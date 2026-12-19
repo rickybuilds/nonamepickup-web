@@ -55,7 +55,7 @@ const esc = (value) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
-export function story(p, community) {
+export function story(p, community, weaponNames = {}) {
   const slides = [];
   const add = (tag, headline, subtitle, text, detail = "", extra = "") =>
     slides.push({ tag, headline, subtitle, text, detail, extra });
@@ -74,7 +74,25 @@ export function story(p, community) {
   const who = community ? "The server" : p.name;
   const num = (k) => fmt(s[k] || 0);
   const pair = (k) => (r[k] ? r[k][0] + " · " + fmt(r[k][1]) : "—");
-  const record = (k) => (b[k] ? fmt(b[k][0]) + " on " + b[k][3] : "—");
+  const holder = (k) => community && b[k]?.[4]?.player;
+  const record = (k) =>
+    b[k]
+      ? (holder(k) ? holder(k) + " · " : "") + fmt(b[k][0]) + " on " + b[k][3]
+      : "—";
+  const timestamp = (sec) =>
+    Math.floor(sec / 60) + ":" + String(Math.floor(sec % 60)).padStart(2, "0");
+  const report = (k, info = b[k]?.[4]) => {
+    if (!info) return "";
+    return [
+      info.round && "Round " + info.round,
+      info.end != null &&
+        (info.start != null ? timestamp(info.start) + "–" : "") +
+          timestamp(info.end),
+      info.class && displayClass(info.class),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
   const jump = (k) =>
     b[k] ? link(b[k][1], "Open " + b[k][3] + " • " + date(b[k][2])) : "";
   const under = t.minimum + " games minimum";
@@ -438,7 +456,9 @@ export function story(p, community) {
           : " team kills. Excellent color recognition."),
       num("damage_taken") +
         " damage taken." +
-        (r.friendly ? " Friendly fire magnet • " + pair("friendly") + "." : ""),
+        (r.friendly
+          ? " Logged friendly fire target • " + pair("friendly") + "."
+          : ""),
     );
     add(
       "Frequent flyer",
@@ -490,8 +510,9 @@ export function story(p, community) {
           ? " since " + date(t.first.pickup_flag_deaths)
           : " (coverage unavailable)") +
         ".",
-      "Longest total distance in one round • " +
+      "Longest distance in one logged player session • " +
         record("carry distance") +
+        (report("carry distance") ? " · " + report("carry distance") : "") +
         ". Replay availability varies.",
       '<p><a target="_blank" rel="noopener" href="round-playback.html?match=' +
         encodeURIComponent(p.replay[0]) +
@@ -571,7 +592,7 @@ export function story(p, community) {
       r.friendly[0],
       fmt(r.friendly[1]) + " times you killed this teammate",
       "They trusted you to watch their back. Technically, you did.",
-      "Identified teammates in the kill log.",
+      "Partial coverage • only games with identified team-kill events count here.",
     );
   if (r.killers)
     add(
@@ -713,44 +734,120 @@ export function story(p, community) {
       );
     }
   }
-  if (b.kills)
+  if (b.kills) {
+    const records = [
+      ["enemy_damage", "Damage"],
+      ["deaths", "Deaths"],
+      ["flag_captures", "Caps"],
+      ["flag_touches", "Touches"],
+    ];
     add(
       community
         ? "Server record  /  single player"
         : "Personal best  /  single player",
-      record("kills"),
-      "kills in a match",
-      "Damage • " +
-        record("enemy_damage") +
-        ". Deaths • " +
-        record("deaths") +
-        ".",
-      "Caps • " +
-        record("flag_captures") +
-        ". Touches • " +
-        record("flag_touches") +
-        "." +
-        (b["kill run"]
-          ? " Longest logged kill run • " + record("kill run") + "."
-          : ""),
-      "<p>" + jump("kills") + "</p>",
+      fmt(b.kills[0]) + " kills",
+      [holder("kills"), b.kills[3]].filter(Boolean).join(" · "),
+      community
+        ? "One player. One pickup. A lot of trips back to spawn."
+        : "Your busiest match on the kill feed.",
+      community ? "Top logged performance in each category." : "",
+      "<p>" +
+        jump("kills") +
+        "</p>" +
+        records
+          .filter(([k]) => b[k])
+          .map(
+            ([k, label]) =>
+              "<p>" + esc(label) + " • " + link(b[k][1], record(k)) + "</p>",
+          )
+          .join(""),
     );
-  if (b["ten seconds"])
+  }
+  if (b["ten seconds"]) {
+    const k = "ten seconds",
+      burst = b[k][4];
+    const weapons = (info) =>
+      Object.entries(info?.weapons || {})
+        .map(
+          ([weapon, n]) =>
+            (Object.hasOwn(weaponNames, weapon)
+              ? weaponNames[weapon]
+              : weapon.replaceAll("-", " ")) +
+            " × " +
+            n,
+        )
+        .join(" · ");
+    const ties = community ? p.burstTies || [] : [];
     add(
-      "Ten seconds of chaos",
-      b["ten seconds"][0] + " kills",
-      b["ten seconds"][3],
-      "Busiest ten-second stretch in the kill log. Somebody check the respawn timer.",
-      (b["early cap"]
-        ? "Earliest logged cap • " +
-          record("early cap") +
-          " (seconds into the round, partial events). "
-        : "") +
-        (b["round kills"]
-          ? "Best single round • " + record("round kills") + " kills."
-          : ""),
-      "<p>" + jump("ten seconds") + "</p>",
+      "Ten seconds of chaos" + (ties.length ? "  /  Shared record" : ""),
+      fmt(b[k][0]) + (b[k][0] === 1 ? " kill" : " kills"),
+      [holder(k), b[k][3]].filter(Boolean).join(" · "),
+      report(k) || "Busiest ten-second stretch in the kill log.",
+      weapons(burst),
+      "<p>" + jump(k) + "</p>",
     );
+    if (ties.length)
+      add(
+        "Ten seconds of chaos  /  Co-holders",
+        fmt(ties.length + 1) + " players",
+        fmt(b[k][0]) + " kills apiece",
+        "First on the tape • " + holder(k) + ". Then these players matched it.",
+        "",
+        ties
+          .map(
+            (play) =>
+              "<p>" +
+              link(
+                play.match,
+                play.player + " · " + play.map + " · " + date(play.day),
+              ) +
+              "<br>" +
+              esc(
+                [report(k, play), weapons(play)].filter(Boolean).join(" · "),
+              ) +
+              "</p>",
+          )
+          .join(""),
+      );
+  }
+  if (b["kill run"] || b["round kills"] || b["early cap"]) {
+    const plays = [
+      ["kill run", "Longest logged kill run (identified rounds)"],
+      ["round kills", "Kills in one round"],
+      ["early cap", "Earliest cap (partial logs)"],
+    ].filter(([key]) => b[key]);
+    const [[key, label], ...others] = plays;
+    add(
+      "Highlight reel",
+      holder(key) || b[key][3],
+      label + " • " + fmt(b[key][0]) + (key === "early cap" ? " seconds" : ""),
+      [b[key][3], report(key)].filter(Boolean).join(" · "),
+      "",
+      "<p>" +
+        jump(key) +
+        "</p>" +
+        others
+          .map(
+            ([k, title]) =>
+              "<p>" +
+              esc(title) +
+              " • " +
+              link(
+                b[k][1],
+                [
+                  holder(k),
+                  fmt(b[k][0]) + (k === "early cap" ? "s" : ""),
+                  b[k][3],
+                  report(k),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              ) +
+              "</p>",
+          )
+          .join(""),
+    );
+  }
   if (b.blowout)
     add(
       "Scoreboard",
@@ -841,7 +938,7 @@ export function story(p, community) {
       t.games +
       " pickups with player stats. " +
       (t.coverage.events || 0) +
-      " with event logs. Rivalries use identified roster pairs.",
+      " with event logs. Rivalries use identified roster pairs. Team-kill logs cover only part of the year.",
     community
       ? "Community totals include all recorded player rows."
       : s.games +

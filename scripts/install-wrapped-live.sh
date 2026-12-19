@@ -113,4 +113,16 @@ nginx -t
 systemctl reload nginx
 VITE_WRAPPED=review bash scripts/publish-v3.sh
 trap - ERR
+curl -fsS --unix-socket "$sock" http://localhost/status | python3 -c '
+import json,sys
+for period in json.load(sys.stdin)["periods"]:
+    audit=period.get("eventAudit")
+    if not audit: continue
+    totals=audit["totals"]
+    print("Wrapped audit",period["year"],period["games"],"pickups")
+    print(json.dumps(totals,indent=2))
+    print("Missing player stats:",period.get("missingPlayerStats",[]))
+    if totals.get("enemyMismatch") or totals.get("teamMismatch"):
+        print("Review unresolved event counts at /v3/wrapped-data/audit")
+'
 echo "Live private review ready. Existing Wrapped password unchanged."

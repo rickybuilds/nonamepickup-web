@@ -22,6 +22,7 @@ import {
   recapPath,
   useYears,
 } from "./WrappedLaunch";
+import { names as weaponNames } from "./weaponNames";
 import { story, fortress, type Recap } from "./wrappedStory";
 import h from "./home.module.css";
 import s from "./wrapped.module.css";
@@ -191,7 +192,10 @@ function Player({
   card: string;
   preview: boolean;
 }) {
-  const { slides, period } = useMemo(() => story(recap, community), [recap]);
+  const { slides, period } = useMemo(
+    () => story(recap, community, weaponNames),
+    [recap],
+  );
   const [position, set] = useState(0);
   const i = Math.min(position, slides.length - 1);
   if (position !== i) set(i);
