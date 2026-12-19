@@ -309,6 +309,27 @@
 .timed .speedrun-table-wrap {
   overflow: auto;
 }
+/* Keep the map visible while comparing records across servers. */
+.timed .speedrun-catalog-table :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: clamp(8rem, 30vw, 14rem);
+  max-width: clamp(8rem, 30vw, 14rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: #101820;
+  box-shadow: 1px 0 var(--line);
+}
+.timed .speedrun-catalog-table thead th:first-child {
+  z-index: 5;
+  background: #19232e;
+}
+@media (max-width: 640px) {
+  .timed .speedrun-catalog-table :is(th, td) {
+    padding: 10px 6px;
+  }
+}
 .timed table {
   border-collapse: collapse;
   width: 100%;

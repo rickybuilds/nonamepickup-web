@@ -620,7 +620,10 @@
     position: sticky;
     left: 0;
     background: #101820;
-    min-width: 136px;
+    min-width: clamp(9rem, 45vw, 12rem);
+  }
+  .board td:nth-child(2) .name {
+    gap: 6px;
   }
   .board td,
   .board th {

@@ -452,6 +452,7 @@ button.history:hover {
   }
 }
 .page h1 {
+  text-wrap: balance;
   margin: 8px 0 12px;
 }
 .page .kicker {

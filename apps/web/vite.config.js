@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 
-import { fileURLToPath } from "node:url";
 const speedPages = [
   "speedruns.html",
   "speedrun-map.html",
@@ -47,19 +46,15 @@ export default defineConfig({
       name: "speedrun-replay-loader",
       // The classic viewer loads its matching Three.js loader from a CDN.
       // Bundle the same loader locally so the viewer uses one Three.js instance.
-      resolveId(id) {
-        if (
-          id ===
-          "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js"
-        )
-          return fileURLToPath(
-            new URL(
-              "./node_modules/three/examples/jsm/loaders/GLTFLoader.js",
-              import.meta.url,
-            ),
-          );
-      },
       enforce: "pre",
+      // Vite dev skips resolveId for absolute URLs. Rewrite before import analysis.
+      transform(code, id) {
+        if (!id.endsWith("/assets/js/speedrun-replay.js")) return;
+        return code.replace(
+          "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js",
+          "three/addons/loaders/GLTFLoader.js",
+        );
+      },
     },
   ],
   build: {

@@ -81,3 +81,35 @@
     pointer-events: auto;
   }
 }
+
+/* Keep the full timeline accessible below the playback controls. */
+@media (min-width: 761px) {
+  .replay-page .replay-controls {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) auto auto;
+    gap: 8px;
+    padding: 10px;
+    font-size: var(--text-small);
+  }
+  .replay-page .replay-controls .replay-button {
+    min-width: 0;
+    padding: 4px 8px;
+  }
+  .replay-page .replay-scrubber {
+    grid-column: 1 / -1;
+  }
+  .replay-page :is(.replay-input-hud, .replay-compare-legend, .replay-free-roam-help) {
+    bottom: 132px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .replay-page .replay-controls {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .replay-page :is(.replay-fov, .replay-speed) {
+    grid-column: span 3;
+    justify-content: center;
+  }
+  .replay-page :is(.replay-input-hud, .replay-compare-legend, .replay-free-roam-help) {
+    bottom: 184px;
+  }
+}
