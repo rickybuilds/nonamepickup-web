@@ -17,7 +17,7 @@ import h from "./home.module.css";
 import p from "./players.module.css";
 import s from "./match.module.css";
 
-const size = 20;
+
 type Batch = { data: Fixture[]; total: number };
 function request(offset: number, limit: number, signal: AbortSignal) {
   return read<Batch>(
@@ -77,6 +77,8 @@ export default function Archive() {
     map = params.get("map") || "",
     type = params.get("result") || types[0],
     sort = params.get("sort") || sorts[0];
+  const requested = Number(params.get("size"));
+  const size = [20, 25, 50, 100].includes(requested) ? requested : 20;
   const page = Math.min(
     50001,
     Math.max(1, parseInt(params.get("page") || "1") || 1),
@@ -97,7 +99,7 @@ export default function Archive() {
   }, [draft, params]);
   const full = !!(q.trim() || map || type !== types[0] || sort !== sorts[0]);
   const listing = useQuery({
-    queryKey: ["archive", page, q, map, type, sort],
+    queryKey: ["archive", size, page, q, map, type, sort],
     staleTime: 120000,
     queryFn: ({ signal }) =>
       read<Batch & { archive?: boolean }>(
@@ -215,9 +217,12 @@ export default function Archive() {
           <>
             <div className={p.between}>
               <small>
-                {count.toLocaleString()} matches{" "}
+                {count.toLocaleString()} {count === 1 ? "match" : "matches"}{" "}
                 {pages > 0 && " · Page " + page + " of " + pages}
               </small>
+              <select aria-label="Matches per page" value={size} onChange={e => update("size", e.target.value)}>
+                {[20, 25, 50, 100].map(n => <option value={n} key={n}>{n} per page</option>)}
+              </select>
               {map && <a href={arena(map)}>Map profile →</a>}
             </div>
             {page > 1 && page > pages ? (

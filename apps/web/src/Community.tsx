@@ -189,7 +189,7 @@ function Legends({ rocket }: { rocket?: Person & { delta: number } }) {
           <small>Daily record</small>
           <Player person={row} />
           <strong>
-            {row.count} games<small>{row.date} · UTC−6</small>
+            {row.count} games<small>{row.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$2/$3/$1")} · UTC−6</small>
           </strong>
         </div>
       ))}
@@ -367,6 +367,7 @@ export const directoryGroups = [
       ["Compare players", "compare.html"],
       ["Defense IQ", "defense-iq.html"],
       ["MVP breakdown", "mvp-breakdown.html"],
+      ["MVP comparison", "/mvp-comparison.html"],
     ],
   },
   {
@@ -385,6 +386,7 @@ export const directoryGroups = [
       ["Analytics", "analytics.html"],
       ["Speedrun maps", "speedrun-maps.html"],
       ["Watch live", "live.html"],
+      ["Server latency", "/ping.html"],
     ],
   },
 ];

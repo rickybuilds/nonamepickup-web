@@ -32,6 +32,18 @@ export default defineConfig({
   resolve: { dedupe: ["three"] },
   plugins: [
     {
+      name: "public-page-previews",
+      transformIndexHtml(html) {
+        const title = html.match(/<title>(.*?)<\/title>/i)?.[1];
+        if (!title) return html;
+        return html.replace("</head>", `  <meta property="og:title" content="${title}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://nonamepickup.servehalflife.com/assets/images/headers/header-amber-04.webp" />
+    <meta name="description" content="${title} · Team Fortress Classic 4v4 pickups, match reports and community records." />
+  </head>`);
+      },
+    },
+    {
       name: "speedrun-replay-loader",
       // The classic viewer loads its matching Three.js loader from a CDN.
       // Bundle the same loader locally so the viewer uses one Three.js instance.

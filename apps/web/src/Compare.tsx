@@ -96,12 +96,14 @@ export default function Compare() {
   const roster = usePlayers();
   const [a, setA] = useState(query.get("p1") ?? ""),
     [b, setB] = useState(query.get("p2") ?? "");
+  const [offset, setOffset] = useState(0);
   const ready = !!a && !!b && a !== b;
-  const { data, isError, refetch } = useData<Shared>(
-    "compare?" + new URLSearchParams({ p1: a, p2: b }),
+  const { data, isError, refetch } = useData<Shared & {offset?: number}>(
+    "compare?" + new URLSearchParams({ p1: a, p2: b, offset: String(offset) }),
     ready,
   );
   function update(x: string, y: string) {
+    setOffset(0);
     setA(x);
     setB(y);
     history.replaceState(null, "", compare(x, y));
@@ -157,7 +159,7 @@ export default function Compare() {
                 <h2>As teammates</h2>
                 <p>
                   {team.gp} matches ·{" "}
-                  {team.w + team.l ? team.win_pct + "% wins" : "No decisions"}
+                  {team.w + team.l ? team.win_pct + "% of decided games won" : "No decisions"}
                 </p>
                 <div className={s.figures}>
                   <span>{team.w} wins</span>
@@ -175,7 +177,7 @@ export default function Compare() {
                     <b>{p.name}</b>
                     <meter
                       min={0}
-                      max={vs.gp || 1}
+                      max={vs.p1_w + vs.p2_w || 1}
                       value={i ? vs.p2_w : vs.p1_w}
                     />
                     <strong>
@@ -192,7 +194,12 @@ export default function Compare() {
             </div>
             <h2>Shared matches</h2>
             <p>
-              {data.matches.length} most recent of {data.count}
+              {data.count ? (offset + 1) + "–" + (offset + data.matches.length) + " of " + data.count : "No shared matches"}
+              {data.offset !== undefined && data.count > 25 && <>
+                {" "}<button disabled={!offset} onClick={() => setOffset(offset - 25)}>Previous</button>
+                {" "}<button disabled={offset + 25 >= data.count} onClick={() => setOffset(offset + 25)}>Next</button>
+              </>}
+              {" "}<button onClick={() => update("", "")}>Reset players</button>
             </p>
             {data.matches.map((m) => (
               <a

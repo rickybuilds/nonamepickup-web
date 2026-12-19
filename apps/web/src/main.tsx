@@ -1,6 +1,6 @@
 import QuickFind from "./QuickFind";
 import { createPortal } from "react-dom";
-import { lazy, Suspense } from "react";
+import { Component, lazy, Suspense, type ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -206,6 +206,7 @@ function Navigation() {
   );
 }
 
+const discordInvite = import.meta.env.VITE_NONAME_DISCORD_URL || "";
 function PickupQueue() {
   const { data, isError, refetch } = useQueue();
   if (isError)
@@ -257,6 +258,10 @@ function Home() {
                 NoName <em>Pickups</em>
               </h1>
               <PickupQueue />
+              <p>Queue in Discord. Team selection starts at 8 players.
+                {/^https:\/\/(discord\.gg\/|discord\.com\/invite\/)/i.test(discordInvite) &&
+                  <>{" "}<a href={discordInvite}>Join Discord →</a></>}
+              </p>
             </div>
             <LiveBoard />
           </div>
@@ -338,10 +343,23 @@ if (speedruns || defense) {
   );
 }
 
+class RouteBoundary extends Component<{children: ReactNode}> {
+  state = {failed: false};
+  static getDerivedStateFromError() { return {failed: true}; }
+  componentDidCatch() { showPage(); }
+  render() {
+    return this.state.failed ? <main className={s.wrap} role="alert">
+      <h1>Page unavailable</h1>
+      <button onClick={() => location.reload()}>Reload page</button>
+    </main> : this.props.children;
+  }
+}
+
 createRoot(root).render(
   <QueryClientProvider client={client}>
     <Navigation />
-    <Suspense fallback={null}>
+    <RouteBoundary>
+    <Suspense fallback={createPortal(<p className={s.wrap} role="status">Loading NoName…</p>, document.body)}>
       {speedruns || defense ? null : page === "wrapped.html" ? (
         <Wrapped />
       ) : runner ? (
@@ -375,6 +393,7 @@ createRoot(root).render(
       )}
       {!speedruns && !defense && <InitialContent />}
     </Suspense>
+    </RouteBoundary>
     {speedruns || defense ? (
       createPortal(
         <Directory />,

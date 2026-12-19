@@ -872,3 +872,9 @@ h4 {
 :global(#top:not([data-fonts])) > .wrap {
   visibility: hidden;
 }
+
+@media (pointer: coarse) {
+  :global(#root button), :global(#root select), :global(#root input:not([type="checkbox"]):not([type="radio"]):not([type="range"])) {
+    min-height: 44px;
+  }
+}

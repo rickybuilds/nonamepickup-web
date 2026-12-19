@@ -56,7 +56,26 @@ export function Events({ path }: { path: string }) {
     }
     form.current.requestSubmit();
   }
-  const [params, filter] = useState("");
+  const [params, filter] = useState(() => {
+    const saved = new URLSearchParams(location.search);
+    const fields = new URLSearchParams();
+    for (const name of ["map","server","matchId","class","weapon","objective","victim","rival","official"]) {
+      const value = saved.get("event_" + name);
+      if (value) fields.set(name, value);
+    }
+    return fields.toString();
+  });
+  const current = new URLSearchParams(params);
+  function apply(fields: URLSearchParams) {
+    const url = new URL(location.href);
+    for (const key of Array.from(url.searchParams.keys())) {
+      if (key.startsWith("event_")) url.searchParams.delete(key);
+    }
+    fields.forEach((value, key) => url.searchParams.set("event_" + key, value));
+    history.replaceState(null, "", url);
+    filter(fields.toString());
+    page(0);
+  }
   const [offset, page] = useState(0);
   const { data, isError, refetch } = useData<Detail>(
     path + "/granular?includeSample=1&limit=20&" + params,
@@ -69,6 +88,7 @@ export function Events({ path }: { path: string }) {
     <section>
       <h2>Match events</h2>
       <form
+        key={params}
         ref={form}
         className={s.filters}
         onSubmit={(e) => {
@@ -77,24 +97,22 @@ export function Events({ path }: { path: string }) {
           new FormData(e.currentTarget).forEach((v, k) => {
             if (String(v).trim()) q.set(k, String(v).trim());
           });
-          filter(q.toString());
-          page(0);
+          apply(q);
         }}
         onReset={() => {
-          filter("");
-          page(0);
+          apply(new URLSearchParams());
         }}
       >
         {["map", "server", "matchId", "class"].map((key, i) => (
           <input
             key={key}
-            name={key}
+            name={key} defaultValue={current.get(key) ?? ""}
             placeholder={["Map name", "Server name", "Match ID", "Class"][i]}
             aria-label={key}
           />
         ))}
         <input
-          name="weapon"
+          name="weapon" defaultValue={current.get("weapon") ?? ""}
           aria-label="Weapon"
           placeholder="Weapon"
           list="event-weapons"
@@ -104,23 +122,23 @@ export function Events({ path }: { path: string }) {
             <option key={w} value={w} />
           ))}
         </datalist>
-        <select name="objective" aria-label="Objective">
+        <select name="objective" defaultValue={current.get("objective") ?? ""} aria-label="Objective">
           <option value="">All objectives</option>
           <option value="flag">Flag carrier kills</option>
           <option value="conced">Conced kills</option>
         </select>
         <input
-          name="victim"
+          name="victim" defaultValue={current.get("victim") ?? ""}
           placeholder="Victim name or ID"
           aria-label="Victim name or ID"
         />
         <input
-          name="rival"
+          name="rival" defaultValue={current.get("rival") ?? ""}
           placeholder="Rival Steam or Discord ID"
           aria-label="Rival Steam or Discord ID"
         />
         <label>
-          <input type="checkbox" name="official" value="1" /> Official classes
+          <input type="checkbox" name="official" defaultChecked={current.has("official")} value="1" /> Official classes
           only
         </label>
         <button className={s.cta}>Apply filters</button>
@@ -135,10 +153,11 @@ export function Events({ path }: { path: string }) {
       ) : (
         <>
           <p>
-            {data.sample.enemyKills ?? "—"} enemy kills ·{" "}
+            Logged events · {data.sample.enemyKills ?? "—"} enemy kills ·{" "}
             {data.sample.teamKills ?? "—"} team kills ·{" "}
             {data.sample.flagCarrierKills ?? "—"} flag carrier kills
           </p>
+          <small>Older logs can omit team kills. Match scoreboards include recorded totals.</small>
           {new URLSearchParams(params).has("rival") && (
             <p>Showing kills by the selected rival against this player.</p>
           )}

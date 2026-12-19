@@ -99,6 +99,7 @@ export function HistoryPanel({
   hidden: boolean;
   tab: number;
 }) {
+  const [result, setResult] = useState("");
   const [term, search] = useState(""),
     [limit, more] = useState(20);
   const { data, isError, refetch } = useData<Game[]>(
@@ -175,6 +176,7 @@ export function HistoryPanel({
       </>
     );
   const filtered = games.filter((m) =>
+    (tab !== 1 || !result || outcome(m, id) === result) &&
     [
       m.map_name,
       m.id,
@@ -189,6 +191,11 @@ export function HistoryPanel({
     <section>
       <h2>{tab === 0 ? "Recent matches" : "Match history"}</h2>
       {tab === 1 && (
+        <>
+        <select className={s.field} aria-label="Match outcome" value={result} onChange={e => { setResult(e.target.value); more(20); }}>
+          <option value="">All outcomes</option>
+          <option value="W">Wins</option><option value="L">Losses</option><option value="T">Ties</option>
+        </select>
         <input
           className={s.field}
           aria-label="Filter match history"
@@ -200,6 +207,8 @@ export function HistoryPanel({
             more(20);
           }}
         />
+        <small>{filtered.length.toLocaleString()} results{data.length >= 5000 && " · latest 5,000 only"}</small>
+        </>
       )}
       {filtered.slice(0, tab === 0 ? 5 : limit).map((m) => (
         <a
