@@ -36,6 +36,7 @@ function createCompareRouter({
         opponent: { gp: 0, p1_w: 0, p2_w: 0, t: 0, p1_win_pct: 0, p2_win_pct: 0 }
       };
 
+      const offset = Math.max(0, Math.min(1000000, parseInt(req.query.offset, 10) || 0));
       const returnedMatchData = [];
       let matchCount = 0;
 
@@ -80,7 +81,7 @@ function createCompareRouter({
         }
 
         matchCount += 1;
-        if (returnedMatchData.length < 25) {
+        if (matchCount > offset && returnedMatchData.length < 25) {
           returnedMatchData.push({
             row: m,
             blueIds,
@@ -159,7 +160,7 @@ function createCompareRouter({
           },
           stats,
           matches,
-          count: matchCount
+          offset, count: matchCount
         }
       });
     } catch (e) {

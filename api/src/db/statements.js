@@ -14,7 +14,7 @@ function createStatements(db, matchColumns) {
     SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS matches7d,
     SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS matches30d
   FROM matches
-  WHERE status='completed'
+  WHERE status='completed' AND match_type='pickup'
 `);
 
   const compareProfileStmt = db.prepare(`
@@ -29,8 +29,8 @@ function createStatements(db, matchColumns) {
   FROM matches m
   JOIN rating_changes rc1 ON rc1.match_id = m.match_id AND rc1.player_id = ?
   JOIN rating_changes rc2 ON rc2.match_id = m.match_id AND rc2.player_id = ?
-  WHERE m.status = 'completed'
-  ORDER BY m.created_at DESC
+  WHERE m.status = 'completed' AND m.match_type = 'pickup'
+  ORDER BY m.created_at DESC, m.match_id DESC
 `);
 
   return {

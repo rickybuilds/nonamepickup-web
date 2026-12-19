@@ -42,14 +42,14 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
         const matches = db.prepare(`
           SELECT match_id, created_at, map_name, blue_ids, red_ids
           FROM matches
-          WHERE status='completed' AND map_name IS NOT NULL AND TRIM(map_name) != ''
+          WHERE status='completed' AND match_type='pickup' AND map_name IS NOT NULL AND TRIM(map_name) != ''
             AND map_name != '(unknown)'
         `).all();
         const stats = db.prepare(`
           SELECT s.match_id, s.player_key, s.steam_id, s.flag_captures,
             pk.discord_id AS key_id, sid.discord_id AS steam_id_link
           FROM match_player_stats s
-          JOIN matches m ON m.match_id=s.match_id AND m.status='completed'
+          JOIN matches m ON m.match_id=s.match_id AND m.status='completed' AND m.match_type='pickup'
           LEFT JOIN player_steam_ids pk ON pk.steam_id=s.player_key
           LEFT JOIN player_steam_ids sid ON sid.steam_id=s.steam_id
         `).all();
@@ -134,14 +134,14 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
           FROM rating_changes rc
           JOIN matches m ON m.match_id = rc.match_id
           LEFT JOIN ratings r ON r.player_id = rc.player_id
-          WHERE m.status = 'completed'
+          WHERE m.status = 'completed' AND m.match_type='pickup'
           GROUP BY rc.player_id, day
           HAVING games = (
             SELECT MAX(cnt) FROM (
               SELECT COUNT(DISTINCT m2.match_id) AS cnt
               FROM rating_changes rc2
               JOIN matches m2 ON m2.match_id = rc2.match_id
-              WHERE m2.status = 'completed'
+              WHERE m2.status = 'completed' AND m2.match_type='pickup'
               GROUP BY rc2.player_id, date(datetime(m2.created_at, 'unixepoch', '-6 hours'))
             )
           )
@@ -221,7 +221,7 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
                 COUNT(DISTINCT rc.match_id) AS games
               FROM rating_changes rc
               JOIN matches m ON m.match_id=rc.match_id
-              WHERE m.status='completed'
+              WHERE m.status='completed' AND m.match_type='pickup'
               GROUP BY rc.player_id
             )
             SELECT
@@ -303,7 +303,7 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
             END
           ) AS blowouts
         FROM matches
-        WHERE status='completed'
+        WHERE status='completed' AND match_type='pickup'
           AND score_blue IS NOT NULL
           AND score_red IS NOT NULL
       `).get();
@@ -353,7 +353,7 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
         SELECT COUNT(DISTINCT rc.player_id) as c
         FROM rating_changes rc
         JOIN matches m ON m.match_id = rc.match_id
-        WHERE m.status='completed'
+        WHERE m.status='completed' AND m.match_type='pickup'
           AND m.created_at >= ?
       `).get(cutoff30d).c;
 
@@ -364,7 +364,7 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
         FROM rating_changes rc
         JOIN matches m ON m.match_id = rc.match_id
         LEFT JOIN ratings r ON r.player_id = rc.player_id
-        WHERE m.status='completed' AND m.created_at >= ?
+        WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ?
         GROUP BY rc.player_id
         ORDER BY games DESC, name COLLATE NOCASE
         LIMIT 2
@@ -417,7 +417,7 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
           FROM rating_changes rc
           JOIN matches m ON m.match_id = rc.match_id
           LEFT JOIN ratings r ON r.player_id = rc.player_id
-          WHERE m.status = 'completed'
+          WHERE m.status = 'completed' AND m.match_type='pickup'
             AND m.winner IS NOT NULL
         ),
         marked AS (

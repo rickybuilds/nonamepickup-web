@@ -65,7 +65,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
             SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS matches7d,
             SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS matches30d
           FROM matches
-          WHERE status='completed'
+          WHERE status='completed' AND match_type='pickup'
         `, [cutoff1d, cutoff7d, cutoff30d]) || {});
 
         const playerRow = timed("home:players", () => one(`
@@ -75,19 +75,19 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
               SELECT COUNT(DISTINCT rc.player_id)
               FROM rating_changes rc
               JOIN matches m ON m.match_id=rc.match_id
-              WHERE m.status='completed' AND m.created_at >= ?
+              WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ?
             ) AS uniquePlayers1d,
             (
               SELECT COUNT(DISTINCT rc.player_id)
               FROM rating_changes rc
               JOIN matches m ON m.match_id=rc.match_id
-              WHERE m.status='completed' AND m.created_at >= ?
+              WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ?
             ) AS uniquePlayers7d,
             (
               SELECT COUNT(DISTINCT rc.player_id)
               FROM rating_changes rc
               JOIN matches m ON m.match_id=rc.match_id
-              WHERE m.status='completed' AND m.created_at >= ?
+              WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ?
             ) AS uniquePlayers30d
         `, [cutoff1d, cutoff7d, cutoff30d]) || {});
 
@@ -104,7 +104,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
           FROM rating_changes rc
           JOIN matches m ON m.match_id=rc.match_id
           LEFT JOIN ratings r ON r.player_id=rc.player_id
-          WHERE m.status='completed'
+          WHERE m.status='completed' AND m.match_type='pickup'
           ORDER BY rc.player_id, m.created_at, rc.ts, rc.match_id
         `).all());
 
@@ -180,7 +180,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
               COUNT(DISTINCT rc.match_id) AS games
             FROM rating_changes rc
             JOIN matches m ON m.match_id=rc.match_id
-            WHERE m.status='completed'
+            WHERE m.status='completed' AND m.match_type='pickup'
             GROUP BY rc.player_id
           )
           SELECT
@@ -235,7 +235,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
           FROM rating_changes rc
           JOIN matches m ON m.match_id=rc.match_id
           LEFT JOIN ratings r ON r.player_id=rc.player_id
-          WHERE m.status='completed'
+          WHERE m.status='completed' AND m.match_type='pickup'
             AND m.created_at >= ?
             AND rc.match_id NOT LIKE 'admin-%'
             AND ABS(COALESCE(rc.delta, 0)) <= 500
