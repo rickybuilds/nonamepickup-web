@@ -13,4 +13,8 @@ export function story(
     extra: string;
   }[];
 };
-export function fortress(index: number, headline: string): string;
+export function fortress(
+  index: number,
+  headline: string,
+  award?: boolean,
+): string;

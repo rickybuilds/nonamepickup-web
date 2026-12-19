@@ -1,6 +1,7 @@
 """Render one share image at a time. Used by the private API and offline archive CLI."""
 
 import json, sys
+from datetime import date
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -86,15 +87,31 @@ def render_card(p, year, pid, font):
         label(
             68,
             1186,
-            f"{s['players']} PLAYERS   //   {s['conc_jumps']:,} CONC JUMPS",
+            f"{s['players']} PLAYERS   //   {s.get('conc_jumps',0):,} CONC JUMPS",
             34,
             hot,
         )
-    through = period.get("through", period["lastMatch"])[:10]
+    ranks = p.get("percentiles")
+    if ranks and max(ranks.values()) > 0:
+        key = max(ranks, key=ranks.get)
+        ribbon = f"AHEAD OF {ranks[key]:g}%   /   {key.replace('_', ' ').upper()}"
+    elif p.get("leaders", {}).get("duo"):
+        duo, games, *_ = p["leaders"]["duo"]
+        ribbon = f"TOP DUO   /   {duo}   /   {games} GAMES"
+    else:
+        ribbon = p["title"].upper()
+    draw.rounded_rectangle(
+        (138, 869, 942, 939), radius=12, fill=ink, outline=gold, width=3
+    )
+    label(167, 888, ribbon, 35, gold, 746)
+    through = date.fromisoformat(
+        period.get("through", period["lastMatch"])[:10]
+    ).strftime("%m/%d/%Y")
+    start = date.fromisoformat(period["start"]).strftime("%m/%d/%Y")
     label(
         68,
         1264,
-        f"{period['start']}  /  THROUGH {through}    •    RECORDED TOTALS",
+        f"{start}  /  THROUGH {through}    •    RECORDED TOTALS",
         30,
     )
     label(

@@ -1,17 +1,18 @@
-export function fortress(i, headline) {
-  const icon =
-    new Map([
-      ["soldier", 3],
-      ["demoman", 1],
-      ["medic", 2],
-      ["The Wrecking Ball", 3],
-      ["The Flag Goblin", 0],
-      ["The Delivery Driver", 0],
-      ["The Door Opener", 0],
-      ["The Kamikaze", 1],
-      ["The Speed Demon", 3],
-      ["The Infiltrator", 0],
-    ]).get(headline) ?? i % 4;
+export function fortress(i, headline, award) {
+  const icon = award
+    ? 4
+    : (new Map([
+        ["soldier", 3],
+        ["demoman", 1],
+        ["medic", 2],
+        ["The Wrecking Ball", 3],
+        ["The Flag Goblin", 0],
+        ["The Delivery Driver", 0],
+        ["The Door Opener", 0],
+        ["The Kamikaze", 1],
+        ["The Speed Demon", 3],
+        ["The Infiltrator", 0],
+      ]).get(headline) ?? i % 4);
   const tone = ["#447ec5", "#ff5845", "#ad77f9", "#27ba99"][i % 4];
   const tower = (x, y, c) => `<g transform="translate(${x} ${y})">
     <path stroke="#fff3d7" stroke-width="6" d="M70 5V-151"/>
@@ -27,6 +28,7 @@ export function fortress(i, headline) {
     '<path d="M-36-58v-30h73v30L72-20V42L34 76H-34L-72 42V-20z" fill="#51674e"/><path d="M-65-10H65M-65 24H65M-21-48V60M21-48V60M-35-87H57L87-15" fill="none"/>',
     '<path d="M-87-50H87V69H-87z" fill="#fff3d7"/><path d="M-35-50v-22h70v22" fill="none"/><path fill="#ff6864" stroke="none" d="M-15-35h30v29h29v30H15v29h-30V24h-29V-6h29z"/>',
     '<path d="M-30 57V-52L0-107l30 55V57z" fill="#e2e3cd"/><path d="M-30-52H30L0-107zM-30 7l-25 57 25-7zm60 0 25 57-25-7z" fill="#ff6864"/><path fill="#ff9d18" d="M-17 59L0 116l17-57z"/>',
+    '<path d="M-50-40H-92Q-86 18-38 19M50-40H92Q86 18 38 19" fill="none"/><path d="M-59-68H59Q59 12 11 28V55H42V76H-42V55H-11V28Q-59 12-59-68Z" fill="#ffda68"/><path d="M-43-53H43" stroke="#fff3d7"/><path d="M-16-2L-4-34M4-2L16-34"/>',
   ];
   return `<figure aria-hidden="true"><svg viewBox="0 0 700 750">
     <circle cx="350" cy="387" r="305" fill="${tone}"/>
@@ -41,6 +43,9 @@ export function fortress(i, headline) {
   </svg></figure>`;
 }
 
+// These are reporting-zone calendar dates. Never shift them to browser time.
+const date = (value) =>
+  value?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$2/$3/$1") ?? "unknown";
 const fmt = (n) =>
   n == null
     ? "—"
@@ -71,16 +76,26 @@ export function story(p, community) {
   const pair = (k) => (r[k] ? r[k][0] + " · " + fmt(r[k][1]) : "—");
   const record = (k) => (b[k] ? fmt(b[k][0]) + " on " + b[k][3] : "—");
   const jump = (k) =>
-    b[k] ? link(b[k][1], "Open " + b[k][3] + " • " + b[k][2]) : "";
+    b[k] ? link(b[k][1], "Open " + b[k][3] + " • " + date(b[k][2])) : "";
   const under = t.minimum + " games minimum";
   const partial =
     t.partial ??
     (t.start !== t.year + "-01-01" || t.until !== t.year + 1 + "-01-01");
+  const zone = t.zone === "America/New_York" ? "ET" : t.zone;
+  const clock = (h, m = "00") =>
+    (Number(h) % 12 || 12) + ":" + m + (Number(h) >= 12 ? " PM" : " AM");
   const through = t.through
-    ? t.through.slice(0, 16).replace("T", " ")
-    : t.lastMatch;
+    ? date(t.through.slice(0, 10)) +
+      " " +
+      clock(t.through.slice(11, 13), t.through.slice(14, 16))
+    : date(t.lastMatch);
   const period =
-    (partial ? "Partial • " : "") + t.start + " – " + through + " · " + t.zone;
+    (partial ? "Partial • " : "") +
+    date(t.start) +
+    " – " +
+    through +
+    " " +
+    zone;
 
   add(
     "NoName PUGs  //  " + t.year,
@@ -95,7 +110,9 @@ export function story(p, community) {
     num("games"),
     community
       ? num("players") + " players answered the call."
-      : "rostered pickups",
+      : s.games === 1
+        ? "rostered pickup"
+        : "rostered pickups",
     community
       ? num("red") +
           " red wins. " +
@@ -114,9 +131,9 @@ export function story(p, community) {
             : ""),
     (s.seconds ? fmt(s.seconds / 3600) + " hours across both sides. " : "") +
       "First up on " +
-      p.first[0] +
+      date(p.first[0]) +
       ". Last seen " +
-      p.last[0] +
+      date(p.last[0]) +
       ".",
     "<p>" +
       link(p.first[1], "First game") +
@@ -124,23 +141,30 @@ export function story(p, community) {
       link(p.last[1], "Last game") +
       "</p>",
   );
-  add(
-    "Queue history",
-    p.days[1] + " games",
-    p.days[0],
-    "The busiest day of the year. The phrase “one more” was doing a lot of work.",
-    p.months[0] +
-      " led with " +
-      p.months[1] +
-      " games. Peak day was " +
-      p.weekdays[0] +
-      ". Busiest start hour • " +
-      String(p.hours[0]).padStart(2, "0") +
-      ":00 local. " +
-      s.consecutive +
-      " consecutive days played at peak.",
-  );
-  if (!community)
+  if (s.games > 1)
+    add(
+      "Queue history",
+      p.days[1] + (p.days[1] === 1 ? " game" : " games"),
+      date(p.days[0]),
+      p.days[1] > 1
+        ? "The busiest day of the year. The phrase “one more” was doing a lot of work."
+        : "One pickup at a time. You actually meant it.",
+      p.months[0] +
+        " led with " +
+        p.months[1] +
+        (p.months[1] === 1 ? " game. Peak day was " : " games. Peak day was ") +
+        p.weekdays[0] +
+        ". Busiest start hour • " +
+        clock(p.hours[0]) +
+        " " +
+        zone +
+        ". " +
+        s.consecutive +
+        (s.consecutive === 1
+          ? " day at a time."
+          : " consecutive days played at peak."),
+    );
+  if (!community && s.games > 1)
     add(
       "Momentum",
       num("winsStreak") + " straight",
@@ -152,11 +176,44 @@ export function story(p, community) {
           ? "You kept queuing. We respect that."
           : "The matchmaking gods blinked first."),
     );
+  if (!community && b.drought?.[0] >= 3)
+    add(
+      "The streak breaker",
+      b.drought[0] + " losses",
+      "Then you won on " + b.drought[3] + ".",
+      "You kept hitting ready. On " +
+        date(b.drought[2]) +
+        ", the scoreboard finally apologized.",
+      "",
+      "<p>" + jump("drought") + "</p>",
+    );
+  if (!community && s.narrowLosses >= 2)
+    add(
+      "So close it hurts",
+      num("narrowLosses"),
+      "losses by 10 points or fewer",
+      "Closest call • " +
+        b.heartbreak[0] +
+        " points on " +
+        b.heartbreak[3] +
+        ". Somewhere in the demo, one grenade is still bouncing.",
+      "",
+      "<p>" + jump("heartbreak") + "</p>",
+    );
+  if (!community && s.afterHours >= 5)
+    add(
+      "The night shift",
+      num("afterHours"),
+      "pickups started between midnight and 5 AM",
+      "You said you’d leave after this one. The clock would like a word.",
+      zone,
+    );
   add(
     "Home turf",
     r.mapsgames[0],
-    r.mapsgames[1] + " pickups here.",
-    r.mapsrate
+    r.mapsgames[1] +
+      (r.mapsgames[1] === 1 ? " pickup here." : " pickups here."),
+    r.mapsrate && r.mapsrate[0] !== r.mapsworst?.[0]
       ? "Best win rate • " +
           pair("mapsrate") +
           "%. Toughest map • " +
@@ -164,7 +221,9 @@ export function story(p, community) {
           "%. " +
           under +
           "."
-      : "By now the walls probably recognize you.",
+      : s.games === 1
+        ? "Your first stop of the year."
+        : "By now the walls probably recognize you.",
     [
       r.mapselo ? "Best net ELO • " + pair("mapselo") : "",
       r.mapFriends ? "Most teammates • " + pair("mapFriends") : "",
@@ -374,7 +433,9 @@ export function story(p, community) {
       num("team_damage") +
         " to teammates. " +
         num("team_kills") +
-        " team kills. The uniforms really are different colors.",
+        (s.team_kills
+          ? " team kills. The uniforms really are different colors."
+          : " team kills. Excellent color recognition."),
       num("damage_taken") +
         " damage taken." +
         (r.friendly ? " Friendly fire magnet • " + pair("friendly") + "." : ""),
@@ -399,11 +460,12 @@ export function story(p, community) {
       "Map memories",
       r.mapsflag_captures?.[0] || r.mapsgames[0],
       (r.mapsflag_captures?.[1] || 0) + " captures here",
-      "Most deaths • " +
-        pair("mapsdeaths") +
-        ". Most MVPs • " +
-        pair("mapsMVP") +
-        ".",
+      [
+        r.mapsdeaths && "Most deaths • " + pair("mapsdeaths"),
+        r.mapsMVP && "Most MVPs • " + pair("mapsMVP"),
+      ]
+        .filter(Boolean)
+        .join(". "),
     );
   }
   if (!s.statRows && !community)
@@ -415,15 +477,17 @@ export function story(p, community) {
     );
   if (p.replay) {
     add(
-      "Partial tracking  /  since " + t.first.pickup_flag_carry_players,
+      "Partial tracking  /  since " + date(t.first.pickup_flag_carry_players),
       num("carry_count"),
       "recorded flag carries",
       num("distance") +
         " map units traveled. " +
-        num("flagDeaths") +
-        " logged flag deaths" +
+        (s.flagDeaths >= 10 && !community
+          ? num("flagDeaths") +
+            " times you died with the flag. Throwing it is free. Tracking"
+          : num("flagDeaths") + " logged flag deaths") +
         (t.first.pickup_flag_deaths
-          ? " since " + t.first.pickup_flag_deaths
+          ? " since " + date(t.first.pickup_flag_deaths)
           : " (coverage unavailable)") +
         ".",
       "Longest total distance in one round • " +
@@ -459,11 +523,13 @@ export function story(p, community) {
       values[0] + " → " + values.at(-1),
       "ELO • low " + low + " / peak " + high,
       "Biggest recovery from a low • " + bounce + " points.",
-      "Best month • " +
-        bestEntry(p.monthlyElo).join(" / ") +
-        ". Worst • " +
-        bestEntry(p.monthlyElo, true).join(" / ") +
-        ".",
+      Object.keys(p.monthlyElo).length === 1
+        ? "Only rated month • " + bestEntry(p.monthlyElo).join(" / ")
+        : "Best month • " +
+            bestEntry(p.monthlyElo).join(" / ") +
+            ". Worst • " +
+            bestEntry(p.monthlyElo, true).join(" / ") +
+            ".",
       '<svg class="chart" viewBox="0 0 600 155" aria-label="ELO by match"><path d="' +
         line +
         '" pathLength="1" stroke="var(--accent)" stroke-width="4" fill="none"/></svg><p>High swing ' +
@@ -480,9 +546,10 @@ export function story(p, community) {
       r.withTeamgames[1] + " times on your team.",
       "You queued alongside " +
         s.teammates +
-        " different teammates. Most wins together • " +
-        pair("withTeamwins") +
-        ".",
+        " different teammates." +
+        (r.withTeamwins
+          ? " Most wins together • " + pair("withTeamwins") + "."
+          : ""),
       [
         r.withTeamrate
           ? "Dream team • " +
@@ -492,12 +559,20 @@ export function story(p, community) {
             " games)"
           : "",
         r.withTeamelo ? "Best shared ELO haul • " + pair("withTeamelo") : "",
-        "Most losses against • " + pair("againstlosses"),
+        r.againstlosses ? "Most losses against • " + pair("againstlosses") : "",
       ]
         .filter(Boolean)
         .join(". "),
     );
   }
+  if (r.friendly?.[1] >= 3)
+    add(
+      "Check your fire",
+      r.friendly[0],
+      fmt(r.friendly[1]) + " times you killed this teammate",
+      "They trusted you to watch their back. Technically, you did.",
+      "Identified teammates in the kill log.",
+    );
   if (r.killers)
     add(
       "Arch nemesis",
@@ -522,31 +597,127 @@ export function story(p, community) {
         (r.edge ? " Largest edge • " + pair("edge") + " kills." : ""),
     );
   if (p.leaders) {
-    const l = p.leaders;
-    for (const [k, label, unit] of [
-      ["duo", "The regulars", "games together"],
-      ["rivalry", "Unfinished business", "kills traded"],
-      ["games", "The Ironman", "pickups"],
-      ["flag_captures", "Flag goblin", "caps"],
-      ["MVP", "Most decorated", "MVP games"],
-      ["winsStreak", "Unstoppable", "straight wins"],
-    ]) {
-      if (l[k]?.[1])
-        add(
-          label,
-          l[k][0],
-          fmt(l[k][1]) + " " + unit,
-          k === "games"
-            ? "That’s " +
-                fmt((100 * l[k][1]) / s.games) +
-                "% of every pickup. Do you live here?"
-            : "Somebody save that scoreboard.",
-        );
+    const awards = [
+      [
+        "games",
+        "The Ironman",
+        "pickups",
+        "At this point the server should give you a key.",
+      ],
+      [
+        "afterHours",
+        "The Night Shift",
+        "starts between midnight and 5 AM",
+        "The sun came up. Somebody called for one more.",
+      ],
+      [
+        "duo",
+        "The Package Deal",
+        "games together",
+        "Two players. One very long voice call.",
+      ],
+      [
+        "rivalry",
+        "Unfinished Business",
+        "combined kills",
+        "You could have muted each other. You chose rockets.",
+      ],
+      [
+        "flag_captures",
+        "The Flag Goblin",
+        "caps",
+        "The flag is a loaner. Please bring it back.",
+      ],
+      [
+        "carrierKills",
+        "Return to Sender",
+        "enemy carriers stopped",
+        "Delivery attempted. Nobody made it to the door.",
+      ],
+      [
+        "conc_jumps",
+        "Frequent Flyer",
+        "conc jumps",
+        "The stairs went the entire year without a single thank-you.",
+      ],
+      [
+        "sentry_kills",
+        "Warranty Void",
+        "sentries destroyed",
+        "An Engineer somewhere just closed the build menu.",
+      ],
+      [
+        "team_kills",
+        "Friendly Fire Specialist",
+        "team kills",
+        "The call was coming from inside the base.",
+      ],
+      [
+        "narrowLosses",
+        "The Heartbreak Kid",
+        "losses by 10 points or fewer",
+        "Imagine how much easier life would be without a scoreboard.",
+      ],
+      [
+        "kills",
+        "The Respawn Coordinator",
+        "kills",
+        "The spawn room ought to pay you commission.",
+      ],
+      [
+        "winsStreak",
+        "Unstoppable",
+        "straight wins",
+        "At some point the other team started checking the shuffle.",
+      ],
+      [
+        "MVP",
+        "Most Decorated",
+        "MVP games",
+        "We’re going to need a wider podium.",
+      ],
+    ].filter(([key]) => p.leaders[key]?.[1]);
+    for (const [index, [key, title, unit, quip]] of awards.entries()) {
+      const rate = p.leaders[key + "Rate"];
+      const [winner, total, count] = rate || p.leaders[key];
+      const rosterRate = ["afterHours", "narrowLosses"].includes(key);
+      const result = rate
+        ? rosterRate
+          ? fmt(total * 100) +
+            (key === "afterHours"
+              ? "% of pickups started between midnight and 5 AM"
+              : "% of pickups were " + unit)
+          : total.toFixed(2) + " " + unit + " per tracked game"
+        : fmt(total) + " " + unit;
+      add(
+        "NoName Awards  /  " + (index + 1) + " of " + awards.length,
+        title,
+        winner,
+        result + ". " + quip,
+        [
+          count > 1 ? "Shared award" : "",
+          rate
+            ? p.awardMinimum +
+              (rosterRate ? " pickups minimum" : " tracked games minimum")
+            : "",
+          key === "afterHours" ? zone : "",
+          key === "games"
+            ? fmt((100 * total) / s.games) + "% of all pickups"
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        '<div class="medal" aria-hidden="true">★ &nbsp; NN &nbsp; / &nbsp; ' +
+          Number(t.year) +
+          " &nbsp; ★</div>",
+      );
     }
   }
   if (b.kills)
     add(
-      "Personal best  /  single player",
+      community
+        ? "Server record  /  single player"
+        : "Personal best  /  single player",
       record("kills"),
       "kills in a match",
       "Damage • " +
@@ -603,13 +774,13 @@ export function story(p, community) {
       "The trophy room",
       num("MVP"),
       "MVP games",
-      "Best day • " + p.mvpDays[1] + " on " + p.mvpDays[0] + ".",
+      "Best day • " + p.mvpDays[1] + " on " + date(p.mvpDays[0]) + ".",
       "Website awards count once per game." +
         (t.first.matchMVP
           ? " " +
             num("matchMVP") +
             " NoName awards recorded since " +
-            t.first.matchMVP +
+            date(t.first.matchMVP) +
             "."
           : ""),
     );
@@ -648,7 +819,11 @@ export function story(p, community) {
           num("flag_captures") +
           " captures. Please return the flags before January.",
         "The Night Owl":
-          "Peak hour • " + p.hours[0] + ":00. The sun is strictly optional.",
+          "Peak hour • " +
+          clock(p.hours[0]) +
+          " " +
+          zone +
+          ". The sun is strictly optional.",
         "The Demolition Crew":
           num("sentry_kills") +
           " sentries down. Somewhere an Engineer is quietly putting the wrench away.",
@@ -659,13 +834,13 @@ export function story(p, community) {
     "The fine print",
     period,
     "Latest recorded game • " +
-      t.lastMatch +
+      date(t.lastMatch) +
       ". " +
-      t.coverage.match_player_stats +
+      (t.coverage.match_player_stats || 0) +
       " of " +
       t.games +
       " pickups with player stats. " +
-      t.coverage.events +
+      (t.coverage.events || 0) +
       " with event logs. Rivalries use identified roster pairs.",
     community
       ? "Community totals include all recorded player rows."
@@ -674,10 +849,27 @@ export function story(p, community) {
           (s.linkedMatches || 0) +
           " linked stat matches, including possible substitutions. Shared Steam links excluded. Missing stats aren’t estimates.",
   );
+  const defense = bestEntry(classes)?.[0];
+  const signature = p.percentiles && bestEntry(p.percentiles);
   add(
-    "NN  //  TFC",
+    "NN  //  " + t.year + "  //  That’s a wrap",
     p.name,
-    "That’s a wrap.",
+    community ? num("games") + " pickups together" : p.title,
+    community
+      ? num("players") + " players. Two flags. Same time tomorrow?"
+      : [
+          p.attack?.title && "Offense • " + p.attack.title,
+          defense && "Defense • " + displayClass(defense),
+          signature &&
+            signature[1] > 0 &&
+            "Ahead of " +
+              fmt(signature[1]) +
+              "% in " +
+              signature[0].replaceAll("_", " "),
+          r.rivalry && "Rival • " + r.rivalry[0],
+        ]
+          .filter(Boolean)
+          .join("  /  ") || "Your first chapter is on the tape.",
     "Save your card. Tag your rival. See you in the next pickup.",
   );
   return { slides, period };

@@ -70,3 +70,21 @@ The timer runs one minute after the previous run completes. The worker reads /ro
 Check /v3/wrapped-data/status behind the existing password. lastCheck is the start of the most recent successful poll. through is the last build cutoff. lastMatch is the latest pickup date. See `journalctl -u noname-wrapped -u noname-wrapped-api -n 50` for failures. The worker includes pickups created before January 1 at midnight New York time and continues checking the previous year throughout January for late results. Public archive approval and publication remain separate.
 
 To revert the first installation, restore review.conf from the printed backup to /etc/nginx/snippets/noname-wrapped-review.conf, run `nginx -t && systemctl reload nginx`, then `systemctl disable --now noname-wrapped.timer noname-wrapped-api.service`. The review UI accepts the original static response format.
+
+## Wrapped review findings — 12/18/2026
+
+The live preview showed 2,744 completed pickups, 2,736 with player totals and event logs, and 2,742 with rating changes. The roll call linked directly to F4S3V8 on viridian after automatic refresh. The website reported a 140–80 Blue win.
+
+The older local database covers 2,540 pickups through 11/28/2026. Its 148 player stories and community story produced 3,826 slides and 149 rendered cards. The generator cross-checks linked match totals against the database before publication. Local rendering covered one-game players, missing links, regulars and high-volume players. The mobile browser review used a 390 × 844 viewport. A physical phone and the final live build still need launch review.
+
+### Data gaps
+
+The private status route now includes lastMatchId and missingPlayerStats. Compare its list against the current bot database before attempting any repairs. Seven local matches had ratings and no player totals. Three imports recorded success with zero players (4RM98Q, 5QUDDW, H4Y2VQ). Four had no import row (82EZT7, 8NZEAL, KKYJK6, MJAGKG). No historical data was changed. The current eight live gaps may differ.
+
+### Awards and records
+
+- Rate awards use at least 50 games or the configured minimum if higher, with at least two eligible players. Night shift and narrow-loss shares use rostered games. Kill, sentry, friendly fire and conc jump averages use distinct matches with linked player rows. Compare unrounded values and share exact ties. Raw totals are the fallback when the sample is too small.
+- Night starts run from midnight up to 5 AM in the reporting zone. A narrow loss is a positive margin of up to 10 scoreboard points. Maps can score differently.
+- Streak breakers link to the win immediately following at least three consecutive losses. Ties break the run. No in-match comeback is inferred from the final score.
+- The community duo counts games as teammates. Rivalry totals combine identified enemy kills in both directions. Private ELO and optional side games stay out of awards.
+- Reapply the review installer after pulling this change to restart the card renderer and publish the new UI. The generator version change triggers one initial cache rebuild. The timer handles subsequent match imports.

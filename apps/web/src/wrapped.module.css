@@ -430,3 +430,39 @@
     font-size: 10px;
   }
 }
+.extra :global(.medal) {
+  margin-top: 16px;
+  display: inline-block;
+  padding: 9px 16px;
+  color: #ffcf72;
+  border: 1px solid #ffcf7266;
+  background: #261c12db;
+  border-radius: 5px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+.scene h2 {
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.scene article {
+  padding-block: 12px;
+}
+@media (max-width: 800px) {
+  .scene[data-cover="true"] .art {
+    mask-image: linear-gradient(transparent, black 45%, black 80%, transparent);
+  }
+  .scene article {
+    text-shadow: 0 2px 6px #080d14;
+  }
+  .scene p + p,
+  .extra p {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage *,
+  .stage *::before {
+    animation: none !important;
+  }
+}

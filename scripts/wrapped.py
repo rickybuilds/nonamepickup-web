@@ -114,6 +114,7 @@ def count(pid, k, n=1):
         p["stats"][k] += n
 
 
+missing_stats = []
 coverage = Counter()
 first = {}
 matches = list(
@@ -360,6 +361,8 @@ for m in matches:
         mp = p["maps"][arena]
         s["games"] += 1
         mp["games"] += 1
+        if dt.hour < 5:
+            s["afterHours"] += 1
         half = "early" if dt.month <= 6 else "late"
         mp[half] += 1
         mp[half + "Wins"] += int(team == winner)
@@ -385,11 +388,15 @@ for m in matches:
         if None not in score:
             margin = abs(score[0] - score[1])
             record(p, "highest total score", sum(score))
+            if result == "losses" and margin:
+                record(p, "heartbreak", margin, True)
+                if margin <= 10:
+                    s["narrowLosses"] += 1
             if result == "wins" or (team is None and margin):
                 record(p, "blowout", margin)
                 record(p, "closest win", margin, True)
                 record(p, "winning score", max(score))
-                if m["avg_blue"] and m["avg_red"]:
+                if pid not in hidden and None not in (m["avg_blue"], m["avg_red"]):
                     gap = (m["avg_red"] - m["avg_blue"]) * (
                         1 if winner == "blue" else -1
                     )
@@ -397,6 +404,8 @@ for m in matches:
                         record(p, "upset", round(gap))
         if not team:
             continue
+        if result == "wins" and s["lossesRun"]:
+            record(p, "drought", s["lossesRun"])
         for k in ("wins", "losses"):
             s[k + "Run"] = s[k + "Run"] + 1 if result == k else 0
             s[k + "Streak"] = max(s[k + "Streak"], s[k + "Run"])
@@ -422,6 +431,8 @@ for m in matches:
         if who not in people:
             continue
         target = people[who]
+        if groups.get("stats", {}).get("statRows"):
+            target["stats"]["trackedGames"] += 1
         for group, values in groups.items():
             if group == "records":
                 for key, value in values.items():
@@ -435,6 +446,8 @@ for m in matches:
             target["replay"] = groups["replay"]
     if changes:
         found.add("ratings")
+    if "match_player_stats" not in found:
+        missing_stats.append(mid)
     coverage.update(found)
     for k in found:
         first.setdefault(k, day)
@@ -560,9 +573,48 @@ players = {k: p for k, p in people.items() if k != "community"}
 allp["stats"]["players"] = len(players)
 assign_offense(players, allp, minimum)
 allp["leaders"] = {}
-for k in ["games", "flag_captures", "kills", "conc_jumps", "MVP", "winsStreak"]:
-    pid, n = best(players, lambda p: p["stats"][k])
-    allp["leaders"][k] = [name(pid), n]
+
+
+def honor(k, entries):
+    top = max((n for _, n in entries), default=0)
+    if top:
+        winners = sorted(label for label, n in entries if n == top)
+        allp["leaders"][k] = [" + ".join(winners), top, len(winners)]
+
+
+for k in [
+    "games",
+    "flag_captures",
+    "kills",
+    "conc_jumps",
+    "MVP",
+    "winsStreak",
+    "team_kills",
+    "afterHours",
+    "carrierKills",
+    "narrowLosses",
+    "sentry_kills",
+]:
+    honor(k, [(name(pid), p["stats"][k]) for pid, p in players.items()])
+# Reward consistency as well as volume. Keep the raw leaders for older clients.
+threshold = max(minimum, 50)
+for k in (
+    "kills",
+    "conc_jumps",
+    "sentry_kills",
+    "team_kills",
+    "afterHours",
+    "narrowLosses",
+):
+    denominator = "games" if k in ("afterHours", "narrowLosses") else "trackedGames"
+    rates = [
+        (name(pid), p["stats"][k] / p["stats"][denominator])
+        for pid, p in players.items()
+        if p["stats"][denominator] >= threshold
+    ]
+    if len(rates) >= 2:
+        honor(k + "Rate", rates)
+allp["awardMinimum"] = threshold
 duos = {
     (i, j): v["games"]
     for i, p in players.items()
@@ -573,11 +625,10 @@ rivals = {
     (i, j): v + players[j]["victims"][i]
     for i, p in players.items()
     for j, v in p["victims"].items()
+    if i < j or not players[j]["victims"][i]
 }
 for k, data in [("duo", duos), ("rivalry", rivals)]:
-    if data:
-        (a, b), n = best(data)
-        allp["leaders"][k] = [name(a) + " × " + name(b), n]
+    honor(k, [(name(a) + " × " + name(b), n) for (a, b), n in data.items()])
 
 eligible = [p["stats"] for p in players.values() if p["stats"]["games"] >= minimum]
 meta = dict(
@@ -738,7 +789,12 @@ for pid, p in people.items():
     )
 db.close()
 if cache:
-    cache.publish(out, meta)
+    cache.publish(
+        out,
+        dict(
+            meta, lastMatchId=matches[-1]["match_id"], missingPlayerStats=missing_stats
+        ),
+    )
     staging.cleanup()
     raise SystemExit(0)
 # Publish into the offline build directory only after every profile validates.

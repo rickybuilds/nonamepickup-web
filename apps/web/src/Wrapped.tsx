@@ -307,8 +307,11 @@ function Player({
       <div
         key={"scene-" + i}
         className={s.scene}
-        data-cover={i === 0 || last}
+        data-cover={i === 0}
         data-theme={i % 4}
+        onScroll={(e) => {
+          if (e.currentTarget.scrollTop > 0) play(false);
+        }}
         onTouchCancel={() => {
           touch.current = null;
         }}
@@ -332,7 +335,13 @@ function Player({
         <div
           className={s.art}
           data-paused={!playing}
-          dangerouslySetInnerHTML={{ __html: fortress(i, slide.headline) }}
+          dangerouslySetInnerHTML={{
+            __html: fortress(
+              i,
+              slide.headline,
+              slide.tag.startsWith("NoName Awards"),
+            ),
+          }}
         />
         <article aria-live="polite">
           <span className={h.label}>{slide.tag}</span>
