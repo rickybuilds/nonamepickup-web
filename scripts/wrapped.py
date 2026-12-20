@@ -440,6 +440,18 @@ for m in matches:
         for r in sql("select * from rating_changes where match_id=?", (mid,))
     }
     score = m["score_blue"], m["score_red"]
+    abandoned = mid in {"SYU8MW", "ZF72TB"}
+    # Match the report's clock. Some abandoned pickups still log a full 30:00.
+    rounds = [
+        row["duration_seconds"]
+        for row in sql("select duration_seconds from match_rounds where match_id=?", (mid,))
+    ]
+    scoreboard_eligible = (
+        not abandoned
+        and len(rounds) == 2
+        and all(seconds and seconds > 0 for seconds in rounds)
+        and sum(rounds) > 28 * 60
+    )
     for pid, team in [("community", None), *roster.items()]:
         p = people[pid]
         s = p["stats"]
@@ -470,16 +482,15 @@ for m in matches:
         )
         s[result] += 1
         mp[result] += 1
-        # These pickups were abandoned even though the database marks them
-        # completed. Keep participation and logged stats, but skip score records.
-        if mid not in {"SYU8MW", "ZF72TB"} and None not in score:
+        if None not in score:
             margin = abs(score[0] - score[1])
-            record(p, "highest total score", sum(score))
-            if result == "losses" and margin:
+            if scoreboard_eligible:
+                record(p, "highest total score", sum(score))
+            if not abandoned and result == "losses" and margin:
                 record(p, "heartbreak", margin, True)
                 if margin <= 10:
                     s["narrowLosses"] += 1
-            if result == "wins" or (team is None and margin):
+            if scoreboard_eligible and (result == "wins" or (team is None and margin)):
                 record(p, "blowout", margin)
                 record(p, "closest win", margin, True)
                 record(p, "winning score", max(score))

@@ -815,7 +815,7 @@ export function story(p, community, weaponNames = {}) {
   }
   if (b.blowout)
     add(
-      "Scoreboard",
+      "Scoreboard  /  Matches over 28 minutes",
       record("blowout"),
       "largest winning margin",
       "",

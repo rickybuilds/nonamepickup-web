@@ -25,6 +25,7 @@ class Cache:
             for m in matches
         }
         for table, columns in [
+            ("match_rounds", "round_num,duration_seconds"),
             ("match_stat_imports", "source,imported_at,status"),
             ("match_parser_results", "parser_version,source_hash,parsed_at"),
             ("pickup_flag_carry_rounds", "round_number,artifact_sha256,processed_at"),
