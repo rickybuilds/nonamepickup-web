@@ -52,7 +52,6 @@ function Honors() {
     <main className={s.page}>
       <div className={s.honors}>
         <section>
-          <p className={s.kicker}>Community honors</p>
           <h1>Coolest dude in the pick-up chan</h1>
           <a className={s.portrait} href={profile("596225454721990676")}>
             <img src={botch} width={680} height={1515} alt="Botch" />
@@ -172,7 +171,6 @@ function Votes() {
     <main className={s.page}>
       <div className={s.row}>
         <div>
-          <p className={s.kicker}>Pickup queue</p>
           <h1>
             Missed <em>votes</em>
           </h1>

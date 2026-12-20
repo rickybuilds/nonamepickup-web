@@ -226,9 +226,7 @@ export default function Profile() {
     return (
       <main className={h.wrap}>
         <a href="leaderboard.html">← Find a player</a>
-        {!id ? (
-          <p>Choose a player to view their profile.</p>
-        ) : isError ? (
+        {!id ? null : isError ? (
           <Failure retry={refetch} what="this profile" />
         ) : (
           <p>Loading profile…</p>

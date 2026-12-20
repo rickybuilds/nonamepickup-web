@@ -78,16 +78,11 @@ function Stream({
                       ? "Live status unavailable"
                       : "Waiting for a pickup")}
               </h2>
-              {game ? (
+              {game && (
                 <p>
                   Round {game.state.round ?? "—"} ·{" "}
                   {game.state.timeleft || "Clock unavailable"}
                 </p>
-              ) : (
-                !checking &&
-                !offline && (
-                  <p>The scoreboard will appear when a game starts.</p>
-                )
               )}
               <button className={s.cta} onClick={() => set(true)}>
                 <Play size={17} fill="currentColor" />

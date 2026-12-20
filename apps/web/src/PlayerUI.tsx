@@ -69,10 +69,7 @@ export function MatchFailure({ retry }: { retry: () => unknown }) {
     <>
       <Failure what="this match" retry={retry} />
       {!canPost && (
-        <p>
-          Check the match ID. Preview requires a server with read-only match
-          support.
-        </p>
+        <p>Check the match ID.</p>
       )}
     </>
   );

@@ -112,10 +112,6 @@ export default function Playback() {
             <FindRecording />
           </div>
           {id && <p role="alert">Enter a valid match ID.</p>}
-          <p>
-            Choose a round to follow players, review captures and explore
-            movement on the map.
-          </p>
           <Recordings />
         </>
       )}

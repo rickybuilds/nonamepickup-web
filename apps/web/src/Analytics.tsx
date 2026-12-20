@@ -229,7 +229,7 @@ function Records({ a, per }: { a: Report; per: boolean }) {
       </div>
       <p>
         {group === "Streaks"
-          ? "Longest runs in completed matches. Ties preserve a run."
+          ? "Ties preserve a streak."
           : group === "Flags"
             ? "Conversion measures captures per initial touch, with at least 10 touches."
             : group === "Classes"

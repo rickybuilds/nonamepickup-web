@@ -91,10 +91,7 @@ export function WrappedLaunch({ id = "community" }: { id?: string }) {
           <h2>
             NoName <em>Wrapped {year}</em>
           </h2>
-          <span>
-            Relive the rivalries, records and late nights. Find your own recap
-            on your player profile.
-          </span>
+          <span>Find your own recap on your player profile.</span>
         </div>
         <strong>
           <Play size={17} fill="currentColor" /> Play the year

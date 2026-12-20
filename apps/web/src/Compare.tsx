@@ -151,7 +151,7 @@ export default function Compare() {
           <p>Loading players…</p>
         )}
         {!ready ? (
-          <p>Choose two different players to see their shared history.</p>
+          <p>Choose two different players.</p>
         ) : isError ? (
           <Failure retry={refetch} what="shared matches" />
         ) : data && team && vs ? (

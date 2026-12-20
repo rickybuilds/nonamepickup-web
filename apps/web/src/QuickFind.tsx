@@ -150,7 +150,6 @@ export default function QuickFind() {
             <Results key={term.trim()} term={term.trim()} />
           ) : (
             <>
-              <small>Find a player or browse the directory</small>
               <a href="leaderboard.html">Player standings →</a>
               <a href="compare.html">Compare players →</a>
               <a href="tracker.html">Identity history →</a>

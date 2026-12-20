@@ -456,10 +456,9 @@ function Player({
               dangerouslySetInnerHTML={{ __html: slide.extra }}
             />
           )}
-          {last && community && journey && <>
-            <p>But enough about us. What about you?</p>
+          {last && community && journey && (
             <div className={launch.actions}><a href={nextRecap}>Play my Wrapped →</a></div>
-          </>}
+          )}
           {last && !community && <>
             <p>Thanks for playing. See you in 2027!</p>
             <div className={launch.actions}>

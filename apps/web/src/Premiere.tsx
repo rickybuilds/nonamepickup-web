@@ -96,7 +96,6 @@ export function ReviewDesk() {
       <small>PRIVATE REHEARSAL // 2026</small>
       <h1>Rehearse the premiere</h1>
       <p>
-        Use your Discord user ID to preview the message and open the invitation.
         Reset only clears this browser’s saved journey for that ID and the
         profile shortcut.
       </p>
@@ -166,16 +165,7 @@ export function Welcome({
         <em>{name}</em>
       </h1>
       <p>You played the pickups. You captured the flags. You blamed the bot.</p>
-      <p>
-        {done
-          ? "Replay your year or explore the other players’ recaps."
-          : personal
-            ? "Pick up where you left off in your personal recap."
-            : completed
-              ? "You’ve seen the server’s year. Now it’s your turn."
-              : "Start with the whole server’s year, then see your own records and rivalries."}{" "}
-        Music plays at 15%. You can mute it any time.
-      </p>
+      <p>Music starts at 15% volume.</p>
       <div className={s.actions}>
         {completed || personal ? (
           <>
@@ -231,7 +221,7 @@ export function Support({ floating = false }: { floating?: boolean }) {
         >
           <button onClick={() => dialog.current?.close()}>Close ×</button>
           <h2>Keep NoName running in 2027</h2>
-          <p>Help cover servers and development. Playing is always free.</p>
+          <p>Help cover servers and development.</p>
           <p>
             Check your choice of one-time or monthly support before paying.
             Ko-fi may preselect monthly.
