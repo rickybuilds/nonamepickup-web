@@ -714,10 +714,7 @@ export function story(p, community, weaponNames = {}) {
         : "Personal best  /  single player",
       count(b.kills[0], "kill"),
       [holder("kills"), b.kills[3]].filter(Boolean).join(" · "),
-      community
-        ? "One player. One pickup. A lot of trips back to spawn."
-        : "Your busiest match on the kill feed.",
-      community ? "Top logged performance in each category." : "",
+      "Full match • Round 1 and Round 2 combined.",
       "<p>" +
         jump("kills") +
         "</p>" +
@@ -820,18 +817,20 @@ export function story(p, community, weaponNames = {}) {
       "Scoreboard",
       record("blowout"),
       "largest winning margin",
-      "Closest win • " +
-        record("closest win") +
-        ". Highest winning score • " +
-        record("winning score") +
-        ".",
-      (b.upset
-        ? "Biggest upset by team ELO gap • " + record("upset") + ". "
-        : "") +
-        "Highest combined score • " +
-        record("highest total score") +
-        ".",
-      "<p>" + jump(b.upset ? "upset" : "blowout") + "</p>",
+      "",
+      "",
+      "<p>" + jump("blowout") + "</p>" +
+        [
+          ["closest win", "Closest win"],
+          ["winning score", "Highest winning score"],
+          ["upset", "Biggest upset by team ELO gap"],
+          ["highest total score", "Highest combined score"],
+        ]
+          .filter(([key]) => b[key])
+          .map(([key, label]) =>
+            "<p>" + label + " • " + link(b[key][1], record(key)) + "</p>",
+          )
+          .join(""),
     );
   if (!community && (s.MVP || s.matchMVP))
     add(
