@@ -756,7 +756,7 @@ export function story(p, community, weaponNames = {}) {
         "Ten seconds of chaos  /  Co-holders",
         fmt(ties.length + 1) + " players",
         fmt(b[k][0]) + " kills apiece",
-        holder(k) + " set the record first.",
+        holder(k) + " set the record first. Expand a round for weapons.",
         "",
         ties
           .map(
@@ -766,11 +766,8 @@ export function story(p, community, weaponNames = {}) {
                 play.match,
                 play.player + " · " + play.map + " · " + date(play.day),
               ) +
-              "<br>" +
-              esc(
-                [report(k, play), weapons(play)].filter(Boolean).join(" · "),
-              ) +
-              "</p>",
+              "</p><details><summary>" + esc(report(k, play)) +
+              "</summary>" + esc(weapons(play)) + "</details>",
           )
           .join(""),
       );

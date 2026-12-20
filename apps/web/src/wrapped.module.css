@@ -216,8 +216,8 @@
   min-height: 0;
   overflow-y: auto;
   display: flex;
-  align-items: safe center;
-  padding: 0 5%;
+  align-items: flex-start;
+  padding: clamp(6px, 1.5vh, 18px) 5% 0;
   touch-action: pan-y;
   scrollbar-width: thin;
 }
@@ -243,6 +243,7 @@
 }
 .scene h1 {
   display: flex;
+  min-height: 0.94em;
   white-space: nowrap;
   font-size: clamp(3.5rem, min(9vw, 14vh), 8.125rem);
   line-height: 0.94;
@@ -412,10 +413,6 @@
     height: calc(100svh - 144px);
     min-height: 470px;
   }
-  .scene {
-    align-items: flex-start;
-    padding-top: 2vh;
-  }
   .scene article {
     width: 100%;
   }
@@ -481,6 +478,18 @@
   .bottom .controls {
     flex-wrap: wrap;
   }
+}
+.extra details {
+  margin-top: 4px;
+  font-size: var(--text-small);
+  line-height: 1.35;
+  color: #ccdaea;
+}
+.extra summary {
+  cursor: pointer;
+}
+.extra summary::marker {
+  color: var(--tone);
 }
 .extra dl {
   margin: 12px 0 0;
