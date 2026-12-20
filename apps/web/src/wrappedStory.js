@@ -113,11 +113,20 @@ export function story(p, community, weaponNames = {}) {
   const zone = t.zone === "America/New_York" ? "ET" : t.zone;
   const timeZone = zone === "ET" ? "Eastern Time" : zone;
   const statRows = (items) =>
-    '<dl class="stats">' + items.filter(Boolean).map(([label, value, context]) =>
+    '<dl class="stats">' + items.filter(Boolean).map(([label, value, context, match]) =>
       "<div><dt>" + esc(label) + "</dt><dd>" +
       (context ? "<span>" + esc(context) + "</span>" : "") +
-      "<strong>" + esc(value) + "</strong></dd></div>",
+      "<strong>" + (match ? link(match, value) : esc(value)) + "</strong></dd></div>",
     ).join("") + "</dl>";
+  const mapTable = (items) => {
+    const rows = items.filter(Boolean);
+    if (!rows.length) return "";
+    return '<table class="breakdown" aria-label="Map records"><tbody>' +
+      rows.map(([label, value, map]) =>
+        '<tr><th scope="row">' + esc(label) + "</th><td>" + esc(map) +
+        "</td><td>" + esc(value) + "</td></tr>",
+      ).join("") + "</tbody></table>";
+  };
   const clock = (h, m = "00") =>
     (Number(h) % 12 || 12) + ":" + m + (Number(h) >= 12 ? " PM" : " AM");
   const through = t.through
@@ -149,30 +158,21 @@ export function story(p, community, weaponNames = {}) {
       : s.games === 1
         ? "rostered pickup"
         : "rostered pickups",
-    community
-      ? num("red") +
-          " red wins. " +
-          num("blue") +
-          " blue wins. " +
-          num("ties") +
-          " ties."
-      : tally("wins", "win") +
-          ", " + tally("losses", "loss", "losses") +
-          " and " + tally("ties", "tie") + "." +
-          (s.games >= t.minimum
-            ? " Win rate including ties • " + fmt((100 * (s.wins || 0)) / s.games) + "%."
-            : ""),
-    (s.seconds ? duration(s.seconds) + (community ? " of combined player time. " : " of logged play. ") : "") +
-      "First up on " +
-      date(p.first[0]) +
-      ". Last seen " +
-      date(p.last[0]) +
-      ".",
-    "<p>" +
-      link(p.first[1], "First game") +
-      " · " +
-      link(p.last[1], "Last game") +
-      "</p>",
+    "",
+    "",
+    '<dl class="results">' +
+      [[community ? "Red wins" : "Wins", community ? "red" : "wins"],
+       [community ? "Blue wins" : "Losses", community ? "blue" : "losses"],
+       ["Ties", "ties"]].map(([label, key]) =>
+        '<div class="' + key + '"><dt>' + label + "</dt><dd>" + num(key) + "</dd></div>"
+      ).join("") + "</dl>" +
+      statRows([
+        !community && s.games >= t.minimum &&
+          ["Win rate (ties included)", fmt(100 * (s.wins || 0) / s.games) + "%"],
+        s.seconds && [community ? "Combined player time" : "Time played", duration(s.seconds)],
+        ["First game", date(p.first[0]) + " ↗", "", p.first[1]],
+        ["Last game", date(p.last[0]) + " ↗", "", p.last[1]],
+      ]),
   );
   if (s.games > 1)
     add(
@@ -180,7 +180,7 @@ export function story(p, community, weaponNames = {}) {
       count(p.days[1], "game"),
       date(p.days[0]),
       p.days[1] > 1
-        ? "The busiest day of the year. The phrase “one more” was doing a lot of work."
+        ? "The busiest day of the year.\nThe phrase “one more” was doing a lot of work."
         : "One pickup at a time. You actually meant it.",
       "",
       statRows([
@@ -195,12 +195,10 @@ export function story(p, community, weaponNames = {}) {
       "Momentum",
       num("winsStreak") + " straight",
       "Longest winning streak",
-      "Longest losing streak? " +
-        num("lossesStreak") +
-        ". " +
-        (s.lossesStreak > s.winsStreak
-          ? "You kept queuing. We respect that."
-          : "The matchmaking gods blinked first."),
+      "Longest losing streak? " + num("lossesStreak") + ".",
+      s.lossesStreak > s.winsStreak
+        ? "You kept queuing. We respect that."
+        : "The matchmaking gods blinked first.",
     );
   if (!community && b.drought?.[0] >= 3)
     add(
@@ -222,7 +220,7 @@ export function story(p, community, weaponNames = {}) {
         b.heartbreak[0] +
         " points on " +
         b.heartbreak[3] +
-        ". Somewhere in the demo, one grenade is still bouncing.",
+        ".\nSomewhere in the demo, one grenade is still bouncing.",
       "",
       "<p>" + jump("heartbreak") + "</p>",
     );
@@ -239,7 +237,7 @@ export function story(p, community, weaponNames = {}) {
       ]),
     );
   const compareMaps = r.mapsrate && r.mapsrate[0] !== r.mapsworst?.[0];
-  const mapStat = (key, label, suffix = "") =>
+  const rankedStat = (key, label, suffix = "") =>
     r[key] && [label, fmt(r[key][1]) + suffix, r[key][0]];
   add(
     "Home turf",
@@ -249,14 +247,14 @@ export function story(p, community, weaponNames = {}) {
     compareMaps ? "Win rates include maps with " + t.minimum + "+ pickups." :
       s.games === 1 ? "Your first stop of the year." : "By now the walls probably recognize you.",
     "",
-    statRows([
-      compareMaps && mapStat("mapsrate", "Best win rate", "%"),
-      compareMaps && mapStat("mapsworst", "Toughest map", "%"),
-      community && mapStat("mapsflag_captures", "Most captures"),
-      community && mapStat("mapsdeaths", "Most deaths"),
-      mapStat("mapselo", "Best net ELO"),
-      mapStat("mapFriends", "Most teammates"),
-      r.improved?.[1] > 0 && mapStat("improved", "Win rate gain since July", " points"),
+    mapTable([
+      compareMaps && rankedStat("mapsrate", "Best win rate", "%"),
+      compareMaps && rankedStat("mapsworst", "Toughest map", "%"),
+      community && rankedStat("mapsflag_captures", "Most captures"),
+      community && rankedStat("mapsdeaths", "Most deaths"),
+      rankedStat("mapselo", "Best net ELO"),
+      rankedStat("mapFriends", "Most teammates"),
+      r.improved?.[1] > 0 && rankedStat("improved", "Win rate gain since July", " points"),
     ]),
   );
   const displayClass = (key) =>
@@ -275,17 +273,13 @@ export function story(p, community, weaponNames = {}) {
       const percent = (100 * n) / defenseSeconds;
       return percent > 0 && percent < 0.1 ? "<0.1%" : fmt(percent) + "%";
     };
-    const bars = defenseTime
-      .map(
-        ([c, n]) =>
-          '<div class="bar"><span>' +
-          esc(displayClass(c)) +
-          '</span><b style="width:' +
-          (100 * n) / defenseSeconds +
-          '%"></b>' +
-          "<span>" + esc(share(n)) + "</span></div>",
-      )
-      .join("");
+    const bars = '<table class="breakdown defense" aria-label="Core defense time by class"><tbody>' +
+      defenseTime.map(([c, n]) =>
+        '<tr><th scope="row">' + esc(displayClass(c)) +
+        '</th><td><span class="bar"><b style="width:' +
+        (100 * n) / defenseSeconds + '%"></b></span></td><td>' +
+        esc(share(n)) + "</td></tr>",
+      ).join("") + "</tbody></table>";
     add(
       "Time on defense  /  " + duration(defenseSeconds),
       main,
@@ -293,7 +287,7 @@ export function story(p, community, weaponNames = {}) {
       duration(sec) +
         " on " +
         displayClass(main) +
-        ". " +
+        ".\n" +
         ({
           soldier: "The floor took most of the splash damage.",
           engineer: "That sentry had a longer shift than the night crew.",
@@ -318,17 +312,12 @@ export function story(p, community, weaponNames = {}) {
       "Defensive class specialist",
       role,
       fmt(n) + " enemy kills on defense",
-      (favorite
-        ? "On " +
-          r.mapsgames[0] +
-          ", the go-to class was " +
-          displayClass(favorite[0]) +
-          ". "
-        : "") +
-        (month
-          ? "In " + p.months[0] + ", it was " + displayClass(month[0]) + "."
-          : ""),
-      "Only confirmed defensive classes count. Map and month picks use time on defense.",
+      "Most time on defense by map and month",
+      "",
+      statRows([
+        favorite && [r.mapsgames[0], displayClass(favorite[0])],
+        month && [p.months[0], displayClass(month[0])],
+      ]),
     );
   }
   if (p.offense && p.attack && !community) {
@@ -339,22 +328,22 @@ export function story(p, community, weaponNames = {}) {
       caps: [
         count(o.flag_captures, "flag") + " delivered",
         count(value, "capture") +
-          " per attacking round. The flag stand has started asking for a deposit.",
+          " per attacking round.\nThe flag stand has started asking for a deposit.",
       ],
       openers: [
         count(o.initial_touches, "opening touch", "opening touches"),
         fmt(value) +
-          " per attacking round. You got the flag moving. Somebody else got the parade.",
+          " per attacking round.\nYou got the flag moving. Somebody else got the parade.",
       ],
       damage: [
         stat("enemy_damage") + " damage on offense",
         fmt(value) +
-          " per attacking round. The plan was to get past defense. You chose demolition.",
+          " per attacking round.\nThe plan was to get past defense. You chose demolition.",
       ],
       conversion: [
         fmt(value * 100) + " caps per 100 touches",
         count(o.flag_captures, "capture") + " from " +
-          count(o.flag_touches, "touch", "touches") + ". No signature required.",
+          count(o.flag_touches, "touch", "touches") + ".\nNo signature required.",
       ],
       deaths: [
         fmt(value) + " deaths to defenders per cap",
@@ -362,17 +351,17 @@ export function story(p, community, weaponNames = {}) {
           stat("deaths_by_enemy") +
           " times. You came back with " +
           stat("flag_captures") +
-          " flags. Respawn was part of the route.",
+          " flags.\nRespawn was part of the route.",
       ],
       scout: [
         fmt(value * 100) + "% Scout on offense",
         fmt((o.scout || 0) / 60) +
-          " minutes at full sprint. The rest of the team is still catching up.",
+          " minutes at full sprint.\nThe rest of the team is still catching up.",
       ],
       spy: [
         fmt(value * 100) + "% Spy on offense",
         fmt((o.spy || 0) / 60) +
-          " minutes undercover. Their defense is still counting teammates.",
+          " minutes undercover.\nTheir defense is still counting teammates.",
       ],
       kills: [
         stat("enemyKills") + " attacking kills",
@@ -438,11 +427,12 @@ export function story(p, community, weaponNames = {}) {
         "Community  /  On offense",
         fmt(o.flag_captures || 0) + " caps",
         fmt(o.initial_touches || 0) + " opening touches",
-        fmt(o.enemy_damage || 0) +
-          " enemy damage across " +
-          fmt(o.rounds) +
-          " attacking player-rounds.",
-        "Only rounds with known sides count here. The full match totals include both sides.",
+        "Only rounds with known sides count here.",
+        "",
+        statRows([
+          ["Enemy damage", fmt(o.enemy_damage || 0)],
+          ["Attacking player-rounds", fmt(o.rounds)],
+        ]),
       );
   }
   if (community && s.statRows) {
@@ -508,9 +498,9 @@ export function story(p, community, weaponNames = {}) {
       count(r.mapsflag_captures?.[1], "capture") + " here",
       "",
       "",
-      statRows([
-        mapStat("mapsdeaths", "Most deaths"),
-        mapStat("mapsMVP", "Most MVPs"),
+      mapTable([
+        rankedStat("mapsdeaths", "Most deaths"),
+        rankedStat("mapsMVP", "Most MVPs"),
       ]),
     );
   }
@@ -526,20 +516,14 @@ export function story(p, community, weaponNames = {}) {
       "Partial tracking  /  since " + date(t.first.pickup_flag_carry_players),
       num("carry_count"),
       "recorded flag carries",
-      num("distance") +
-        " map units traveled. " +
-        (s.flagDeaths >= 10 && !community
-          ? num("flagDeaths") +
-            " times you died with the flag. Throwing it is free. Tracking"
-          : num("flagDeaths") + " logged flag deaths") +
-        (t.first.pickup_flag_deaths
-          ? " since " + date(t.first.pickup_flag_deaths)
-          : " (coverage unavailable)") +
-        ".",
-      "Longest distance in one logged player session • " +
-        record("carry distance") +
-        (report("carry distance") ? " · " + report("carry distance") : "") +
-        ". Replay availability varies.",
+      "",
+      "",
+      statRows([
+        ["Distance traveled", num("distance") + " map units"],
+        ["Flag deaths", num("flagDeaths"), t.first.pickup_flag_deaths
+          ? "Since " + date(t.first.pickup_flag_deaths) : "Coverage unavailable"],
+        ["Longest session", record("carry distance"), report("carry distance")],
+      ]) +
       '<p><a target="_blank" rel="noopener" href="round-playback.html?match=' +
         encodeURIComponent(p.replay[0]) +
         "&round=" +
@@ -572,21 +556,20 @@ export function story(p, community, weaponNames = {}) {
       "Rating history  /  " + count(elo.length, "rated game"),
       values[0] + " → " + values.at(-1),
       "ELO • low " + low + " / peak " + high,
-      "Largest rise from an earlier low • " + count(bounce, "point") + ".",
-      Object.keys(p.monthlyElo).length === 1
-        ? "Only rated month • " + bestEntry(p.monthlyElo).join(" / ")
-        : "Best month • " +
-            bestEntry(p.monthlyElo).join(" / ") +
-            ". Worst • " +
-            bestEntry(p.monthlyElo, true).join(" / ") +
-            ".",
+      "",
+      "",
+      statRows([
+        ["Largest recovery", count(bounce, "point")],
+        [Object.keys(p.monthlyElo).length === 1 ? "Only rated month" : "Best month",
+          bestEntry(p.monthlyElo)[1], bestEntry(p.monthlyElo)[0]],
+        Object.keys(p.monthlyElo).length > 1 &&
+          ["Worst month", bestEntry(p.monthlyElo, true)[1], bestEntry(p.monthlyElo, true)[0]],
+        ["Highest change", record("gain")],
+        ["Lowest change", record("drop")],
+      ]) +
       '<svg class="chart" viewBox="0 0 600 155" aria-label="ELO by match"><path d="' +
         line +
-        '" pathLength="1" stroke="var(--accent)" stroke-width="4" fill="none"/></svg><p>High swing ' +
-        esc(record("gain")) +
-        " · Low swing " +
-        esc(record("drop")) +
-        "</p>",
+        '" pathLength="1" stroke="var(--accent)" stroke-width="4" fill="none"/></svg>',
     );
   }
   if (r.withTeamgames) {
@@ -594,25 +577,15 @@ export function story(p, community, weaponNames = {}) {
       "Ride or die",
       r.withTeamgames[0],
       count(r.withTeamgames[1], "game") + " together.",
-      "You queued alongside " +
-        s.teammates +
-        " different teammates." +
-        (r.withTeamwins
-          ? " Most wins together • " + pair("withTeamwins") + "."
-          : ""),
-      [
-        r.withTeamrate
-          ? "Dream team • " +
-            pair("withTeamrate") +
-            "% wins (" +
-            r.withTeamrate[2] +
-            " games)"
-          : "",
-        r.withTeamelo ? "Your best net Elo with a teammate • " + pair("withTeamelo") : "",
-        r.againstlosses ? "Most losses against • " + pair("againstlosses") : "",
-      ]
-        .filter(Boolean)
-        .join(". "),
+      "",
+      "",
+      statRows([
+        ["Different teammates", fmt(s.teammates)],
+        rankedStat("withTeamwins", "Most wins together"),
+        r.withTeamrate && rankedStat("withTeamrate", "Best win rate (" + r.withTeamrate[2] + " games)", "%"),
+        rankedStat("withTeamelo", "Best net ELO together"),
+        rankedStat("againstlosses", "Most losses against"),
+      ]),
     );
   }
   if (r.friendly?.[1] >= 3)
@@ -628,9 +601,12 @@ export function story(p, community, weaponNames = {}) {
       "Arch nemesis",
       r.killers[0],
       count(r.killers[1], "kill") + " against you.",
-      "You returned the favor " +
-        count(r.killers[2], "time") + "." +
-        (r.deniers ? " Biggest flag denier • " + pair("deniers") + "." : ""),
+      "",
+      "",
+      statRows([
+        ["Your kills against them", fmt(r.killers[2])],
+        rankedStat("deniers", "Biggest flag denier"),
+      ]),
     );
   if (r.victims)
     add(
@@ -640,10 +616,11 @@ export function story(p, community, weaponNames = {}) {
       r.killers?.[0] === r.victims[0]
         ? "Yes, the same person. At this point it’s a standing appointment."
         : "You two should probably exchange holiday cards.",
-      "Biggest rivalry • " +
-        pair("rivalry") +
-        " combined kills." +
-        (r.edge ? " Largest edge • " + pair("edge") + (r.edge[1] === 1 ? " kill." : " kills.") : ""),
+      "",
+      statRows([
+        rankedStat("rivalry", "Combined rivalry kills"),
+        rankedStat("edge", "Largest kill advantage"),
+      ]),
     );
   if (community && p.leaders) {
     const groups = [
@@ -836,32 +813,24 @@ export function story(p, community, weaponNames = {}) {
       "The trophy room",
       num("MVP"),
       s.MVP === 1 ? "website MVP game" : "website MVP games",
-      p.mvpDays
-        ? "Best day • " + fmt(p.mvpDays[1]) + " on " + date(p.mvpDays[0]) + "."
-        : "Your NoName MVP awards are tracked separately.",
-      "Website awards count once per game." +
-        (t.first.matchMVP
-          ? " " +
-            tally("matchMVP", "NoName MVP award") +
-            " recorded since " +
-            date(t.first.matchMVP) +
-            "."
-          : ""),
+      "Website awards count once per game.",
+      "",
+      statRows([
+        p.mvpDays && ["Best day", fmt(p.mvpDays[1]), date(p.mvpDays[0])],
+        t.first.matchMVP && ["NoName MVP awards", num("matchMVP"), "Since " + date(t.first.matchMVP)],
+      ]),
     );
   if (p.percentiles) {
     const [k, v] = bestEntry(p.percentiles);
     add(
       "Community standings  /  " + under,
       fmt(v) + "%",
-      "of qualifying players ranked below you in " + k.replaceAll("_", " "),
-      Object.entries(p.percentiles)
-        .map(([key, n]) => key.replaceAll("_", " ") + " " + n + "%")
-        .join(" · "),
-      "Ties don’t count as lower. We compared " +
-        t.pool +
-        " players for games and " +
-        t.linkedPool +
-        " with linked stats for the other categories.",
+      "ranked below you in " + k.replaceAll("_", " "),
+      "",
+      "Ties excluded from those below you. " + t.pool + " players for games, " +
+        t.linkedPool + " for linked stats.",
+      statRows(Object.entries(p.percentiles).filter(([key]) => key !== k).map(([key, n]) =>
+        [key.replaceAll("_", " "), fmt(n) + "%"])),
     );
   }
   if (!community)
@@ -876,40 +845,41 @@ export function story(p, community, weaponNames = {}) {
           "On defense, you kept picking " + bestEntry(classes)?.[0] + ".",
         "The Ironman":
           num("games") +
-          " games. At this point you’re part of the map geometry.",
+          " games.\nAt this point you’re part of the map geometry.",
         "The Social Butterfly":
-          num("teammates") + " teammates. You could start your own league.",
+          num("teammates") + " teammates.\nYou could start your own league.",
         "The Flag Goblin":
           num("flag_captures") +
-          " captures. Please return the flags before January.",
+          " captures.\nPlease return the flags before January.",
         "The Night Owl":
           "Peak hour • " +
           clock(p.hours[0]) +
           " " +
           zone +
-          ". The sun is strictly optional.",
+          ".\nThe sun is strictly optional.",
         "The Demolition Crew":
           num("sentry_kills") +
-          " sentries down. Somewhere an Engineer is quietly putting the wrench away.",
+          " sentries down.\nSomewhere an Engineer is quietly putting the wrench away.",
       }[p.title],
     );
   add(
     "Behind the numbers",
     "The fine print",
     period,
-    "Latest recorded game • " +
-      date(t.lastMatch) +
-      ". " +
-      fmt(t.coverage.match_player_stats || 0) +
-      " of " +
-      fmt(t.games) +
-      " pickups with player stats. " +
-      fmt(t.coverage.events || 0) +
-      " with event logs. Rivalries use identified roster pairs. Team-kill logs cover only part of the year.",
-    community
-      ? "Community totals include all recorded player rows."
-      : tally("games", "roster appearance") + ". " +
-          tally("linkedMatches", "linked match", "linked matches") + ", including possible substitutions. Shared Steam links excluded. Missing stats aren’t estimates.",
+    "",
+    "",
+    statRows([
+      ["Latest game", date(t.lastMatch)],
+      ["Player stats", fmt(t.coverage.match_player_stats || 0) + " / " + fmt(t.games)],
+      ["Event logs", fmt(t.coverage.events || 0) + " / " + fmt(t.games)],
+      !community && ["Roster appearances", num("games")],
+      !community && ["Linked matches", num("linkedMatches")],
+    ]) +
+      "<details><summary>How we counted</summary>" +
+      "Rivalries use identified roster pairs. Team-kill logs cover part of the year. " +
+      (community ? "Totals include all recorded player rows." :
+        "Linked matches can include substitutions. Shared Steam links excluded. Missing stats aren’t estimates.") +
+      "</details>",
   );
   const defense = bestEntry(classes)?.[0];
   const signature = p.percentiles && bestEntry(p.percentiles);
@@ -918,21 +888,16 @@ export function story(p, community, weaponNames = {}) {
     p.name,
     community ? num("games") + " pickups together" : p.title,
     community
-      ? num("players") + " players. Two flags. Same time tomorrow?"
-      : [
-          p.attack?.title && "Offense • " + p.attack.title,
-          defense && "Defense • " + displayClass(defense),
-          signature &&
-            signature[1] > 0 &&
-            "Ahead of " +
-              fmt(signature[1]) +
-              "% in " +
-              signature[0].replaceAll("_", " "),
-          r.rivalry && "Rival • " + r.rivalry[0],
-        ]
-          .filter(Boolean)
-          .join("  /  ") || "Your first chapter is on the tape.",
-    "Save your card. See you in the next pickup.",
+      ? num("players") + " players.\nTwo flags. Same time tomorrow?"
+      : "",
+    community ? "Save your card. See you in the next pickup." : "",
+    community ? "" : statRows([
+      p.attack?.title && ["Offense", p.attack.title],
+      defense && ["Defense", displayClass(defense)],
+      signature && signature[1] > 0 &&
+        ["Ahead of", fmt(signature[1]) + "%", signature[0].replaceAll("_", " ")],
+      r.rivalry && ["Rival", r.rivalry[0]],
+    ]),
   );
   return { slides, period };
 }
