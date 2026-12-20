@@ -566,6 +566,10 @@ h4 {
   padding: 12px;
   z-index: 9999;
 }
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
 .skip:focus {
   top: 8px;
 }

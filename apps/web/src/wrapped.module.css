@@ -511,6 +511,9 @@
   .extra p {
     font-size: var(--text-small);
   }
+  .extra p + p {
+    margin-top: 8px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .stage *,

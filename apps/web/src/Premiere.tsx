@@ -167,8 +167,14 @@ export function Welcome({
       </h1>
       <p>You played the pickups. You captured the flags. You blamed the bot.</p>
       <p>
-        Start with the whole server’s year, then see your own records and
-        rivalries. Music starts at 15%. You can mute it any time.
+        {done
+          ? "Replay your year or explore the other players’ recaps."
+          : personal
+            ? "Pick up where you left off in your personal recap."
+            : completed
+              ? "You’ve seen the server’s year. Now it’s your turn."
+              : "Start with the whole server’s year, then see your own records and rivalries."}{" "}
+        Music plays at 15%. You can mute it any time.
       </p>
       <div className={s.actions}>
         {completed || personal ? (

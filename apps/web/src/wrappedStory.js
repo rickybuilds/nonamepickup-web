@@ -261,28 +261,35 @@ export function story(p, community, weaponNames = {}) {
   );
   const displayClass = (key) =>
     key === "hwguy" ? "HWGuy" : key.charAt(0).toUpperCase() + key.slice(1);
-  if (s.defenseSeconds) {
-    const [main, sec] = bestEntry(classes);
+  // The archive includes brief off-class switches on the defending team.
+  // Keep the bars, headline and hours on the same four-class denominator.
+  const coreDefense = ["soldier", "demoman", "engineer", "hwguy"];
+  const defenseTime = coreDefense
+    .map((key) => [key, classes?.[key] || 0])
+    .filter(([, seconds]) => seconds > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const defenseSeconds = defenseTime.reduce((sum, [, n]) => sum + n, 0);
+  if (defenseSeconds) {
+    const [main, sec] = defenseTime[0];
     const share = (n) => {
-      const percent = (100 * n) / s.defenseSeconds;
+      const percent = (100 * n) / defenseSeconds;
       return percent > 0 && percent < 0.1 ? "<0.1%" : fmt(percent) + "%";
     };
-    const bars = Object.entries(classes)
-      .sort((a, b) => b[1] - a[1])
+    const bars = defenseTime
       .map(
         ([c, n]) =>
           '<div class="bar"><span>' +
           esc(displayClass(c)) +
           '</span><b style="width:' +
-          (100 * n) / s.defenseSeconds +
+          (100 * n) / defenseSeconds +
           '%"></b>' +
           "<span>" + esc(share(n)) + "</span></div>",
       )
       .join("");
     add(
-      "Time on defense  /  " + duration(s.defenseSeconds),
+      "Time on defense  /  " + duration(defenseSeconds),
       main,
-      share(sec) + " of defensive time",
+      share(sec) + " of core defense time",
       duration(sec) +
         " on " +
         displayClass(main) +
@@ -293,7 +300,6 @@ export function story(p, community, weaponNames = {}) {
           demoman:
             "You left a little something by the flag. Several little somethings.",
           hwguy: "Nobody got through without a very loud conversation.",
-          medic: "Yes, on defense. We checked twice.",
         }[main] || "The flag room remembers."),
       "",
       bars,
@@ -792,7 +798,7 @@ export function story(p, community, weaponNames = {}) {
         "Ten seconds of chaos  /  Co-holders",
         fmt(ties.length + 1) + " players",
         fmt(b[k][0]) + " kills apiece",
-        "First on the tape • " + holder(k) + ". Then these players matched it.",
+        holder(k) + " set the record first.",
         "",
         ties
           .map(
