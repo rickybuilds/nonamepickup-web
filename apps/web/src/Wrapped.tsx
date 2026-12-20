@@ -128,6 +128,8 @@ export default function Wrapped() {
 }
 
 function Headline({ value, playing }: { value: string; playing: boolean }) {
+  const [prefix, map] = value.split("\n");
+  const main = map || value;
   const heading = useRef<HTMLHeadingElement>(null);
   const measure = useRef<HTMLSpanElement>(null);
 
@@ -154,14 +156,60 @@ function Headline({ value, playing }: { value: string; playing: boolean }) {
   }, [value]);
 
   return (
-    <h1 ref={heading}>
+    <h1 ref={heading} className={map ? s.scoreTitle : undefined}>
+      {map && <span>{prefix} </span>}
       <span ref={measure} className={s.measure} aria-hidden="true">
-        {value}
+        {main}
       </span>
       <span className={s.fitted}>
-        <Count value={value} playing={playing} />
+        <Count value={main} playing={playing} />
       </span>
     </h1>
+  );
+}
+
+function StreakTable({ games, pause, detail }: {
+  detail: string;
+  games: NonNullable<Recap["streakGames"]>;
+  pause: () => void;
+}) {
+  const [wins, selectWins] = useState(Boolean(games.wins?.length));
+  const rows = (wins ? games.wins : games.losses) ?? [];
+  if (!rows.length) return null;
+  return (
+    <>
+    <Headline key={String(wins)} value={rows.length + " straight"} playing={false} />
+    <h2>{wins ? "Longest winning streak" : "Longest losing streak"}</h2>
+    <p>{wins ? "Longest losing streak? " + (games.losses?.length ?? 0) :
+      "Longest winning streak? " + (games.wins?.length ?? 0)}.</p>
+    <p>{detail}</p>
+    <div className={s.streaks}>
+      <div role="group" aria-label="Longest streaks">
+        {(["wins", "losses"] as const).map((key) => (
+          <button key={key} disabled={!games[key]?.length}
+            aria-pressed={wins === (key === "wins")}
+            onClick={() => { pause(); selectWins(key === "wins"); }}>
+            {key === "wins" ? "Wins" : "Losses"} · {games[key]?.length ?? 0}
+          </button>
+        ))}
+        <span>Your score first</span>
+      </div>
+      <div key={String(wins)} className={s.streakList} tabIndex={0}
+        onScroll={pause} onFocus={pause}>
+        <table aria-label={wins ? "Longest winning streak" : "Longest losing streak"}>
+          <tbody>{rows.map(([id, day, map, own, other], index) => (
+            <tr key={id}>
+              <td>{index + 1}</td>
+              <td><time dateTime={day}>{day.slice(5).replace("-", "/")}</time></td>
+              <th scope="row"><a target="_blank" rel="noopener"
+                href={"match.html?id=" + encodeURIComponent(id)}>{map} ↗</a></th>
+              <td>{own == null || other == null ? "—" : own + "–" + other}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </div>
+    </>
   );
 }
 
@@ -404,6 +452,7 @@ function Player({
         key={"scene-" + i}
         className={s.scene}
         data-cover={i === 0}
+        data-streak={slide.tag === "Momentum" && !!recap.streakGames}
         data-theme={i % 4}
         onScroll={(e) => {
           // Hold the timer while reading longer slides without cutting the music.
@@ -443,10 +492,16 @@ function Player({
         />
         <article aria-live="polite">
           <span className={h.label}>{slide.tag}</span>
-          <Headline value={String(slide.headline)} playing={playing} />
-          <h2>{slide.subtitle}</h2>
-          {slide.text && <p>{slide.text}</p>}
-          {slide.detail && <p>{slide.detail}</p>}
+          {slide.tag === "Momentum" && recap.streakGames ? (
+            <StreakTable games={recap.streakGames} pause={() => play(false)} detail={slide.detail} />
+          ) : (
+            <>
+              <Headline value={String(slide.headline)} playing={playing} />
+              <h2>{slide.subtitle}</h2>
+              {slide.text && <p>{slide.text}</p>}
+              {slide.detail && <p>{slide.detail}</p>}
+            </>
+          )}
           {finePrint && (
             <small className={s.musicCredits} dangerouslySetInnerHTML={{ __html: credits }} />
           )}

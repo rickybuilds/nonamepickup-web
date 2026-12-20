@@ -428,6 +428,8 @@ def match_summary():
     )
 
 
+# Keep the earliest run when several streaks share the record.
+current_runs = defaultdict(list)
 for m in matches:
     mid, arena = m["match_id"], m["map_name"]
     dt = datetime.fromtimestamp(m["created_at"], zone)
@@ -506,7 +508,16 @@ for m in matches:
             record(p, "drought", s["lossesRun"])
         for k in ("wins", "losses"):
             s[k + "Run"] = s[k + "Run"] + 1 if result == k else 0
-            s[k + "Streak"] = max(s[k + "Streak"], s[k + "Run"])
+            if result != k:
+                continue
+            run = current_runs[pid]
+            if s[k + "Run"] == 1:
+                run.clear()
+            own, opponent = score if team == "blue" else score[::-1]
+            run.append([mid, day, arena, own, opponent])
+            if len(run) > s[k + "Streak"]:
+                s[k + "Streak"] = len(run)
+                p.setdefault("streakGames", {})[k] = run.copy()
         c = changes.get(pid)
         if c and pid not in hidden:
             delta = c["delta"]

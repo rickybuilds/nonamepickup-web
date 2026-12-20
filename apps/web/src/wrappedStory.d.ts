@@ -1,4 +1,6 @@
+type StreakGame = [string, string, string, number | null, number | null];
 export type Recap = {
+  streakGames?: { wins?: StreakGame[]; losses?: StreakGame[] };
   stats: {
     games: number;
     wins?: number;

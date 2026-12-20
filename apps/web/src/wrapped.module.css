@@ -243,12 +243,74 @@
 }
 .scene h1 {
   display: flex;
-  min-height: 0.94em;
   white-space: nowrap;
   font-size: clamp(3.5rem, min(9vw, 14vh), 8.125rem);
   line-height: 0.94;
   transform: skew(-4deg);
   margin: 10px 0 15px;
+}
+.scene[data-streak="true"] h1 {
+  font-size: clamp(2.6rem, 8vh, 5rem);
+  margin-block: 5px;
+}
+.scene[data-streak="true"] p { margin-top: 4px; }
+.streaks {
+  margin-top: 9px;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.streaks [role="group"] {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ccdaea;
+}
+.streaks button {
+  padding: 6px 9px;
+  background: #17212d;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid #435065;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.streaks button[aria-pressed="true"] {
+  background: var(--tone);
+  color: #090f16;
+  border-color: var(--tone);
+}
+.streaks span { margin-left: auto; text-align: right; }
+.streakList {
+  margin-top: 5px;
+  max-height: 11em;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tone) #182432;
+}
+.streakList table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #15202def;
+  text-align: left;
+}
+.streakList tr { height: 2.1em; border-bottom: 1px solid #ffffff26; }
+.streakList :is(th,td) { padding: 3px 6px; }
+.streakList a { color: var(--tone); }
+.streakList td { white-space: nowrap; color: #ccdaea; }
+.streakList td:last-child { text-align: right; color: white; font-weight: 750; }
+.scene h1.scoreTitle {
+  flex-direction: column;
+  font-size: clamp(2.4rem, min(7vw, 8vh), 5rem);
+  gap: 4px;
+}
+.scene .scoreTitle > span:first-child {
+  font-size: 0.72em;
+}
+.extra :global(.breakdown) small {
+  display: block;
+  font-size: var(--text-small);
+  margin-top: 2px;
 }
 .measure,
 .fitted {
@@ -576,6 +638,10 @@
   .extra :global(.breakdown) :is(th, td) { padding: 5px 4px; }
   .extra :global(.breakdown) th { width: 37%; }
 }
+.extra :global(.breakdown):has(small) :is(th, td) {
+  padding-block: 2px;
+}
+.extra :global(.breakdown):has(small) th { width: 30%; }
 .extra :global(.defense) th { width: 6.5em; }
 .extra :global(.defense) td:last-child { width: 5em; }
 .extra :global(.breakdown) tr,

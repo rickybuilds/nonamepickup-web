@@ -122,8 +122,10 @@ export function story(p, community, weaponNames = {}) {
     const rows = items.filter(Boolean);
     if (!rows.length) return "";
     return '<table class="breakdown" aria-label="Map records"><tbody>' +
-      rows.map(([label, value, map]) =>
-        '<tr><th scope="row">' + esc(label) + "</th><td>" + esc(map) +
+      rows.map(([label, value, map, match, note]) =>
+        '<tr><th scope="row">' + esc(label) + "</th><td>" +
+        (match ? link(match, map + " ↗") : esc(map)) +
+        (note ? "<small>" + esc(note) + "</small>" : "") +
         "</td><td>" + esc(value) + "</td></tr>",
       ).join("") + "</tbody></table>";
   };
@@ -679,6 +681,14 @@ export function story(p, community, weaponNames = {}) {
       );
     }
   }
+  const recordTable = (entries, showRound = false) =>
+    mapTable(entries.filter(([key]) => b[key]).map(([key, label]) => [
+      label,
+      fmt(b[key][0]) + (key === "early cap" ? "s" : ""),
+      b[key][3],
+      b[key][1],
+      [holder(key), showRound && report(key)].filter(Boolean).join(" · "),
+    ]));
   if (b.kills) {
     const records = [
       ["enemy_damage", "Damage"],
@@ -694,40 +704,25 @@ export function story(p, community, weaponNames = {}) {
       [holder("kills"), b.kills[3]].filter(Boolean).join(" · "),
       "Full match • Round 1 and Round 2 combined.",
       "",
-      "<p>" +
-        jump("kills") +
-        "</p>" +
-        records
-          .filter(([k]) => b[k])
-          .map(
-            ([k, label]) =>
-              "<p>" + esc(label) + " • " + link(b[k][1], record(k)) + "</p>",
-          )
-          .join(""),
+      "<p>" + jump("kills") + "</p>" + recordTable(records),
     );
   }
   if (b["ten seconds"]) {
     const k = "ten seconds",
       burst = b[k][4];
     const weapons = (info) =>
-      Object.entries(info?.weapons || {})
-        .map(
-          ([weapon, n]) =>
-            (Object.hasOwn(weaponNames, weapon)
-              ? weaponNames[weapon]
-              : weapon.replaceAll("-", " ")) +
-            " × " +
-            n,
-        )
-        .join(" · ");
+      statRows(Object.entries(info?.weapons || {}).map(([weapon, n]) => [
+        Object.hasOwn(weaponNames, weapon) ? weaponNames[weapon] : weapon.replaceAll("-", " "),
+        count(n, "kill"),
+      ]));
     const ties = community ? p.burstTies || [] : [];
     add(
       "Ten seconds of chaos" + (ties.length ? "  /  Shared record" : ""),
       fmt(b[k][0]) + (b[k][0] === 1 ? " kill" : " kills"),
       [holder(k), b[k][3]].filter(Boolean).join(" · "),
       report(k) || "Busiest ten-second stretch in the kill log.",
-      weapons(burst),
-      "<p>" + jump(k) + "</p>",
+      "",
+      weapons(burst) + "<p>" + jump(k) + "</p>",
     );
     if (ties.length)
       add(
@@ -745,7 +740,7 @@ export function story(p, community, weaponNames = {}) {
                 play.player + " · " + play.map + " · " + date(play.day),
               ) +
               "</p><details><summary>" + esc(report(k, play)) +
-              "</summary>" + esc(weapons(play)) + "</details>",
+              "</summary>" + weapons(play) + "</details>",
           )
           .join(""),
       );
@@ -760,53 +755,27 @@ export function story(p, community, weaponNames = {}) {
     add(
       "Highlight reel",
       holder(key) || b[key][3],
-      label + " • " + fmt(b[key][0]) + (key === "early cap" ? " seconds" : ""),
+      key === "kill run" ? fmt(b[key][0]) + " kills in a row" :
+        label + " • " + fmt(b[key][0]) + (key === "early cap" ? " seconds" : ""),
       [holder(key) && b[key][3], report(key)].filter(Boolean).join(" · "),
-      "",
-      "<p>" +
-        jump(key) +
-        "</p>" +
-        others
-          .map(
-            ([k, title]) =>
-              "<p>" +
-              esc(title) +
-              " • " +
-              link(
-                b[k][1],
-                [
-                  holder(k),
-                  fmt(b[k][0]) + (k === "early cap" ? "s" : ""),
-                  b[k][3],
-                  report(k),
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-              ) +
-              "</p>",
-          )
-          .join(""),
+      key === "kill run" ? "Only fully identified rounds count." : "",
+      "<p>" + jump(key) + "</p>" + recordTable(others, true),
     );
   }
   if (b.blowout)
     add(
       "Scoreboard  /  Matches over 28 minutes",
-      record("blowout"),
+      fmt(b.blowout[0]) + " on\n" + b.blowout[3],
       "largest winning margin",
       "",
       "",
       "<p>" + jump("blowout") + "</p>" +
-        [
+        recordTable([
           ["closest win", "Closest win"],
           ["winning score", "Highest winning score"],
-          ["upset", "Biggest upset by team ELO gap"],
+          ["upset", "Upset by team ELO gap"],
           ["highest total score", "Highest combined score"],
-        ]
-          .filter(([key]) => b[key])
-          .map(([key, label]) =>
-            "<p>" + label + " • " + link(b[key][1], record(key)) + "</p>",
-          )
-          .join(""),
+        ]),
     );
   if (!community && (s.MVP || s.matchMVP))
     add(
@@ -833,35 +802,32 @@ export function story(p, community, weaponNames = {}) {
         [key.replaceAll("_", " "), fmt(n) + "%"])),
     );
   }
-  if (!community)
+  if (!community) {
+    const [fact, punchline] = ({
+      "The Guest Star": ["Pickups", "Just enough time to make someone check the scoreboard."],
+      "The Specialist": ["Favorite defense class", "The flag room was your second home."],
+      "The Ironman": ["Pickups", "At this point you’re part of the map geometry."],
+      "The Social Butterfly": ["Different teammates", "You could start your own league."],
+      "The Flag Goblin": ["Captures", "Please return the flags before January."],
+      "The Night Owl": ["Peak start time", "The sun is strictly optional."],
+      "The Demolition Crew": ["Sentries destroyed", "Somewhere an Engineer is quietly putting the wrench away."],
+    })[p.title] || ["Pickups", ""];
+    const value = {
+      "The Specialist": displayClass(bestEntry(classes)?.[0] || "unknown"),
+      "The Social Butterfly": num("teammates"),
+      "The Flag Goblin": num("flag_captures"),
+      "The Night Owl": clock(p.hours[0]) + " " + zone,
+      "The Demolition Crew": num("sentry_kills"),
+    }[p.title] ?? num("games");
     add(
       "Your player personality",
       p.title,
       "The server has spoken.",
-      {
-        "The Guest Star":
-          "A short run. Just enough time to make someone check the scoreboard.",
-        "The Specialist":
-          "On defense, you kept picking " + bestEntry(classes)?.[0] + ".",
-        "The Ironman":
-          num("games") +
-          " games.\nAt this point you’re part of the map geometry.",
-        "The Social Butterfly":
-          num("teammates") + " teammates.\nYou could start your own league.",
-        "The Flag Goblin":
-          num("flag_captures") +
-          " captures.\nPlease return the flags before January.",
-        "The Night Owl":
-          "Peak hour • " +
-          clock(p.hours[0]) +
-          " " +
-          zone +
-          ".\nThe sun is strictly optional.",
-        "The Demolition Crew":
-          num("sentry_kills") +
-          " sentries down.\nSomewhere an Engineer is quietly putting the wrench away.",
-      }[p.title],
+      "",
+      "",
+      statRows([[fact, value]]) + "<p>" + esc(punchline) + "</p>",
     );
+  }
   add(
     "Behind the numbers",
     "The fine print",
