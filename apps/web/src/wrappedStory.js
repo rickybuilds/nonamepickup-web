@@ -715,6 +715,7 @@ export function story(p, community, weaponNames = {}) {
       count(b.kills[0], "kill"),
       [holder("kills"), b.kills[3]].filter(Boolean).join(" · "),
       "Full match • Round 1 and Round 2 combined.",
+      "",
       "<p>" +
         jump("kills") +
         "</p>" +

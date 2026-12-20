@@ -470,9 +470,9 @@ for m in matches:
         )
         s[result] += 1
         mp[result] += 1
-        # SYU8MW ended after round one. Keep participation and logged stats,
-        # but don't compare its score with completed two-round pickups.
-        if mid != "SYU8MW" and None not in score:
+        # These pickups were abandoned even though the database marks them
+        # completed. Keep participation and logged stats, but skip score records.
+        if mid not in {"SYU8MW", "ZF72TB"} and None not in score:
             margin = abs(score[0] - score[1])
             record(p, "highest total score", sum(score))
             if result == "losses" and margin:
