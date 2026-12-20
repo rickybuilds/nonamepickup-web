@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 
+import { soundtrack, credits } from "./soundtrack";
 import { profile } from "./players";
 import {
   archiveRoot,
@@ -228,10 +229,19 @@ function Player({
   const touch = useRef<{ x: number; y: number } | null>(null);
   const slide = slides[i],
     last = i === slides.length - 1;
+  const musicButton = useRef<HTMLButtonElement>(null);
+  const music = useRef<ReturnType<typeof soundtrack> | null>(null);
+  useEffect(() => {
+    const player = soundtrack(musicButton.current!, "wrapped");
+    music.current = player;
+    return () => player.destroy();
+  }, []);
+  useEffect(() => music.current?.setPlaying(playing && !last, last), [playing, last]);
+  const finePrint = slide.headline === "The fine print";
   const duration = Math.max(
     8800,
     (slide.subtitle.length + slide.text.length + slide.detail.length +
-      slide.extra.replace(/<[^>]+>/g, " ").trim().length) * 65,
+      slide.extra.replace(/<[^>]+>/g, " ").trim().length) * 65 + (finePrint ? 5000 : 0),
   );
   // One clock owns both the fill and the transition. Retire it before
   // the next slide paints, including when the viewer moves backwards.
@@ -358,6 +368,7 @@ function Player({
           NN <em>//</em> WRAPPED {recap.period.year}
         </span>
         {preview && <small>Private preview</small>}
+        <button type="button" ref={musicButton} aria-label="Music" />
         <button
           aria-label={full || expanded ? "Exit fullscreen" : "Enter fullscreen"}
           onClick={toggleScreen}
@@ -374,7 +385,9 @@ function Player({
         data-cover={i === 0}
         data-theme={i % 4}
         onScroll={(e) => {
-          if (e.currentTarget.scrollTop > 0) play(false);
+          // Hold the timer while reading longer slides without cutting the music.
+          if (e.currentTarget.scrollTop > 0) clock.current?.pause();
+          else if (playing && !last) clock.current?.play();
         }}
         onTouchCancel={() => {
           touch.current = null;
@@ -413,6 +426,9 @@ function Player({
           <h2>{slide.subtitle}</h2>
           {slide.text && <p>{slide.text}</p>}
           {slide.detail && <p>{slide.detail}</p>}
+          {finePrint && (
+            <small className={s.musicCredits} dangerouslySetInnerHTML={{ __html: credits }} />
+          )}
           {slide.extra && (
             <div
               className={s.extra}

@@ -164,6 +164,19 @@
 .top span {
   font: 700 var(--text-heading) var(--display);
 }
+.musicCredits {
+  display: block;
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  margin-top: 8px;
+}
+.musicCredits a { text-decoration: underline; }
+
+@media (max-width: 520px) {
+  .stage .top span { font-size: var(--text-body); }
+  .stage .top small { max-width: 48px; }
+  .stage .top button, .stage .top a { min-width: 42px; flex-shrink: 0; }
+}
 .top small {
   color: var(--accent);
 }

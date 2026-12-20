@@ -210,7 +210,7 @@
   function frameAt(player, at) { return window.nnMapVision.frameAt(data, player, at); }
   function currentLife() { const player = byId.get(Number(selected)); return $("life").value === "" ? null : player?.lives[Number($("life").value)]; }
   function flagAt(flag, at = time) { return window.nnMapVision.flagAt(data, byId, flag, at); }
-  function pause() { playing = false; $("play").textContent = "Play"; $("play").setAttribute("aria-label", "Play round"); }
+  function pause() { playing = false; options.music?.setPlaying(false); $("play").textContent = "Play"; $("play").setAttribute("aria-label", "Play round"); }
   function seek(next) {
     if (!data) return;
     time = Math.min(data.durationMs, Math.max(0, next)); dirty = true; updateUI();
@@ -616,7 +616,7 @@
     finally { if (version === loadVersion) $("load").disabled = false; }
   }
   $("load-form").addEventListener("submit", load);
-  $("play").onclick = () => { if (!data) return; if (playing) return pause(); const life = currentLife(); if (time >= (life?.endMs ?? data.durationMs) || (life && time < life.startMs)) seek(life?.startMs || 0); playing = true; lastTick = performance.now(); $("play").textContent = "Pause"; $("play").setAttribute("aria-label", "Pause round"); };
+  $("play").onclick = () => { if (!data) return; if (playing) return pause(); const life = currentLife(); if (time >= (life?.endMs ?? data.durationMs) || (life && time < life.startMs)) seek(life?.startMs || 0); playing = true; options.music?.setPlaying(true); lastTick = performance.now(); $("play").textContent = "Pause"; $("play").setAttribute("aria-label", "Pause round"); };
   $("back").onclick = () => seek(time - 5000); $("forward").onclick = () => seek(time + 5000);
   $("timeline").oninput = () => { pause(); seek(Number($("timeline").value)); };
   $("life").onchange = lifeChange; $("previous-life").onclick = () => stepLife(-1); $("next-life").onclick = () => stepLife(1);
@@ -653,6 +653,7 @@
   animationFrame = requestAnimationFrame(tick); void load();
   return { destroy() {
     destroyed = true; loadVersion++; playing = false;
+    options.music?.destroy();
     controller?.abort(); lifecycle.abort(); resizeObserver.disconnect();
     cancelAnimationFrame(animationFrame); data = null; background = null; heatmapCache = null;
     flagHeatmapCache.clear();

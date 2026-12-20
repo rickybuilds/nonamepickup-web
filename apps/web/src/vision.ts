@@ -1,3 +1,5 @@
+import { soundtrack, credits } from "./soundtrack";
+
 // Keep the replay renderer in charge of coordinates, timing and player selection.
 export function prepareVision(
   host: HTMLElement,
@@ -29,6 +31,12 @@ export function prepareVision(
   controls.prepend(find("#reset-view"));
   controls.querySelector("#zoom-in")!.before(find("#zoom-level"));
   settings.append(layers, dock, find(".playback-reload"), compare);
+  const button = document.createElement("button");
+  button.type = "button";
+  controls.insertBefore(button, controls.querySelector("[data-full]"));
+  const info = document.createElement("small");
+  info.innerHTML = credits;
+  settings.append(info);
   toolbar.after(settings);
   toolbar.append(controls);
   const toggle = find("[data-settings]");
@@ -65,4 +73,5 @@ export function prepareVision(
     }
   };
   if (scroll) host.scrollIntoView({ block: "start" });
+  return soundtrack(button, "replay");
 }
