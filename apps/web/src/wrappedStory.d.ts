@@ -1,4 +1,16 @@
-export type Recap = { name: string; elo: unknown[]; period: { year: number } };
+export type Recap = {
+  stats: {
+    games: number;
+    wins?: number;
+    losses?: number;
+    ties?: number;
+    seconds?: number;
+  };
+  social?: { mapsgames?: [string, ...number[]] };
+  name: string;
+  elo: unknown[];
+  period: { year: number };
+};
 export function story(
   data: Recap,
   community: boolean,

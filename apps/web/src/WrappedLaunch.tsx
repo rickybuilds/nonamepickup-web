@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { memory, invitation } from "./Premiere";
 import { Play, Flag } from "lucide-react";
 import { read } from "./feeds";
 import h from "./home.module.css";
@@ -70,7 +71,8 @@ export function WrappedLaunch({ id = "community" }: { id?: string }) {
   const { data } = useYears(id);
   const year = data?.years[0];
   if (!year) return null;
-  const href = recapPath(id, year);
+  const href = id !== "community" && year === "2026" && !memory("explore")
+    ? invitation(id) : recapPath(id, year);
   if (id !== "community")
     return (
       <a className={s.profile} href={href}>

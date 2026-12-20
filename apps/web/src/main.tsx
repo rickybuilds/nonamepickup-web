@@ -1,3 +1,4 @@
+import { SeasonBanner, Support, publicSeason, review } from "./Premiere";
 import QuickFind from "./QuickFind";
 import { createPortal } from "react-dom";
 import { Component, lazy, Suspense, type ReactNode } from "react";
@@ -13,7 +14,7 @@ import { LiveBoard } from "./LiveBoard";
 import { Results } from "./Results";
 import s from "./home.module.css";
 
-import { WrappedLaunch } from "./WrappedLaunch";
+import { WrappedLaunch, enabled as wrappedEnabled } from "./WrappedLaunch";
 const Wrapped = lazy(() => import("./Wrapped"));
 const Club = lazy(() => import("./Club"));
 const Tracker = lazy(() => import("./Tracker"));
@@ -277,6 +278,7 @@ function Home() {
         <Activity />
         <Results />
         <Community />
+        {(publicSeason || (review && wrappedEnabled)) && <SeasonBanner />}
       </main>
     </>
   );
@@ -365,6 +367,9 @@ class RouteBoundary extends Component<{children: ReactNode}> {
 createRoot(root).render(
   <QueryClientProvider client={client}>
     <Navigation />
+    {(publicSeason || (review && wrappedEnabled)) &&
+      !watching && !speedruns && !defense && !["wrapped.html","match.html"].includes(page || "") &&
+      <Support floating />}
     <RouteBoundary>
     <Suspense fallback={createPortal(<p className={s.wrap} role="status">Loading NoName…</p>, document.body)}>
       {speedruns || defense ? null : page === "wrapped.html" ? (

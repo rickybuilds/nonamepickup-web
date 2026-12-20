@@ -1,0 +1,141 @@
+.panel,
+.band,
+.dialog {
+  color: #f4f7fa;
+  background: #111922;
+  border: 1px solid #334150;
+  border-radius: 12px;
+  padding: clamp(18px, 4vw, 56px);
+  overflow-wrap: anywhere;
+}
+.panel {
+  margin: 0 auto 32px;
+  min-height: 55svh;
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  background:
+    linear-gradient(100deg, #090f17fc 28%, #090f17bf),
+    url("../../../assets/images/home/home-hero.webp") center/cover;
+}
+.panel h1,
+.panel p,
+.band p {
+  margin: 0;
+}
+.panel h1 {
+  font: 800 clamp(36px, 6vw, 84px) / 1 var(--display);
+  text-transform: uppercase;
+}
+.panel small,
+.panel em,
+.dialog a {
+  color: #ffac62;
+}
+.panel p,
+.band p,
+.dialog p {
+  max-width: 58ch;
+  line-height: 1.5;
+  color: #c3d0df;
+}
+.actions,
+.band {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.actions > :not(dialog),
+.float,
+.support,
+.dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #202f40;
+  color: white;
+  border: 1px solid #46586b;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.actions > :first-child:not(input) {
+  color: #14191d;
+  background: #ffac62;
+  border-color: #ffac62;
+}
+.band {
+  margin: 20px auto;
+  max-width: 1320px;
+  padding: 18px;
+  justify-content: space-between;
+}
+.float,
+.support {
+  background: #00b9fe;
+  color: #061d28;
+  border: 0;
+}
+.float {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 10;
+  box-shadow: 0 3px 16px #0008;
+}
+.actions input {
+  max-width: 100%;
+  min-width: 0;
+  color: white;
+}
+.dialog:not([open]) {
+  display: none;
+}
+.dialog {
+  width: min(94vw, 500px);
+  max-height: 90dvh;
+  padding: 18px;
+}
+.dialog button:first-child {
+  float: right;
+}
+.dialog button:not(:first-child) {
+  display: block;
+  margin: 12px 0;
+}
+.dialog p {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.panel p a {
+  color: #ffac62;
+}
+.dialog iframe {
+  margin-top: 12px;
+  width: 100%;
+  height: 55dvh;
+  border: 0;
+}
+.dialog::backdrop {
+  background: #000b;
+}
+.actions > :not(dialog):hover,
+.float:hover,
+.support:hover {
+  filter: brightness(1.12);
+}
+@media (max-width: 700px) {
+  .float span {
+    display: none;
+  }
+  .float {
+    width: 44px;
+    right: 10px;
+    padding: 0;
+    border-radius: 50%;
+  }
+}

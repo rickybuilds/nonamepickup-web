@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 
+import { Welcome, Support, memory, ReviewDesk, MessagePreview, review } from "./Premiere";
+import launch from "./premiere.module.css";
 import { soundtrack, credits } from "./soundtrack";
 import { profile } from "./players";
 import {
@@ -34,10 +36,13 @@ const id = /^\d{1,20}$/.test(requested) ? requested : "community";
 const community = id === "community";
 const from = query.get("from") || "";
 const player = community ? (/^\d{1,20}$/.test(from) ? from : "") : id;
+const journey = query.get("journey") === "1" && query.get("year") === "2026" && !!player;
+const nextRecap = recapPath(player, "2026") + "&journey=1&personal=1";
 const back = player ? profile(player) : "./";
 const backLabel = player ? "Player profile" : "Home";
 
 export default function Wrapped() {
+  const [welcome, setWelcome] = useState(journey && !community && !query.has("personal"));
   const years = useYears(id);
   const choices = years.data?.years || [];
   const year = query.get("year") || choices[0];
@@ -98,7 +103,9 @@ export default function Wrapped() {
           </>
         )}
       </div>
-      {active && data && !isError ? (
+      {review && query.has("rehearse") && years.data?.preview ? <ReviewDesk /> : active && data && !isError ? (
+        review && journey && !community && query.has("invite") && years.data?.preview ? <MessagePreview id={player} recap={data.data} /> :
+        welcome ? <Welcome name={data.data.name} id={player} start={() => setWelcome(false)} /> :
         <Player
           key={String(data.data.elo.length > 0)}
           recap={data.data}
@@ -112,6 +119,7 @@ export default function Wrapped() {
               ? "Loading the match tape…"
               : "This recap isn’t available."}
           </h1>
+          {!loading && journey && !community && <p><a href="wrapped.html?year=2026">Watch the community recap instead →</a></p>}
           {!loading && <a href={back}>Return to {backLabel.toLowerCase()}</a>}
         </section>
       )}
@@ -197,7 +205,11 @@ function Player({
     () => story(recap, community, weaponNames),
     [recap],
   );
-  const [position, set] = useState(0);
+  const bookmark = player + (community ? ".server" : ".personal");
+  const [position, set] = useState(() => {
+    const saved = journey ? Number(memory(bookmark)) : 0;
+    return Number.isInteger(saved) && saved > 0 && saved < slides.length ? saved : 0;
+  });
   const i = Math.min(position, slides.length - 1);
   if (position !== i) set(i);
   const [playing, play] = useState(
@@ -229,6 +241,13 @@ function Player({
   const touch = useRef<{ x: number; y: number } | null>(null);
   const slide = slides[i],
     last = i === slides.length - 1;
+  useEffect(() => {
+    if (Number(recap.period.year) !== 2026) return;
+    if (last && !community) memory("explore", "yes");
+    if (!journey) return;
+    if (last && community) memory(player + ".community", "done");
+    if (memory(bookmark) !== "done") memory(bookmark, last ? "done" : String(i));
+  }, [i, last, bookmark, recap.period.year]);
   const musicButton = useRef<HTMLButtonElement>(null);
   const music = useRef<ReturnType<typeof soundtrack> | null>(null);
   useEffect(() => {
@@ -307,7 +326,7 @@ function Player({
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (
-        dialog.current?.open ||
+        document.querySelector("dialog[open]") ||
         e.defaultPrevented ||
         (e.target !== document.body && !stage.current?.contains(e.target as Node)) ||
         e.altKey ||
@@ -367,7 +386,9 @@ function Player({
         <span>
           NN <em>//</em> WRAPPED {recap.period.year}
         </span>
-        {preview && <small>Private preview</small>}
+        {journey && community && !last ?
+          <a href={nextRecap} aria-label="Skip to my Wrapped">Skip</a> :
+          preview && <small>Private preview</small>}
         <button type="button" ref={musicButton} aria-label="Music" />
         <button
           aria-label={full || expanded ? "Exit fullscreen" : "Enter fullscreen"}
@@ -435,6 +456,18 @@ function Player({
               dangerouslySetInnerHTML={{ __html: slide.extra }}
             />
           )}
+          {last && community && journey && <>
+            <p>But enough about us. What about you?</p>
+            <div className={launch.actions}><a href={nextRecap}>Play my Wrapped →</a></div>
+          </>}
+          {last && !community && <>
+            <p>Thanks for playing. See you in 2027!</p>
+            <div className={launch.actions}>
+              <a href="leaderboard.html">Explore player recaps</a>
+              <a href="./">Explore the new site</a>
+              <Support />
+            </div>
+          </>}
         </article>
       </div>
       <div className={s.bottom}>

@@ -1,0 +1,229 @@
+"""Offline staging, readiness, and reversible 2026 activation. Never run from Discord input."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+import fcntl
+from urllib.request import urlopen
+
+root = Path(__file__).resolve().parents[1]
+web = root / "apps/web"
+base = Path("/srv/noname-2026")
+state = base / "private"
+live = Path("/root/tfcbot/elo.db")
+conf = Path("/etc/nginx/snippets/noname-wrapped-review.conf")
+old = state / "review.conf"
+new = state / "public.conf"
+receipt = state / "ready.json"
+arm = state / "approve"
+origin = "https://nonamepickup.servehalflife.com"
+end = 1798779600
+start = 1767243600
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def run(*args, cwd=root, **kwargs):
+    subprocess.run(args, cwd=cwd, check=True, **kwargs)
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+
+
+def db(path):
+    return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+
+
+def snapshot():
+    source = db(live)
+    target = sqlite3.connect(state / "backup.db")
+    with target:
+        source.backup(target, pages=512)
+    target.close()
+    source.close()
+
+
+def reconcile():
+    period = json.loads((state / "archive/2026/community.json").read_text())
+    with db(live) as source:
+        source.execute("begin")
+        rows = source.execute(
+            "select match_id,status from matches where match_type='pickup' and created_at>=? and created_at<? "
+            "and status not in ('cancelled','playtest') order by created_at,match_id", (start,end)
+        ).fetchall()
+        require(rows and all(r[1] == "completed" for r in rows), "Unsettled pickups")
+        require(len(rows) == period["stats"]["games"] and rows[-1][0] == period["last"][1], "Stale archive")
+        with db(state / "backup.db") as previous:
+            query = "select * from matches where match_type='pickup' and created_at>=? and created_at<? order by created_at,match_id"
+            require(source.execute(query,(start,end)).fetchall() == previous.execute(query,(start,end)).fetchall(), "Match data changed")
+        missing = source.execute(
+            "select match_id from matches m where match_type='pickup' and status='completed' and created_at>=? and created_at<? "
+            "and not exists(select 1 from match_player_stats s where s.match_id=m.match_id)", (start,end)
+        ).fetchall()
+        require(not source.execute(
+            "select 1 from matches m where match_type='pickup' and status='completed' and created_at>=? and created_at<? "
+            "and not exists(select 1 from match_player_stats s where s.match_id=m.match_id)", (end-86400,end)
+        ).fetchone(), "Missing final-day player imports")
+    return dict(games=len(rows), last=rows[-1][0], missing=[r[0] for r in missing])
+
+
+def digest():
+    h = hashlib.sha256()
+    for folder in [base/"site", state/"archive", new, old, state/"backup.db"]:
+        for path in sorted(folder.rglob("*")) if folder.is_dir() else [folder]:
+            if path.is_file():
+                h.update(str(path).encode())
+                with path.open("rb") as data:
+                    while block := data.read(1024*1024):
+                        h.update(block)
+    return h.hexdigest()
+
+
+def rules(site):
+    pages = sorted(p.name for p in site.glob("*.html"))
+    require(len(pages) >= 21 and {"index.html","wrapped.html","round-playback.html"} <= set(pages), "Incomplete website")
+    require(len(list((site/"nn2026").glob("*.mp3"))) == 2, "Missing music")
+    require(all(set(p) <= set("abcdefghijklmnopqrstuvwxyz0123456789-.") for p in pages), "Invalid page")
+    lines = [
+        "location ^~ /v3/assets/ { root /var/www/tfcbot; }",
+        "location ^~ /v3/ { return 302 /; }",
+        "location ^~ /v3/wrapped-data/ { return 404; }",
+        "location ^~ /nn2026/ { root /srv/noname-2026/site; }",
+        "location ^~ /api/wrapped/ { if ($https != on) { return 403; } proxy_cache off; proxy_pass http://unix:/run/noname-season/api.sock:/; }",
+    ]
+    for page in pages:
+        for path in ([page, ""] if page == "index.html" else [page]):
+            if not path:
+                lines.append("location = / { rewrite ^ /index.html last; }")
+                lines.append("location = /v3/ { return 302 /$is_args$args; }")
+                continue
+            lines.append("location = /"+path+" { if ($https != on) { return 302 https://nonamepickup.servehalflife.com$request_uri; } alias /srv/noname-2026/site/"+page+"; default_type text/html; }")
+            lines.append("location = /v3/"+path+" { return 302 /"+path+"$is_args$args; }")
+    return "\n".join(lines)+"\n"
+
+
+def check_nginx(candidate):
+    # Test in a private systemd mount namespace. Nginx never reads a replacement
+    # from the production filesystem until the activation operation.
+    run("systemd-run","--quiet","--wait","--pipe","--collect",
+        "--property=BindReadOnlyPaths="+str(candidate)+":"+str(conf),
+        "/usr/sbin/nginx","-t")
+
+
+def stage(rehearsal):
+    require("noname-wrapped.htpasswd" in conf.read_text() and not conf.is_symlink(), "Expected the private review include")
+    require(not git("status","--porcelain","--untracked-files=no"), "Use a clean release checkout")
+    site = base / ("rehearsal" if rehearsal else "site")
+    if rehearsal and site.exists():
+        site = base / ("rehearsal-" + str(time.time_ns()))
+    require(not (site.exists() and any(site.iterdir())), "Choose a fresh staging directory. Preserve the last candidate first.")
+    require(not site.is_symlink() and not (state/"active").exists(), "Already live or invalid target")
+    if not rehearsal:
+        require(time.time() >= end, "The year has not closed")
+        require(not (state/"archive").exists(), "Archive exists. Preserve this candidate before restaging.")
+        require(not arm.exists(), "Remove old approval before staging")
+    run("npm","ci","--include=dev",cwd=web)
+    run("npm","run","build","--","--base=/","--mode=release","--assetsDir=nn2026","--outDir="+str(site),
+        cwd=web,env={**os.environ,"VITE_WRAPPED":"true"})
+    candidate = rules(site)
+    if rehearsal:
+        (state/"proposed.conf").write_text(candidate)
+        check_nginx(state/"proposed.conf")
+        print("Rehearsal only. No routing, archive, or service changes.")
+        return
+    snapshot()
+    run("python3","scripts/prepare_wrapped.py",state/"backup.db",state/"archive","2026",
+        os.getenv("WRAPPED_FONT","/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"))
+    old.write_bytes(conf.read_bytes())
+    new.write_text(candidate)
+    check_nginx(new)
+    report = dict(reconcile(), revision=git("rev-parse","HEAD"), digest=digest(),
+                  players=len(list((state/"archive/2026").glob("[0-9]*.json"))))
+    require(report["players"] > 0, "No personal recaps")
+    receipt.write_text(json.dumps(report))
+    print(report)
+
+def replace(path):
+    tmp = conf.with_suffix(".next")
+    tmp.write_bytes(path.read_bytes())
+    os.replace(tmp,conf)
+    run("nginx","-t")
+    run("systemctl","reload","nginx")
+
+
+def verify():
+    for path in ["/", "/wrapped.html", "/matches.html", "/round-playback.html"]:
+        with urlopen(origin+path+"?seasoncheck="+str(time.time_ns()),timeout=10) as response:
+            require(b"/nn2026/" in response.read(), "Public site health check failed")
+    with urlopen(origin+"/api/wrapped/2026/community.json",timeout=10) as response:
+        require(json.load(response)["data"]["stats"]["games"] == json.loads(receipt.read_text())["games"], "Public archive mismatch")
+    with urlopen(origin+"/api/wrapped/years.json?id=community",timeout=10) as response:
+        require("2026" in json.load(response)["years"], "Archive manifest unavailable")
+    with urlopen(origin+"/v3/wrapped.html?year=2026&id=community",timeout=10) as response:
+        require(response.url == origin+"/wrapped.html?year=2026&id=community", "Old story links must redirect")
+    with urlopen(origin+"/api/wrapped/2026/community.png",timeout=10) as response:
+        require(response.read(8) == b"\x89PNG\r\n\x1a\n", "Bad public card")
+    with urlopen(origin+"/api/matches?archive=1&limit=1",timeout=10) as response:
+        require(json.load(response)["ok"], "Match API unavailable")
+
+
+def check():
+    report = json.loads(receipt.read_text())
+    require(time.time() >= end and git("rev-parse","HEAD") == report["revision"], "Wrong candidate")
+    require(not git("status","--porcelain","--untracked-files=no"), "Checkout changed")
+    require(conf.read_bytes() == old.read_bytes(), "Review routing has changed")
+    require(report["digest"] == digest(), "Artifacts changed")
+    require(all(report[k] == v for k,v in reconcile().items()), "Restage after imports")
+    with urlopen(origin+"/api/matches?archive=1&limit=1",timeout=10) as response:
+        require(json.load(response).get("previewMatch") is True, "Missing match preview API")
+    check_nginx(new)
+    print(report)
+    return report
+
+
+def activate():
+    report = check()
+    require(arm.stat().st_uid == 0 and not arm.is_symlink() and arm.read_text().strip() == report["digest"], "Approval missing")
+    arm.unlink()
+    try:
+        run("systemctl","restart","noname-season-api")
+        run("curl","-fsS","--unix-socket","/run/noname-season/api.sock","http://localhost/2026/community.json",stdout=subprocess.DEVNULL)
+        replace(new)
+        verify()
+        run("systemctl","enable","noname-season-api")
+        (state/"active").write_text(report["digest"])
+    except BaseException:
+        if conf.read_bytes() == new.read_bytes():
+            replace(old)
+        run("systemctl","disable","--now","noname-season-api")
+        raise
+
+
+def rollback():
+    require(conf.read_bytes() in (old.read_bytes(),new.read_bytes()), "Unexpected Nginx configuration")
+    replace(old)
+    (state/"active").unlink(missing_ok=True)
+    arm.unlink(missing_ok=True)
+    run("systemctl","disable","--now","noname-season-api")
+
+
+if __name__ == "__main__":
+    command = sys.argv[1:]
+    require(command in [[c] for c in ("rehearse","stage","check","activate","rollback")], "Choose rehearse, stage, check, activate or rollback")
+    base.mkdir(mode=0o755, exist_ok=True)
+    state.mkdir(mode=0o700, exist_ok=True)
+    with (state/"lock").open("w") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if command[0] in ("rehearse","stage"):
+            stage(command[0] == "rehearse")
+        else:
+            {"check":check,"activate":activate,"rollback":rollback}[command[0]]()

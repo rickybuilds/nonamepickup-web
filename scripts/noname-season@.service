@@ -1,0 +1,9 @@
+[Unit]
+Description=NoName approved 2026 deployment operation %i
+After=nginx.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/noname-v3
+ExecStart=/usr/bin/python3 scripts/season2026.py %i
+TimeoutStartSec=10min

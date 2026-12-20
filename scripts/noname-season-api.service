@@ -1,0 +1,21 @@
+[Unit]
+Description=NoName final season archive
+After=local-fs.target
+
+[Service]
+Type=notify
+NotifyAccess=all
+WorkingDirectory=/root/noname-v3
+Group=www-data
+RuntimeDirectory=noname-season
+RuntimeDirectoryMode=0750
+Environment=WRAPPED_RELEASE=approved
+ExecStart=/root/noname-build-node24/node_modules/node/bin/node scripts/season-api.mjs
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

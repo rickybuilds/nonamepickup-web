@@ -1,3 +1,4 @@
+import { support, publicSeason, review } from "./Premiere";
 import { useYears } from "./WrappedLaunch";
 import { useState, type MouseEvent } from "react";
 import {
@@ -411,6 +412,9 @@ export function Directory() {
               <h2>{title}</h2>
               {title === "Community" && !!archive?.length && (
                 <a href="wrapped.html">Wrapped archive</a>
+              )}
+              {title === "Community" && (publicSeason || (review && !!archive?.length)) && (
+                <a href={support} target="_blank" rel="noopener noreferrer">Support NoName ↗</a>
               )}
               {links.map(([name, path]) => (
                 <a key={path} href={path}>
