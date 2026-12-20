@@ -214,7 +214,6 @@ function Navigation() {
   );
 }
 
-const discordInvite = import.meta.env.VITE_NONAME_DISCORD_URL || "";
 function PickupQueue() {
   const { data, isError, refetch } = useQueue();
   if (isError)
@@ -225,30 +224,17 @@ function PickupQueue() {
     );
   if (!data) return <p role="status">Checking the queue…</p>;
   return (
-    <>
-      <div className={s.queue} role="status">
-        <UsersRound size={19} /> Pickup queue
-        <strong>
-          {data.count} / {data.max}
-        </strong>
-        <span className={s.slots} aria-hidden="true">
-          {Array.from({ length: data.max }, (_, i) => (
-            <i key={i} data-filled={i < data.count} />
-          ))}
-        </span>
-      </div>
-      <p>
-        {data.players.map((player) => player.name).join(" · ") ||
-          (data.count ? "Players queued" : "Waiting for players on Discord")}
-      </p>
-      {data.count > 0 && (
-        <small>
-          {data.count >= data.max
-            ? "Ready for team selection"
-            : data.max - data.count + " more needed"}
-        </small>
-      )}
-    </>
+    <div className={s.queue} role="status">
+      <UsersRound size={19} /> Pickup queue
+      <strong>
+        {data.count} / {data.max}
+      </strong>
+      <span className={s.slots} aria-hidden="true">
+        {Array.from({ length: data.max }, (_, i) => (
+          <i key={i} data-filled={i < data.count} />
+        ))}
+      </span>
+    </div>
   );
 }
 
@@ -266,10 +252,6 @@ function Home() {
                 NoName <em>Pickups</em>
               </h1>
               <PickupQueue />
-              <p>Queue in Discord. Team selection starts at 8 players.
-                {/^https:\/\/(discord\.gg\/|discord\.com\/invite\/)/i.test(discordInvite) &&
-                  <>{" "}<a href={discordInvite}>Join Discord →</a></>}
-              </p>
             </div>
             <LiveBoard />
           </div>
