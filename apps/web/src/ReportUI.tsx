@@ -76,23 +76,32 @@ export function Shell({
   );
 }
 export function useReport<T>(url: string, prefix: string) {
-  return useQuery<{ report: T; stale: boolean }>({
+  const analytics = prefix === "Analytics";
+  return useQuery<{ report: T; stale: boolean; updating: boolean }>({
     queryKey: ["report", url],
     staleTime: 60000,
-    refetchInterval: (query) => (query.state.data?.stale ? 30000 : 180000),
+    refetchInterval: ({ state }) => {
+      if (analytics && state.data?.updating && !state.error) return 5000;
+      return state.data?.stale ? 30000 : 180000;
+    },
     retryDelay: 5000,
     queryFn: async ({ signal }) => {
-      const res = await fetch(url, { signal, credentials: "omit" });
+      const res = await fetch(url, {
+        signal,
+        credentials: "omit",
+        cache: analytics ? "no-store" : "default",
+      });
       if (!res.ok) throw Error("Report unavailable");
       const body = await res.json();
       if (!body.ok || !body.data) throw Error("Missing report");
       const header = (key: string) =>
         res.headers.get("X-" + prefix + "-" + key);
+      const cache = header("Cache");
+      const updating = cache === "STALE";
       return {
         report: body.data as T,
-        stale:
-          ["STALE", "BACKOFF"].includes(header("Cache") || "") ||
-          header("Refresh") === "failed",
+        updating,
+        stale: updating || cache === "BACKOFF" || header("Refresh") === "failed",
       };
     },
   });

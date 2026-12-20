@@ -345,7 +345,7 @@ function Explorer({ a, maps }: { a: Report; maps: boolean }) {
   );
 }
 function Data({ view }: { view: string }) {
-  const { data, isError, refetch, failureCount } = useReport<Report>(
+  const { data, isError, isFetching, refetch, failureCount } = useReport<Report>(
     "/api/analytics?limit=5",
     "Analytics",
   );
@@ -364,8 +364,16 @@ function Data({ view }: { view: string }) {
     <>
       {(data.stale || isError) && (
         <p role="status">
-          Showing the last available report.{" "}
-          <button onClick={() => refetch()}>Refresh</button>
+          {data.updating && !isError ? (
+            "Updating report…"
+          ) : isFetching ? (
+            "Checking for updates…"
+          ) : (
+            <>
+              Couldn’t update the report.{" "}
+              <button onClick={() => refetch()}>Retry</button>
+            </>
+          )}
         </p>
       )}
       {view === "overview" ? (
