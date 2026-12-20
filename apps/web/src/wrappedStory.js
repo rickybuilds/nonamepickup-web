@@ -250,6 +250,8 @@ export function story(p, community, weaponNames = {}) {
         ? "Your first stop of the year."
         : "By now the walls probably recognize you.",
     [
+      community && r.mapsflag_captures ? "Most captures • " + pair("mapsflag_captures") : "",
+      community && r.mapsdeaths ? "Most deaths • " + pair("mapsdeaths") : "",
       r.mapselo ? "Best net ELO • " + pair("mapselo") : "",
       r.mapFriends ? "Most teammates • " + pair("mapFriends") : "",
       r.improved?.[1] > 0
@@ -301,11 +303,16 @@ export function story(p, community, weaponNames = {}) {
             "You left a little something by the flag. Several little somethings.",
           hwguy: "Nobody got through without a very loud conversation.",
         }[main] || "The flag room remembers."),
-      "",
+      community && Object.keys(p.classKills || {}).length
+        ? (() => {
+            const [role, kills] = bestEntry(p.classKills);
+            return "Most enemy kills on defense • " + displayClass(role) + " • " + fmt(kills);
+          })()
+        : "",
       bars,
     );
   }
-  if (s.defenseRounds && Object.keys(p.classKills || {}).length) {
+  if (!community && s.defenseRounds && Object.keys(p.classKills || {}).length) {
     const [role, n] = bestEntry(p.classKills);
     const favorite = p.classMaps[r.mapsgames[0]];
     const month = p.classMonths[p.months[0]];
@@ -405,23 +412,26 @@ export function story(p, community, weaponNames = {}) {
     const total = styles.reduce((sum, [, n]) => sum + n, 0);
     if (total) {
       const [title, n] = styles[0];
+      const meanings = {
+        "Wrecking Ball": "Enemy damage / round",
+        Kamikaze: "Enemy-caused deaths / cap",
+        "Door Opener": "First touches / round",
+        "Delivery Driver": "Caps per flag touch",
+        "Flag Goblin": "Caps per round",
+        "Speed Demon": "% of time as Scout",
+        Infiltrator: "% of time as Spy",
+      };
       add(
-        "Community  /  Offensive personalities",
+        "Attack styles  /  " + t.minimum + "+ attacking rounds",
         title,
         n + " of " + total + " attackers",
-        (styles[1]?.[1] === n
-          ? "Joint most common style. "
-          : "Most common style. ") +
-          "One flag, " +
-          styles.length +
-          " ways to make the defense miserable.",
-        styles
-          .slice(1)
-          .map(([label, count]) => label.replace(/^The /, "") + " " + count)
-          .join(" · ") +
-          " • " +
-          t.minimum +
-          " attacking rounds minimum.",
+        "Players by highest-ranked stat among attackers.",
+        "",
+        '<dl class="styles">' + styles.map(([label, players]) => {
+          const name = label.replace(/^The /, "");
+          return "<div><dt><b>" + fmt(players) + "</b> " + esc(name) +
+            "</dt><dd>" + esc(meanings[name] || "Other style") + "</dd></div>";
+        }).join("") + "</dl>",
       );
     }
     const o = p.offense;
@@ -437,7 +447,17 @@ export function story(p, community, weaponNames = {}) {
         "Only rounds with known sides count here. The full match totals include both sides.",
       );
   }
-  if (s.statRows) {
+  if (community && s.statRows) {
+    add(
+      "Combat report",
+      tally("kills", "kill"),
+      num("enemy_damage") + " enemy damage",
+      tally("sentry_kills", "sentry", "sentries") + " dismantled. " +
+        tally("carrierKills", "enemy carrier") + " stopped. " +
+        tally("team_kills", "team kill") + ". The uniforms really are different colors.",
+      tally("conc_jumps", "conc jump") + " • " + duration(s.flag_time_seconds || 0) + " holding the flag.",
+    );
+  } else if (s.statRows) {
     add(
       "Frag report",
       num("kills"),
@@ -624,120 +644,60 @@ export function story(p, community, weaponNames = {}) {
         " combined kills." +
         (r.edge ? " Largest edge • " + pair("edge") + (r.edge[1] === 1 ? " kill." : " kills.") : ""),
     );
-  if (p.leaders) {
-    const awards = [
-      [
-        "games",
-        "The Ironman",
-        "pickups",
-        "At this point the server should give you a key.",
-      ],
-      [
-        "afterHours",
-        "The Night Shift",
-        "starts between midnight and 5 AM",
-        "The sun came up. Somebody called for one more.",
-      ],
-      [
-        "duo",
-        "The Package Deal",
-        "games together",
-        "Two players. One very long voice call.",
-      ],
-      [
-        "rivalry",
-        "Unfinished Business",
-        "combined kills",
-        "You could have muted each other. You chose rockets.",
-      ],
-      [
-        "flag_captures",
-        "The Flag Goblin",
-        "caps",
-        "The flag is a loaner. Please bring it back.",
-      ],
-      [
-        "carrierKills",
-        "Return to Sender",
-        "enemy carriers stopped",
-        "Delivery attempted. Nobody made it to the door.",
-      ],
-      [
-        "conc_jumps",
-        "Frequent Flyer",
-        "conc jumps",
-        "The stairs went the entire year without a single thank-you.",
-      ],
-      [
-        "sentry_kills",
-        "Warranty Void",
-        "sentries destroyed",
-        "An Engineer somewhere just closed the build menu.",
-      ],
-      [
-        "team_kills",
-        "Friendly Fire Specialist",
-        "team kills",
-        "The call was coming from inside the base.",
-      ],
-      [
-        "narrowLosses",
-        "The Heartbreak Kid",
-        "losses by 10 points or fewer",
-        "Imagine how much easier life would be without a scoreboard.",
-      ],
-      [
-        "kills",
-        "The Respawn Coordinator",
-        "kills",
-        "The spawn room ought to pay you commission.",
-      ],
-      [
-        "winsStreak",
-        "Unstoppable",
-        "straight wins",
-        "At some point the other team started checking the shuffle.",
-      ],
-      [
-        "MVP",
-        "Most Decorated",
-        "MVP games",
-        "We’re going to need a wider podium.",
-      ],
-    ].filter(([key]) => p.leaders[key]?.[1]);
-    for (const [index, [key, title, unit, quip]] of awards.entries()) {
-      const rate = p.leaders[key + "Rate"];
-      const [winner, total, count] = rate || p.leaders[key];
-      const rosterRate = ["afterHours", "narrowLosses"].includes(key);
-      const result = rate
-        ? rosterRate
-          ? fmt(total * 100) +
-            (key === "afterHours"
-              ? "% of their pickups started between midnight and 5 AM"
-              : "% of their pickups were " + unit)
-          : total.toFixed(2) + " " + unit + " per tracked game"
-        : fmt(total) + " " + unit;
+  if (community && p.leaders) {
+    const groups = [
+      ["Regulars", [
+        ["games", "The Ironman", "pickups"],
+        ["afterHours", "The Night Shift", "starts from midnight to 5 AM " + zone],
+        ["duo", "The Package Deal", "games together"],
+      ]],
+      ["Flag runners", [
+        ["flag_captures", "The Flag Goblin", "total caps"],
+        ["carrierKills", "Return to Sender", "enemy carriers stopped"],
+        ["conc_jumps", "Frequent Flyer", "conc jumps"],
+      ]],
+      ["Mayhem", [
+        ["rivalry", "Unfinished Business", "combined kills"],
+        ["sentry_kills", "Warranty Void", "sentries destroyed"],
+        ["team_kills", "Friendly Fire Specialist", "team kills"],
+        ["kills", "The Respawn Coordinator", "kills"],
+      ]],
+      ["Final whistle", [
+        ["narrowLosses", "The Heartbreak Kid", "losses by 10 points or fewer"],
+        ["winsStreak", "Unstoppable", "straight wins"],
+        ["MVP", "Most Decorated", "website MVP games"],
+      ]],
+    ];
+    for (const [heading, entries] of groups) {
+      const awards = entries.filter(([key]) => p.leaders[key]?.[1]);
+      if (!awards.length) continue;
+      const rows = awards.map(([key, title, unit]) => {
+        const rate = p.leaders[key + "Rate"];
+        const [winner, total, tied] = rate || p.leaders[key];
+        const roster = key === "afterHours" || key === "narrowLosses";
+        const result = !rate
+          ? fmt(total) + " " + unit
+          : roster
+            ? fmt(total * 100) + "% of pickups " + (key === "afterHours"
+              ? "started from midnight to 5 AM " + zone
+              : "lost by 10 points or fewer")
+            : total.toFixed(2) + " " + unit + " per tracked game";
+        return "<div><dt>" + esc(title) + (tied > 1 ? " · Shared" : "") +
+          "</dt><dd><strong>" + esc(winner) + "</strong> · " + esc(result) + "</dd></div>";
+      });
+      const rated = awards.find(([key]) => p.leaders[key + "Rate"]);
+      const minimum = rated
+        ? (["afterHours", "narrowLosses"].includes(rated[0]) ? "Percentages require " : "Averages require ") +
+          p.awardMinimum + (["afterHours", "narrowLosses"].includes(rated[0]) ? "+ pickups." : "+ tracked games.")
+        : "";
       add(
-        "NoName Awards  /  " + (index + 1) + " of " + awards.length,
-        title,
-        winner,
-        result + ". " + quip,
-        [
-          count > 1 ? "Shared award" : "",
-          rate
-            ? p.awardMinimum +
-              (rosterRate ? " pickups minimum" : " tracked games minimum")
-            : "",
-          key === "afterHours" ? zone : "",
-          key === "games"
-            ? fmt((100 * total) / s.games) + "% of all pickups"
-            : "",
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        '<div class="medal" aria-hidden="true">★ &nbsp; NN &nbsp; / &nbsp; ' +
-          Number(t.year) +
-          " &nbsp; ★</div>",
+        "NoName Awards  /  " + t.year,
+        heading,
+        "",
+        "",
+        "",
+        '<dl class="honors">' + rows.join("") + "</dl>" +
+          (minimum ? "<p>" + esc(minimum) + "</p>" : ""),
       );
     }
   }
@@ -873,7 +833,7 @@ export function story(p, community, weaponNames = {}) {
         ".",
       "<p>" + jump(b.upset ? "upset" : "blowout") + "</p>",
     );
-  if (s.MVP || s.matchMVP)
+  if (!community && (s.MVP || s.matchMVP))
     add(
       "The trophy room",
       num("MVP"),
