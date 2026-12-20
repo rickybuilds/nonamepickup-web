@@ -508,6 +508,38 @@
   margin: 0;
   color: #ccdaea;
 }
+.extra :global(.stats) > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 10px;
+  background: linear-gradient(90deg, #182432cc, #101822aa);
+  border-left: 3px solid var(--tone);
+}
+.extra :global(.stats) dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  justify-content: flex-end;
+  text-align: right;
+}
+.extra :global(.stats) strong {
+  color: var(--tone);
+  font-size: 1.1em;
+  font-weight: 800;
+}
+.extra dl > div,
+.extra :global(.bar) {
+  animation: revealRow 320ms ease-out 100ms backwards;
+}
+.extra :is(dl > div, :global(.bar)):nth-child(2) { animation-delay: 160ms; }
+.extra :is(dl > div, :global(.bar)):nth-child(3) { animation-delay: 220ms; }
+.extra :is(dl > div, :global(.bar)):nth-child(4) { animation-delay: 280ms; }
+.extra :is(dl > div, :global(.bar)):nth-child(n+5) { animation-delay: 340ms; }
+@keyframes revealRow {
+  from { opacity: 0; transform: translateX(-10px); }
+}
 .extra :global(.styles) > div {
   display: grid;
   grid-template-columns: max(45%, 8rem) 1fr;
