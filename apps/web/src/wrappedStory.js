@@ -192,27 +192,26 @@ export function story(p, community, weaponNames = {}) {
         ["Longest streak", count(s.consecutive, "day")],
       ]),
     );
-  if (!community && s.games > 1)
+  if (!community && s.games > 1 && s.winsStreak)
     add(
       "Momentum",
       num("winsStreak") + " straight",
       "Longest winning streak",
-      "Longest losing streak? " + num("lossesStreak") + ".",
-      s.lossesStreak > s.winsStreak
-        ? "You kept queuing. We respect that."
-        : "The matchmaking gods blinked first.",
+      "The matchmaking gods blinked first.",
     );
-  if (!community && b.drought?.[0] >= 3)
+  if (!community && s.games > 1 && s.lossesStreak) {
+    const breaker = p.streakBreaker ?? (p.streakBreaker === undefined &&
+      b.drought?.[0] === s.lossesStreak && b.drought[2] >= (p.streakGames?.losses?.at(-1)?.[1] || "")
+        ? b.drought : null);
     add(
-      "The streak breaker",
-      b.drought[0] + " losses",
-      "Then you won on " + b.drought[3] + ".",
-      "You kept hitting ready. On " +
-        date(b.drought[2]) +
-        ", the scoreboard finally apologized.",
+      breaker ? "The streak breaker" : "Tough stretch",
+      tally("lossesStreak", "loss", "losses"),
+      breaker ? "Then you won on " + breaker[3] + "." : "Longest losing streak",
+      "You kept queuing. We respect that.",
       "",
-      "<p>" + jump("drought") + "</p>",
+      breaker ? "<p>" + link(breaker[1], "Open " + breaker[3] + " • " + date(breaker[2])) + "</p>" : "",
     );
+  }
   if (!community && s.narrowLosses >= 2)
     add(
       "So close it hurts",

@@ -506,6 +506,8 @@ for m in matches:
             continue
         if result == "wins" and s["lossesRun"]:
             record(p, "drought", s["lossesRun"])
+            if current_runs[pid] == p["streakGames"]["losses"]:
+                p["streakBreaker"] = [s["lossesRun"], mid, day, arena]
         for k in ("wins", "losses"):
             s[k + "Run"] = s[k + "Run"] + 1 if result == k else 0
             if result != k:
@@ -518,6 +520,8 @@ for m in matches:
             if len(run) > s[k + "Streak"]:
                 s[k + "Streak"] = len(run)
                 p.setdefault("streakGames", {})[k] = run.copy()
+                if k == "losses":
+                    p["streakBreaker"] = None
         c = changes.get(pid)
         if c and pid not in hidden:
             delta = c["delta"]

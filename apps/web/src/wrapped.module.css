@@ -249,6 +249,37 @@
   transform: skew(-4deg);
   margin: 10px 0 15px;
 }
+.playerCover {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(12px, 1.6vw, 24px);
+  align-items: center;
+  margin: 14px 0 18px;
+}
+.playerCover h1 {
+  min-width: 0;
+  margin: 0;
+}
+.portrait {
+  width: clamp(72px, min(8.5vw, 12vh), 116px);
+  aspect-ratio: 1;
+  padding: 4px;
+  background: #0c1015;
+  border: 2px solid var(--tone);
+  border-radius: 12px;
+  box-shadow: 0 6px 22px #0006;
+}
+.portrait > :is(img, span) {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font: 700 2rem var(--display);
+}
+@media (max-width: 800px) {
+  .portrait { width: clamp(58px, 16vw, 80px); }
+}
 .scene[data-streak="true"] h1 {
   font-size: clamp(2.6rem, 8vh, 5rem);
   margin-block: 5px;
@@ -259,28 +290,6 @@
   font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
-.streaks [role="group"] {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: #ccdaea;
-}
-.streaks button {
-  padding: 6px 9px;
-  background: #17212d;
-  color: white;
-  font: inherit;
-  font-weight: 700;
-  border: 1px solid #435065;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.streaks button[aria-pressed="true"] {
-  background: var(--tone);
-  color: #090f16;
-  border-color: var(--tone);
-}
-.streaks span { margin-left: auto; text-align: right; }
 .streakList {
   margin-top: 5px;
   max-height: 11em;
