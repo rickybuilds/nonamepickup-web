@@ -65,6 +65,51 @@ const esc = (value) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
+const awardGroups = (timeZone) => [
+  ["Regulars", [
+    ["games", "The Ironman", "pickups"],
+    ["afterHours", "The Night Shift", "starts from midnight to 5 AM " + timeZone],
+    ["duo", "The Package Deal", "games together"],
+  ]],
+  ["Flag runners", [
+    ["flag_captures", "The Flag Goblin", "total caps"],
+    ["carrierKills", "Return to Sender", "enemy carriers stopped"],
+    ["conc_jumps", "Frequent Flyer", "conc jumps"],
+  ]],
+  ["Mayhem", [
+    ["rivalry", "Unfinished Business", "combined kills"],
+    ["sentry_kills", "Warranty Void", "sentries destroyed"],
+    ["team_kills", "Friendly Fire Specialist", "team kills"],
+    ["kills", "The Respawn Coordinator", "kills"],
+  ]],
+  ["Final whistle", [
+    ["narrowLosses", "The Heartbreak Kid", "losses by 10 points or fewer"],
+    ["winsStreak", "Unstoppable", "straight wins"],
+    ["MVP", "Most Decorated", "website MVP games"],
+  ]],
+];
+
+function awardResult(key, unit, total, rate, timeZone) {
+  if (!rate) return fmt(total) + " " + unit;
+  if (key === "afterHours" || key === "narrowLosses")
+    return fmt(total * 100) + "% of pickups " + (key === "afterHours"
+      ? "started from midnight to 5 AM " + timeZone
+      : "lost by 10 points or fewer");
+  return total.toFixed(2) + " " + unit + " per tracked game";
+}
+
+export function profileAwards({ awards, period }) {
+  const zone = period.zone === "America/New_York" ? "Eastern Time" : period.zone;
+  return awardGroups(zone).flatMap(([, entries]) => entries.flatMap(([key, title, unit]) => {
+    const award = awards?.[key];
+    if (!award) return [];
+    return [{
+      key, title, shared: award.shared, partners: award.partners,
+      result: awardResult(key, unit, award.value, award.rate, zone),
+    }];
+  }));
+}
+
 export function story(p, community, weaponNames = {}) {
   const slides = [];
   const add = (tag, headline, subtitle, text, detail = "", extra = "") =>
@@ -624,43 +669,14 @@ export function story(p, community, weaponNames = {}) {
       ]),
     );
   if (community && p.leaders) {
-    const groups = [
-      ["Regulars", [
-        ["games", "The Ironman", "pickups"],
-        ["afterHours", "The Night Shift", "starts from midnight to 5 AM " + timeZone],
-        ["duo", "The Package Deal", "games together"],
-      ]],
-      ["Flag runners", [
-        ["flag_captures", "The Flag Goblin", "total caps"],
-        ["carrierKills", "Return to Sender", "enemy carriers stopped"],
-        ["conc_jumps", "Frequent Flyer", "conc jumps"],
-      ]],
-      ["Mayhem", [
-        ["rivalry", "Unfinished Business", "combined kills"],
-        ["sentry_kills", "Warranty Void", "sentries destroyed"],
-        ["team_kills", "Friendly Fire Specialist", "team kills"],
-        ["kills", "The Respawn Coordinator", "kills"],
-      ]],
-      ["Final whistle", [
-        ["narrowLosses", "The Heartbreak Kid", "losses by 10 points or fewer"],
-        ["winsStreak", "Unstoppable", "straight wins"],
-        ["MVP", "Most Decorated", "website MVP games"],
-      ]],
-    ];
+    const groups = awardGroups(timeZone);
     for (const [heading, entries] of groups) {
       const awards = entries.filter(([key]) => p.leaders[key]?.[1]);
       if (!awards.length) continue;
       const rows = awards.map(([key, title, unit]) => {
         const rate = p.leaders[key + "Rate"];
         const [winner, total, tied] = rate || p.leaders[key];
-        const roster = key === "afterHours" || key === "narrowLosses";
-        const result = !rate
-          ? fmt(total) + " " + unit
-          : roster
-            ? fmt(total * 100) + "% of pickups " + (key === "afterHours"
-              ? "started from midnight to 5 AM " + timeZone
-              : "lost by 10 points or fewer")
-            : total.toFixed(2) + " " + unit + " per tracked game";
+        const result = awardResult(key, unit, total, rate, timeZone);
         return "<div><dt>" + esc(title) + (tied > 1 ? " · Shared" : "") +
           "</dt><dd><strong>" + esc(winner) + "</strong> · " + esc(result) + "</dd></div>";
       });

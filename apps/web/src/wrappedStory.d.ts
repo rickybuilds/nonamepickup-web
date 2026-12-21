@@ -13,6 +13,13 @@ export type Recap = {
   elo: unknown[];
   period: { year: number };
 };
+export function profileAwards(data: Recap): {
+  key: string;
+  title: string;
+  shared: boolean;
+  partners: string[];
+  result: string;
+}[];
 export function story(
   data: Recap,
   community: boolean,

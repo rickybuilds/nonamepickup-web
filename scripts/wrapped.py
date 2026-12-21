@@ -706,11 +706,17 @@ assign_offense(players, allp, minimum)
 allp["leaders"] = {}
 
 
+# Keep ownership by ID. Names can change or be shared by unrelated players.
+winning_entries = {}
+
+
 def honor(k, entries):
     top = max((n for _, n in entries), default=0)
     if top:
-        winners = sorted(label for label, n in entries if n == top)
-        allp["leaders"][k] = [" + ".join(winners), top, len(winners)]
+        winners = [ids for ids, n in entries if n == top]
+        labels = sorted(" × ".join(name(pid) for pid in ids) for ids in winners)
+        allp["leaders"][k] = [" + ".join(labels), top, len(winners)]
+        winning_entries[k] = winners
 
 
 for k in [
@@ -726,7 +732,7 @@ for k in [
     "narrowLosses",
     "sentry_kills",
 ]:
-    honor(k, [(name(pid), p["stats"][k]) for pid, p in players.items()])
+    honor(k, [((pid,), p["stats"][k]) for pid, p in players.items()])
 # Reward consistency as well as volume. Keep the raw leaders for older clients.
 threshold = max(minimum, 50)
 for k in (
@@ -739,7 +745,7 @@ for k in (
 ):
     denominator = "games" if k in ("afterHours", "narrowLosses") else "trackedGames"
     rates = [
-        (name(pid), p["stats"][k] / p["stats"][denominator])
+        ((pid,), p["stats"][k] / p["stats"][denominator])
         for pid, p in players.items()
         if p["stats"][denominator] >= threshold
     ]
@@ -759,7 +765,25 @@ rivals = {
     if i < j or not players[j]["victims"][i]
 }
 for k, data in [("duo", duos), ("rivalry", rivals)]:
-    honor(k, [(name(a) + " × " + name(b), n) for (a, b), n in data.items()])
+    honor(k, list(data.items()))
+
+# The slideshow prefers qualified rates to raw totals. Freeze that same
+# selection in each year's player files when the archive is finalized.
+for key in winning_entries:
+    if key.endswith("Rate"):
+        continue
+    rate = key + "Rate" in winning_entries
+    source = key + "Rate" if rate else key
+    winners = winning_entries[source]
+    for ids in winners:
+        for pid in ids:
+            award = players[pid].setdefault("awards", {}).setdefault(key, {
+                "value": allp["leaders"][source][1],
+                "rate": rate,
+                "shared": len(winners) > 1,
+                "partners": [],
+            })
+            award["partners"].extend(name(other) for other in ids if other != pid)
 
 # The primary burst is the first to reach the record. Link each other
 # holder's first equivalent play, even when multiple holders share a match.

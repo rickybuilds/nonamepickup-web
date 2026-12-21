@@ -10,6 +10,7 @@ import {
   date,
   compare,
 } from "./players";
+import { TrophyCabinet } from "./TrophyCabinet";
 import { WrappedLaunch } from "./WrappedLaunch";
 import { classArt, ProfileFrame, Metrics, useProfileTab } from "./ProfileFrame";
 import { Failure } from "./PlayerUI";
@@ -292,6 +293,7 @@ export default function Profile() {
         </>
       }
     >
+      {tab === 0 && <TrophyCabinet id={id} />}
       {tab === 0 && <Overview data={data} />}
       {tab === 4 ? (
         <Events path={path} />

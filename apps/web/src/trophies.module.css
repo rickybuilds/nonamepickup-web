@@ -1,0 +1,81 @@
+.cabinet { margin-bottom: 28px; container-type: inline-size; }
+.cabinet header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+}
+.cabinet h2, .card h3 {
+  font: 700 1.65rem/1.08 var(--display);
+  text-transform: uppercase;
+  margin: 0;
+}
+.cabinet header span { color: var(--soft); font-size: var(--text-small); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+}
+.card {
+  display: grid;
+  grid-template-columns: clamp(64px, 7vw, 88px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 18px 16px;
+  color: #fff;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px;
+  border: 1px solid #71532f;
+  background: radial-gradient(ellipse at 0% 40%, #54341280, transparent 65%), #151b23;
+}
+@container (min-width: 1000px) {
+  .grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .grid:has(> :nth-child(4):last-child) .card {
+    grid-template-columns: 66px minmax(0, 1fr);
+    gap: 12px;
+    padding-inline: 12px;
+  }
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, #ffdc8126, transparent 65%);
+  transform: translateX(-105%);
+  pointer-events: none;
+}
+.card:is(:hover, :focus-visible) { border-color: #ffc654; }
+@media (prefers-reduced-motion: no-preference) {
+  .card:is(:hover, :focus-visible)::after { transition: transform .65s; transform: translateX(105%); }
+}
+.cup { width: 100%; filter: drop-shadow(0 4px 5px #0006); }
+.card > div {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.card small {
+  font-size: .72rem;
+  color: #ffcc79;
+  letter-spacing: .08em;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.card h3 { margin: 5px 0; font-size: 1.45rem; }
+.card p { margin: 0; color: #dbe3ed; font-size: var(--text-small); line-height: 1.4; }
+.card span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 10px;
+  margin-top: auto;
+  color: #ffcc79;
+  font-size: var(--text-small);
+  font-weight: 700;
+}
