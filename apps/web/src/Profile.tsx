@@ -263,8 +263,12 @@ export default function Profile() {
           <div className={s.eloPanel}>
             {medal ? (
               <img src={medal} alt={"Rank " + rank} />
+            ) : rank ? (
+              <b className={s.rankNumber}>
+                <span>Rank</span> #{rank}
+              </b>
             ) : (
-              <b>{rank ? "Rank #" + rank : !legacy || board.data ? "Unranked" : "Current rating"}</b>
+              <b>{!legacy || board.data ? "Unranked" : "Current rating"}</b>
             )}
             <div>
               <strong>{r.elo ?? "—"} <span>Elo</span></strong>

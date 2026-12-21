@@ -304,14 +304,31 @@
   font-size: var(--text-small);
 }
 .eloPanel {
+  width: 18.5rem;
+  min-height: 112px;
   border-top: 2px solid var(--accent);
   justify-content: space-between;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .eloPanel > img {
-  width: 86px;
+  width: 88px;
+  height: 108px;
+  object-fit: contain;
   margin: -10px;
+}
+.eloPanel > .rankNumber {
+  flex: 0 0 68px;
+  text-align: center;
+  font: 700 2.25rem/1 var(--display);
+}
+.rankNumber span {
+  display: block;
+  margin-bottom: 4px;
+  font: 700 0.6875rem/1.2 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #c3d0df;
 }
 .eloPanel > b {
   color: var(--accent);
@@ -342,10 +359,16 @@
 @media (max-width: 800px) {
   .eloPanel {
     width: 100%;
+    min-height: 92px;
     padding: 8px 12px;
   }
+  .eloPanel > .rankNumber {
+    flex-basis: 60px;
+    font-size: 2rem;
+  }
   .eloPanel > img {
-    width: 74px;
+    width: 80px;
+    height: 92px;
   }
 }
 .links {
