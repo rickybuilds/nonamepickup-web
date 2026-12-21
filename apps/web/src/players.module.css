@@ -437,7 +437,7 @@
 }
 .pairings :is(th, td) {
   padding: 0;
-  width: 10%;
+  width: 10ch;
   text-align: right;
   white-space: nowrap;
 }

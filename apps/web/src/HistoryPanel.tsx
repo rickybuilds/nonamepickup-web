@@ -176,10 +176,8 @@ export function HistoryPanel({
                         <thead>
                           <tr>
                             <th scope="col">Player</th>
-                            <th scope="col" aria-label="Compare" />
-                            <th scope="col" aria-label="Wins">W</th>
-                            <th scope="col" aria-label="Losses">L</th>
-                            <th scope="col" aria-label="Ties">T</th>
+                            <th scope="col">Compare</th>
+                            <th scope="col" aria-label="Wins, losses, ties">W–L–T</th>
                             <th scope="col">{against ? "Loss rate" : "Win rate"}</th>
                           </tr>
                         </thead>
@@ -192,9 +190,7 @@ export function HistoryPanel({
                                   Compare
                                 </a>
                               </td>
-                              <td>{row.W}</td>
-                              <td>{row.L}</td>
-                              <td>{row.T}</td>
+                              <td>{row.W}–{row.L}–{row.T}</td>
                               <td>{Math.round(rate(row, mode) * 100)}%</td>
                             </tr>
                           ))}
