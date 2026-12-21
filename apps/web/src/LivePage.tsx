@@ -97,7 +97,7 @@ function Stream({
           {show ? (
             <button onClick={() => set(false)}>Close player</button>
           ) : (
-            "Interactive spectator bot"
+            "Interactive spectator bot · Commands on Twitch"
           )}
         </span>
         <a href={channel} target="_blank" rel="noreferrer">
@@ -201,11 +201,15 @@ export default function LivePage() {
     queue.isError ? [] : (queue.data?.liveMatches ?? []),
     matches,
   );
-  const [selection, choose] = useState(
-    query.get("match") || query.get("server") || "",
-  );
-  const game = selection
-    ? games.find((g) => g.id === selection || g.key === selection)
+  const [selection, choose] = useState(() => ({
+    match: query.get("match") || query.get("matchId") || "",
+    server: query.get("server") || "",
+  }));
+  const selected = selection.match || selection.server;
+  const game = selected
+    ? games.find((g) => selection.match
+        ? g.id?.toLowerCase() === selection.match.toLowerCase()
+        : g.key === selection.server)
     : games[0];
   const checking = queue.isPending || pending.isPending;
   const offline = queue.isError || pending.isError;
@@ -226,7 +230,7 @@ export default function LivePage() {
               aria-pressed={game === g}
               onClick={() => {
                 const key = g.id || g.key;
-                choose(key);
+                choose({ match: g.id || "", server: g.id ? "" : key });
                 const url = new URL(location.href);
                 url.search = "";
                 url.searchParams.set(g.id ? "match" : "server", key);
@@ -241,14 +245,17 @@ export default function LivePage() {
       {pending.isError && (
         <Failure what="match listings" retry={pending.refetch} />
       )}
-      <div className={s.layout}>
+      <div className={s.layout} data-idle={(!game && !selected) || undefined}>
         <div>
-          {selection && !game && !checking ? (
+          {selected && !game && !checking ? (
             <section role="status">
-              <h2>Selected pickup unavailable</h2>
+              <h2>{offline ? "Checking match status failed" : "Selected pickup unavailable"}</h2>
+              {!offline && selection.match && (
+                <p><a href={report(selection.match.toUpperCase())}>Open match report →</a></p>
+              )}
               <button
                 onClick={() => {
-                  choose("");
+                  choose({ match: "", server: "" });
                   history.replaceState(null, "", "live.html");
                 }}
               >

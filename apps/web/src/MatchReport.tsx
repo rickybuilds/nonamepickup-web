@@ -1,4 +1,3 @@
-import { sessions, waiting } from "./liveData";
 import Dashboard from "./Dashboard";
 import { query } from "./players";
 import { useEffect } from "react";
@@ -23,20 +22,6 @@ type Detail = Fixture & {
 function clock(t: number) {
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 }
-function QueueNotice() {
-  const { data } = useQueue();
-  if (!data) return null;
-  const ready = waiting(
-    data.players,
-    sessions(data.liveMatches ?? [], []),
-  ).length;
-  return ready >= 5 ? (
-    <a className="report-alert" href="live.html">
-      <b>🔥 Queue heating up</b>
-      {ready}/{data.max} players ready
-    </a>
-  ) : null;
-}
 function MatchTools() {
   const { data: queue } = useQueue();
   return (
@@ -45,7 +30,7 @@ function MatchTools() {
         ← Match archive
       </a>
       {queue && (
-        <a className="report-queue" href={import.meta.env.BASE_URL}>
+        <a className="report-queue" href="live.html">
           Pickup queue · {queue.count}/{queue.max}
         </a>
       )}
@@ -169,7 +154,6 @@ export default function MatchReport() {
           </div>
         )}
         <Dashboard game={m} />
-        <QueueNotice />
       </div>
     </main>
   );

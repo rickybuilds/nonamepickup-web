@@ -219,7 +219,7 @@
     selected = String(id); selectedTeam = team; $("life").replaceChildren(new Option("Full round", ""));
     const player = byId.get(Number(selected));
     for (const [index, life] of (player?.lives || []).entries()) {
-      $("life").append(new Option(`Life ${life.number} · ${clock(life.endMs - life.startMs)} · ${life.kills} kills`, String(index)));
+      $("life").append(new Option(`Life ${life.number} · ${clock(life.endMs - life.startMs)} · ${life.kills} ${life.kills === 1 ? "kill" : "kills"}`, String(index)));
     }
     $("life").disabled = !player?.lives.length;
     $("heatmap").disabled = !player && !selectedTeam;
@@ -284,7 +284,7 @@
       $("trail-info").textContent = `Flag heatmap: ${activity === "both" ? "carried + dropped" : activity} · full round · base excluded${totals}. Warmer = longer; each view scaled separately.`;
       if (heat && !heat.carriedMs && !heat.droppedMs) $("trail-info").textContent += " No recorded time for this selection.";
     }
-    $("life-detail").textContent = life ? `${clock(life.startMs)}–${clock(life.endMs)} · ${clock(life.endMs - life.startMs)} alive · ${life.kills} kills · ${life.endReason}`
+    $("life-detail").textContent = life ? `${clock(life.startMs)}–${clock(life.endMs)} · ${clock(life.endMs - life.startMs)} alive · ${life.kills} ${life.kills === 1 ? "kill" : "kills"} · ${life.endReason}`
       : player ? `${player.lives.length} recorded lives. Select one to follow its full path.` : selectedTeam ? `${teamLabel(selectedTeam)} selected. Select a player to inspect their lives.` : "All recorded players. Select a player to inspect their lives.";
     $("previous-life").disabled = !player?.lives.length || $("life").value === "0";
     $("next-life").disabled = !player?.lives.length || Number($("life").value) === player.lives.length - 1;
@@ -618,7 +618,14 @@
   $("load-form").addEventListener("submit", load);
   $("play").onclick = () => { if (!data) return; if (playing) return pause(); const life = currentLife(); if (time >= (life?.endMs ?? data.durationMs) || (life && time < life.startMs)) seek(life?.startMs || 0); playing = true; options.music?.setPlaying(true); lastTick = performance.now(); $("play").textContent = "Pause"; $("play").setAttribute("aria-label", "Pause round"); };
   $("back").onclick = () => seek(time - 5000); $("forward").onclick = () => seek(time + 5000);
-  $("timeline").oninput = () => { pause(); seek(Number($("timeline").value)); };
+  $("timeline").oninput = () => {
+    pause();
+    if (!data) return;
+    const slider = $("timeline");
+    // A recording may end between the slider's 50 ms steps.
+    const target = slider.valueAsNumber;
+    seek(data.durationMs - target < Number(slider.step) ? data.durationMs : target);
+  };
   $("life").onchange = lifeChange; $("previous-life").onclick = () => stepLife(-1); $("next-life").onclick = () => stepLife(1);
   if (options.expanded) {
     $("zoom-in").onclick = () => setZoom(viewScale * 1.35);
@@ -641,7 +648,7 @@
   if (options.expanded) resizeObserver.observe(viewport);
   function tick(now) {
     if (destroyed) return;
-    const elapsed = Math.min(250, now - lastTick); lastTick = now;
+    const elapsed = Math.max(0, Math.min(250, now - lastTick)); lastTick = now;
     if (playing && data) {
       time = Math.min(currentLife()?.endMs ?? data.durationMs, time + elapsed * Number($("speed").value));
       if (time >= (currentLife()?.endMs ?? data.durationMs)) pause();

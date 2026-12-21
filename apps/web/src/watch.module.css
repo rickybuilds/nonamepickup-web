@@ -329,6 +329,9 @@
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  .layout[data-idle] > aside {
+    order: -1;
+  }
   .layout:has(.board) > div {
     display: contents;
   }

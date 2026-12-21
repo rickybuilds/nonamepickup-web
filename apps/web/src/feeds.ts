@@ -1,3 +1,4 @@
+import { sessions, waiting } from "./liveData";
 import { useQuery } from "@tanstack/react-query";
 
 // Publishing a preview must never enable community writes by accident.
@@ -85,7 +86,11 @@ export async function read<T>(url: string, signal: AbortSignal): Promise<T> {
 export function useQueue(interval = 15000) {
   return useQuery({
     queryKey: ["queue"],
-    queryFn: ({ signal }) => read<Queue>("/api/queue", signal),
+    queryFn: async ({ signal }) => {
+      const queue = await read<Queue>("/api/queue", signal);
+      const players = waiting(queue.players, sessions(queue.liveMatches ?? [], []));
+      return { ...queue, players, count: players.length };
+    },
     refetchInterval: interval,
   });
 }

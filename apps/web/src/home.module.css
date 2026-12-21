@@ -138,6 +138,37 @@ h1 {
 em {
   font-style: normal;
 }
+.queueNotice {
+  position: fixed;
+  z-index: 9;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 2px;
+  background: #141c25;
+  border: 1px solid #795335;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  padding: 8px 14px;
+  box-shadow: 0 3px 16px #0008;
+  font-size: 0.8125rem;
+  color: white;
+}
+.queueNotice b {
+  color: var(--accent);
+}
+.queueNotice:hover, .queueNotice:focus-visible {
+  border-color: var(--accent);
+}
+body:has(:global(.vision-focus), :fullscreen, dialog[open]) .queueNotice {
+  display: none;
+}
+@media (max-width: 550px) {
+  .queueNotice {
+    padding: 6px 10px;
+    left: 10px;
+  }
+}
 .queue {
   font-size: var(--text-control);
   font-weight: 550;

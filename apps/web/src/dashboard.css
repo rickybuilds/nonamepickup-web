@@ -498,30 +498,6 @@
     white-space: normal;
   }
 }
-.report-alert {
-  position: fixed;
-  right: 18px;
-  bottom: 16px;
-  background: #151e28;
-  border: 1px solid #765036;
-  padding: 10px 18px;
-  z-index: 3;
-  color: white;
-  font-size: var(--text-small);
-}
-.report-alert b {
-  color: var(--accent);
-  display: block;
-}
-#match-analytics:has(.map-vision-panel) ~ .report-alert {
-  display: none;
-}
-@media (max-width: 760px) {
-  .report-alert {
-    position: static;
-    display: block;
-  }
-}
 #match-analytics .analytics-player-name-line {
   flex-wrap: wrap;
   gap: 2px 8px;

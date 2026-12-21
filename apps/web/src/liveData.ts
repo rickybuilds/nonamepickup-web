@@ -119,7 +119,12 @@ export function waiting(
       .map((p) => p.id)
       .filter(Boolean),
   );
-  return queue.filter((p) => !busy.has(p.id));
+  return queue.filter((p) => {
+    if (!p.id) return true;
+    if (busy.has(p.id)) return false;
+    busy.add(p.id);
+    return true;
+  });
 }
 export function watch(id?: string, server?: string) {
   return id

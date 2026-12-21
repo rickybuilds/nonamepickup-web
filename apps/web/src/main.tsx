@@ -214,6 +214,17 @@ function Navigation() {
   );
 }
 
+function QueueNotice() {
+  const { data, isError } = useQueue();
+  if (!data || isError || data.count < 5) return null;
+  return (
+    <a href="live.html" className={s.queueNotice} aria-live="polite">
+      <b>🔥 Queue heating up</b>
+      <span>{data.count}/{data.max} players ready</span>
+    </a>
+  );
+}
+
 function PickupQueue() {
   const { data, isError, refetch } = useQueue();
   if (isError)
@@ -349,6 +360,8 @@ class RouteBoundary extends Component<{children: ReactNode}> {
 createRoot(root).render(
   <QueryClientProvider client={client}>
     <Navigation />
+    {page !== "wrapped.html" && page !== "live.html" && page !== "speedrun-replay.html" &&
+      <QueueNotice />}
     {(publicSeason || (review && wrappedEnabled)) &&
       !watching && !speedruns && !defense && !["wrapped.html","match.html"].includes(page || "") &&
       <Support floating />}

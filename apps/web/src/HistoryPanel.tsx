@@ -70,13 +70,17 @@ function group(games: Game[], id: string, mode: "maps" | "against" | "with") {
       rows.set(p.id, row);
     }
   }
-  return [...rows.values()].sort((a, b) =>
-    mode === "with"
-      ? b.W - a.W
-      : mode === "against"
-        ? b.L - a.L
-        : b.W + b.L + b.T - a.W - a.L - a.T,
-  );
+  const count = (row: RecordRow) => row.W + row.L + row.T;
+  const rate = (row: RecordRow) => row.W / (row.W + row.L);
+  const all = [...rows.values()];
+  if (mode === "maps") return all.sort((a, b) => count(b) - count(a));
+  return all
+    .filter((row) => count(row) >= 10 && row.W + row.L > 0)
+    .sort((a, b) =>
+      (mode === "with" ? rate(b) - rate(a) : rate(a) - rate(b)) ||
+      count(b) - count(a) ||
+      (a.name || a.id).localeCompare(b.name || b.id)
+    );
 }
 function Activity({ games }: { games: Game[] }) {
   const grid = Array.from({ length: 7 }, () => Array<number>(12).fill(0));
@@ -152,17 +156,19 @@ export function HistoryPanel({
           player’s perspective
         </p>
         {tab === 2 && <Activity games={games} />}
+        {tab === 3 && <p>10+ games per pairing. Ties count toward the minimum and are excluded from win rate.</p>}
         <div className={tab === 3 ? s.split : ""}>
           {(["maps", "with", "against"] as const)
             .filter((k) => (tab === 2 ? k === "maps" : k !== "maps"))
-            .map((mode) => (
-              <section key={mode}>
+            .map((mode) => {
+              const rows = group(games, id, mode);
+              return <section key={mode}>
                 <h2>
                   {
                     {
                       maps: "Map records",
-                      with: "Most wins together",
-                      against: "Most losses against",
+                      with: "Highest win rate together",
+                      against: "Lowest win rate against",
                     }[mode]
                   }
                 </h2>
@@ -170,7 +176,8 @@ export function HistoryPanel({
                   <small>{mode === "maps" ? "Map" : "Player"}</small>
                   <small>W–L–T / Win rate</small>
                 </div>
-                {group(games, id, mode)
+                {!rows.length && <p>No qualifying records yet.</p>}
+                {rows
                   .slice(0, mode === "maps" ? undefined : 20)
                   .map((row) => (
                     <div className={s.bar} key={row.id}>
@@ -197,8 +204,8 @@ export function HistoryPanel({
                       </span>
                     </div>
                   ))}
-              </section>
-            ))}
+              </section>;
+            })}
         </div>
       </>
     );

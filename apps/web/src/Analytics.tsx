@@ -128,7 +128,7 @@ function Overview({ a }: { a: Report }) {
       <Totals
         items={{
           Matches: fmt(t.matches),
-          Players: fmt(t.players),
+          "Stat players": fmt(t.players),
           Rounds: fmt(t.rounds),
           Kills: fmt(t.total_kills),
         }}
@@ -345,7 +345,7 @@ function Explorer({ a, maps }: { a: Report; maps: boolean }) {
   );
 }
 function Data({ view }: { view: string }) {
-  const { data, isError, isFetching, refetch, failureCount } = useReport<Report>(
+  const { data, dataUpdatedAt, isError, isFetching, refetch, failureCount } = useReport<Report>(
     "/api/analytics?limit=5",
     "Analytics",
   );
@@ -362,6 +362,12 @@ function Data({ view }: { view: string }) {
   const a = data.report;
   return (
     <>
+      <p>
+        <small>
+          Report generated {new Date(a.generated_at * 1000).toLocaleString()}
+          {" · "}Checked {new Date(dataUpdatedAt).toLocaleTimeString()}
+        </small>
+      </p>
       {(data.stale || isError) && (
         <p role="status">
           {data.updating && !isError ? (
@@ -383,7 +389,6 @@ function Data({ view }: { view: string }) {
       ) : (
         <Records key={view} a={a} per={view === "per-game"} />
       )}
-      <p>Report generated {new Date(a.generated_at * 1000).toLocaleString()}</p>
     </>
   );
 }
