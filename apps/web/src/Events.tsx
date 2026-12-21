@@ -1,8 +1,11 @@
 import { useRef, useState } from "react";
 import { useData } from "./players";
+import { names } from "./weaponNames";
 import { Failure } from "./PlayerUI";
 
 import s from "./players.module.css";
+
+const weaponLabel = (key: string) => Object.hasOwn(names, key) ? names[key] : key;
 
 type Detail = {
   source: { granularAvailable: boolean };
@@ -119,7 +122,7 @@ export function Events({ path }: { path: string }) {
         />
         <datalist id="event-weapons">
           {[...new Set(data?.classWeapons.map((p) => p.weapon))].map((w) => (
-            <option key={w} value={w} />
+            <option key={w} value={w} label={weaponLabel(w)} />
           ))}
         </datalist>
         <select name="objective" defaultValue={current.get("objective") ?? ""} aria-label="Objective">
@@ -172,7 +175,7 @@ export function Events({ path }: { path: string }) {
                         drill({ weapon: p.weapon, class: p.class })
                       }
                     >
-                      {p.class} · {p.weapon}
+                      {p.class} · {weaponLabel(p.weapon)}
                     </button>
                     <strong>{p.kills}</strong>
                   </div>
@@ -249,7 +252,7 @@ export function Events({ path }: { path: string }) {
                   {e.attacker.name} · {e.attacker.class || "Unknown class"}
                 </span>
                 <span>
-                  {e.weapon} → {e.victim.name || "Unknown"}
+                  {weaponLabel(e.weapon)} → {e.victim.name || "Unknown"}
                 </span>
               </a>
             ))

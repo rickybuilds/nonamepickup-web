@@ -11,7 +11,8 @@ function teamFor(row, playerId, parse = parseIdList) {
 
 // Only build fragments here from fixed column names. Granular queries bind
 // the same ID four times, once for each winner/roster combination.
-function recordColumns(id, winner = "m.winner") {
+function recordColumns(id) {
+  const winner = "UPPER(m.winner)";
   const onTeam = (team) => `EXISTS (
     SELECT 1 FROM json_each(m.${team}_ids)
     WHERE CAST(value AS TEXT) = CAST(${id} AS TEXT)
@@ -29,7 +30,7 @@ const records = {
   standings: recordColumns("rt.player_id"),
   player: recordColumns("r.player_id"),
   sample: recordColumns("?"),
-  profile: recordColumns("rc.player_id", "UPPER(m.winner)"),
+  profile: recordColumns("rc.player_id"),
 };
 
 const primarySteam = `primary_steam AS (

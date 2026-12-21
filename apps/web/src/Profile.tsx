@@ -142,6 +142,7 @@ function Trend({ history }: { history: Point[] }) {
 
 function Overview({ data }: { data: PlayerData }) {
   const { ratings: r, hampalyzer: c, classes } = data;
+  const unknown = r.games - r.wins - r.losses - r.ties;
   return (
     <>
       <Metrics
@@ -154,6 +155,12 @@ function Overview({ data }: { data: PlayerData }) {
           MVPs: c.linked ? c.mvp_games : "—",
         }}
       />
+      {unknown > 0 && (
+        <p>
+          {unknown} {unknown === 1 ? "game has" : "games have"} no confirmed result
+          for this player. W–L–T and win rate exclude {unknown === 1 ? "it" : "them"}.
+        </p>
+      )}
       <div className={s.split}>
         {r.hidden ? (
           <section>

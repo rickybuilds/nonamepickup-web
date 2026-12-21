@@ -237,7 +237,12 @@ export default function Standings() {
                       {p.is_active ? (
                         <>
                           <td>{rate(p) == null ? "—" : rate(p) + "%"}</td>
-                          <td>{p.record}</td>
+                          <td>
+                            {p.record}
+                            {p.games > p.wins + p.losses + p.ties && (
+                              <small> · {p.games - p.wins - p.losses - p.ties} unknown</small>
+                            )}
+                          </td>
                           <td>
                             <div className={s.form}>
                               {[...p.recent_form].reverse().map((f, i) => (

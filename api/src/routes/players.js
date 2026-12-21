@@ -1311,7 +1311,7 @@ router.get("/player/:id/permap", (req, res) => {
 
     const rows = db.prepare(`
       SELECT r.match_id, r.before, r.after, r.delta,
-             m.map_name, m.winner, m.status, m.blue_ids, m.red_ids
+             m.map_name, CASE WHEN m.status='completed' THEN UPPER(m.winner) ELSE m.winner END AS winner, m.status, m.blue_ids, m.red_ids
       FROM rating_changes r
       LEFT JOIN matches m ON m.match_id = r.match_id
       WHERE r.player_id = ?

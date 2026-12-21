@@ -83,7 +83,7 @@ function createHomeRouter({ db, cached, logRouteError, sendError }) {
             rc.ts AS rating_changed_at,
             COALESCE(r.display_name, rc.player_id) AS player,
             m.created_at,
-            m.winner,
+            UPPER(m.winner) AS winner,
             m.blue_ids,
             m.red_ids
           FROM rating_changes rc
