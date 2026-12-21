@@ -51,8 +51,8 @@ export function LastTen({ id }: { id: string }) {
 }
 
 type RecordRow = { name: string; id: string; W: number; L: number; T: number };
-function rate(row: RecordRow, mode: "maps" | "with" | "against") {
-  return (mode === "against" ? row.L : row.W) / (row.W + row.L);
+function winRate(row: RecordRow) {
+  return row.W / (row.W + row.L);
 }
 
 function group(games: Game[], id: string, mode: "maps" | "against" | "with") {
@@ -80,7 +80,7 @@ function group(games: Game[], id: string, mode: "maps" | "against" | "with") {
   return all
     .filter((row) => count(row) >= 10 && row.W + row.L > 0)
     .sort((a, b) =>
-      rate(b, mode) - rate(a, mode) ||
+      (mode === "against" ? winRate(a) - winRate(b) : winRate(b) - winRate(a)) ||
       count(b) - count(a) ||
       (a.name || a.id).localeCompare(b.name || b.id)
     )
@@ -170,7 +170,7 @@ export function HistoryPanel({
                 const against = mode === "against";
                 return (
                   <section key={mode}>
-                    <h2 id={mode}>{against ? "Highest loss rate against" : "Highest win rate together"}</h2>
+                    <h2 id={mode}>{against ? "Lowest win rate against" : "Highest win rate together"}</h2>
                     {rows.length ? (
                       <table className={s.pairings} aria-labelledby={mode}>
                         <thead>
@@ -178,7 +178,7 @@ export function HistoryPanel({
                             <th scope="col">Player</th>
                             <th scope="col">Compare</th>
                             <th scope="col" aria-label="Wins, losses, ties">W–L–T</th>
-                            <th scope="col">{against ? "Loss rate" : "Win rate"}</th>
+                            <th scope="col">Win rate</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -191,7 +191,7 @@ export function HistoryPanel({
                                 </a>
                               </td>
                               <td>{row.W}–{row.L}–{row.T}</td>
-                              <td>{Math.round(rate(row, mode) * 100)}%</td>
+                              <td>{Math.round(winRate(row) * 100)}%</td>
                             </tr>
                           ))}
                         </tbody>
@@ -217,7 +217,7 @@ export function HistoryPanel({
                       <span>
                         {row.W}–{row.L}–{row.T} ·{" "}
                         {row.W + row.L
-                          ? Math.round(rate(row, mode) * 100) + "%"
+                          ? Math.round(winRate(row) * 100) + "%"
                           : "—"}
                       </span>
                     </div>
