@@ -1,11 +1,10 @@
 import { useId } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
-  ArrowUpRight, Award, Crown, Flag, HeartCrack, Moon, Rocket, Shield,
+  Award, Crown, Flag, HeartCrack, Moon, Rocket, Shield,
   Skull, Swords, Target, Timer, Users, Wrench, type LucideIcon,
 } from "lucide-react";
-import { archiveRoot, readWrapped, recapPath, useYears } from "./WrappedLaunch";
-import { invitation, memory } from "./Premiere";
+import { archiveRoot, readWrapped, useYears } from "./WrappedLaunch";
 import { profileAwards, type Recap } from "./wrappedStory";
 import s from "./trophies.module.css";
 
@@ -66,26 +65,25 @@ export function TrophyCabinet({ id }: { id: string }) {
     season.isError ? [] : (season.data ?? []).map(award => ({ ...award, year: years[i] })),
   );
   if (!trophies.length) return null;
+  const multipleYears = trophies.some(t => t.year !== trophies[0].year);
 
   return (
     <section className={s.cabinet} aria-label="Trophy cabinet">
       <header>
         <h2>Trophy cabinet</h2>
-        <span>{data?.preview ? "Private preview · Provisional" : "NoName Awards"}</span>
+        <span>NoName Awards{!multipleYears && " / " + trophies[0].year}</span>
+        {data?.preview && <span>Private preview · Provisional</span>}
       </header>
       <div className={s.grid}>
         {trophies.map(({ key, year, title, result, shared, partners }) => (
-          <a key={year + key} className={s.card}
-            href={year === "2026" && !memory("explore") ? invitation(id) : recapPath(id, year)}>
+          <article key={year + key} className={s.card}>
             <Cup category={key} year={year} />
             <div>
-              <small>NoName Awards / {year}{shared && " · Tie"}</small>
-              <h3>{title}</h3>
+              <h3>{title}{multipleYears && " · " + year}{shared && " · Tie"}</h3>
               <p>{result}</p>
               {partners.length > 0 && <p>{key === "rivalry" ? "Against" : "With"} {partners.join(", ")}</p>}
-              <span>Watch Wrapped <ArrowUpRight size={14} aria-hidden /></span>
             </div>
-          </a>
+          </article>
         ))}
       </div>
     </section>
