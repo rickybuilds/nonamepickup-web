@@ -23,6 +23,33 @@ function outcome(m: Game, id: string) {
         ? "W"
         : "L";
 }
+export function LastTen({ id }: { id: string }) {
+  // Share the overview history request, including room for admin adjustments.
+  const { data } = useData<Game[]>("player/" + encodeURIComponent(id) + "/recent?limit=15");
+  const matches = data?.filter(m => m.status === "completed").slice(0, 10);
+  if (!matches?.length) return null;
+  return (
+    <span className={s.lastTen}>
+      Last {matches.length}
+      <span className={s.form} aria-label="Recent results, newest first">
+        {matches.map(m => {
+          const result = outcome(m, id);
+          const score = m.score_blue == null || m.score_red == null ? "" :
+            team(m, id) === "RED" ? m.score_red + "–" + m.score_blue : m.score_blue + "–" + m.score_red;
+          const label = [result, m.map_name, score, date(m.created_at), m.is_mvp && "MVP"]
+            .filter(Boolean).join(" · ");
+          return (
+            <a key={m.id} href={"match.html?id=" + encodeURIComponent(m.id)}
+              title={label} aria-label={label} data-result={result}>
+              {result}{m.is_mvp && <sup>★</sup>}
+            </a>
+          );
+        })}
+      </span>
+    </span>
+  );
+}
+
 type RecordRow = { name: string; id: string; W: number; L: number; T: number };
 function group(games: Game[], id: string, mode: "maps" | "against" | "with") {
   const rows = new Map<string, RecordRow>();

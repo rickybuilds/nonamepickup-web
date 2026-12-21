@@ -130,10 +130,9 @@ export default function Standings() {
                             ".webp"
                         ]
                       }
-                      alt=""
+                      alt={"Rank " + (i + 1)}
                     />
                     <Avatar person={p} name={p.player} />
-                    <span className={s.place}>#{i + 1}</span>
                     <b>
                       {p.player} {supporters?.has(p.id) && <Gem />}
                     </b>

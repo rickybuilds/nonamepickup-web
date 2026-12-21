@@ -134,11 +134,11 @@
 }
 .medal {
   position: absolute;
-  width: 65px;
-  height: 65px;
+  width: 100px;
+  height: 100px;
   object-fit: contain;
-  right: 4px;
-  top: 4px;
+  right: -2px;
+  top: -4px;
 }
 .avatar {
   width: 34px;
@@ -531,11 +531,6 @@
   .podium strong {
     font-size: var(--text-panel);
   }
-  .medal {
-    width: 32px;
-    height: 32px;
-    left: 44px;
-  }
   .mast .between,
   .duel {
     align-items: flex-start;
@@ -644,12 +639,6 @@
     width: 44px;
     height: 44px;
   }
-  .medal {
-    top: 3px;
-    left: 36px;
-    width: 26px;
-    height: 26px;
-  }
   .podium small {
     font-size: var(--text-caption);
   }
@@ -670,10 +659,36 @@
     grid-template-columns: 26px repeat(12, 1fr);
   }
 }
-.place {
-  font: 700 var(--text-heading) var(--display);
-  color: #f9be87;
-  align-self: end;
+.lastTen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  align-items: center;
+  margin-top: 5px;
+}
+.lastTen .form {
+  gap: 0;
+  max-width: 100%;
+}
+.lastTen a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  min-width: 0;
+  height: 30px;
+  color: #cdd8e6;
+  text-decoration: none;
+}
+.lastTen a:is(:hover, :focus-visible) {
+  background: #273646;
+  border-radius: 3px;
+}
+.lastTen .form sup {
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  line-height: 1;
 }
 .tools label:has(input[type="checkbox"]) {
   display: flex;
@@ -736,7 +751,10 @@
     min-height: 2.9em;
   }
   .medal {
-    display: none;
+    width: 80px;
+    height: 80px;
+    top: 0;
+    right: -4px;
   }
   .page > div > .tabs {
     flex-wrap: wrap;
@@ -768,7 +786,7 @@
     grid-template-columns: 1fr;
   }
   .podium a {
-    grid-template-columns: 26px 44px 1fr auto;
+    grid-template-columns: 44px 44px minmax(0, 1fr) auto;
     align-items: center;
     padding: 10px 9px;
     gap: 0 9px;
@@ -778,11 +796,13 @@
   .podium a:first-child {
     border-left-color: var(--accent);
   }
-  .place {
+  .medal {
+    position: static;
     grid-column: 1;
     grid-row: 1/3;
-    font-size: var(--text-lead);
-    align-self: center;
+    width: 72px;
+    height: 72px;
+    margin: -14px;
   }
   .podium .avatar {
     grid-column: 2;

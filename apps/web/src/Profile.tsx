@@ -14,7 +14,7 @@ import { TrophyCabinet } from "./TrophyCabinet";
 import { WrappedLaunch } from "./WrappedLaunch";
 import { classArt, ProfileFrame, Metrics, useProfileTab } from "./ProfileFrame";
 import { Failure } from "./PlayerUI";
-import { HistoryPanel } from "./HistoryPanel";
+import { HistoryPanel, LastTen } from "./HistoryPanel";
 import { Events } from "./Events";
 import { site, showClassic } from "./feeds";
 import h from "./home.module.css";
@@ -245,6 +245,7 @@ export default function Profile() {
         <>
           {r.is_active ? "Active" : "Inactive"} · Last match{" "}
           {date(r.last_game_at)}
+          {r.is_active && <LastTen id={id} />}
         </>
       }
       rating={
