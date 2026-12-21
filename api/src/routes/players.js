@@ -46,14 +46,14 @@ router.get("/players/search",(req,res)=>{
         sp.avatarfull,
         COUNT(DISTINCT m.match_id) AS games,
         SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
           ELSE 0 END) AS wins,
         SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(r.player_id AS TEXT)) THEN 1
           ELSE 0 END) AS losses,
-        SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) AS ties
+        SUM(CASE WHEN UPPER(m.winner)='TIE' THEN 1 ELSE 0 END) AS ties
       FROM ratings r
       LEFT JOIN user_prefs up ON up.player_id=r.player_id
       LEFT JOIN primary_steam ps ON CAST(ps.discord_id AS TEXT)=CAST(r.player_id AS TEXT)
@@ -512,14 +512,14 @@ function buildGranularPlayerPayload(identity,options={}){
     const sampleRecord=includeSample?timedGranularQuery(`${timingPrefix}:sampleRecord`,()=>db.prepare(`
       SELECT
         SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
           ELSE 0 END) AS wins,
         SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
           ELSE 0 END) AS losses,
-        SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) AS ties
+        SUM(CASE WHEN UPPER(m.winner)='TIE' THEN 1 ELSE 0 END) AS ties
       FROM matches m
       WHERE m.status='completed' AND m.match_type='pickup'
         AND m.match_id IN (
@@ -574,14 +574,14 @@ function buildGranularPlayerPayload(identity,options={}){
         cm.class,
         COUNT(*) AS matches,
         SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
           ELSE 0 END) AS wins,
         SUM(CASE
-          WHEN m.winner='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
-          WHEN m.winner='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='BLUE' AND EXISTS(SELECT 1 FROM json_each(m.red_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
+          WHEN UPPER(m.winner)='RED' AND EXISTS(SELECT 1 FROM json_each(m.blue_ids) WHERE CAST(value AS TEXT)=CAST(? AS TEXT)) THEN 1
           ELSE 0 END) AS losses,
-        SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) AS ties
+        SUM(CASE WHEN UPPER(m.winner)='TIE' THEN 1 ELSE 0 END) AS ties
       FROM (
         SELECT DISTINCT
           COALESCE(NULLIF(e.attacker_class,''),'Unknown') AS class,
@@ -1613,7 +1613,7 @@ router.get("/player/:id/permap", (req, res) => {
 
     const rows = db.prepare(`
       SELECT r.match_id, r.before, r.after, r.delta,
-             m.map_name, m.winner, m.status, m.blue_ids, m.red_ids
+             m.map_name, CASE WHEN m.status='completed' THEN UPPER(m.winner) ELSE m.winner END AS winner, m.status, m.blue_ids, m.red_ids
       FROM rating_changes r
       LEFT JOIN matches m ON m.match_id = r.match_id
       WHERE r.player_id = ?
@@ -1689,28 +1689,28 @@ router.get("/topplayers", (req, res) => {
                up.hide_elo,
                td.games as games,
                SUM(CASE
-                      WHEN m.winner='BLUE' AND EXISTS (
+                      WHEN UPPER(m.winner)='BLUE' AND EXISTS (
                         SELECT 1 FROM json_each(m.blue_ids)
                        WHERE CAST(value AS TEXT) = CAST(r.player_id AS TEXT)
                      ) THEN 1
-                     WHEN m.winner='RED' AND EXISTS (
+                     WHEN UPPER(m.winner)='RED' AND EXISTS (
                        SELECT 1 FROM json_each(m.red_ids)
                        WHERE CAST(value AS TEXT) = CAST(r.player_id AS TEXT)
                      ) THEN 1
                      ELSE 0
                    END) as wins,
                SUM(CASE
-                     WHEN m.winner='BLUE' AND EXISTS (
+                     WHEN UPPER(m.winner)='BLUE' AND EXISTS (
                        SELECT 1 FROM json_each(m.red_ids)
                        WHERE CAST(value AS TEXT) = CAST(r.player_id AS TEXT)
                      ) THEN 1
-                     WHEN m.winner='RED' AND EXISTS (
+                     WHEN UPPER(m.winner)='RED' AND EXISTS (
                        SELECT 1 FROM json_each(m.blue_ids)
                        WHERE CAST(value AS TEXT) = CAST(r.player_id AS TEXT)
                      ) THEN 1
                      ELSE 0
                     END) as losses,
-               SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) as ties,
+               SUM(CASE WHEN UPPER(m.winner)='TIE' THEN 1 ELSE 0 END) as ties,
                td.delta as delta
         FROM top_delta td
         JOIN rating_changes r ON r.player_id = td.player_id

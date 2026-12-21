@@ -3,9 +3,9 @@
 const margin = "ABS(m.score_blue - m.score_red)";
 const total = "(m.score_blue + m.score_red)";
 const results = new Map([
-  ["Blue wins", "m.winner='BLUE'"],
-  ["Red wins", "m.winner='RED'"],
-  ["Ties", "m.winner='TIE'"],
+  ["Blue wins", "UPPER(m.winner)='BLUE'"],
+  ["Red wins", "UPPER(m.winner)='RED'"],
+  ["Ties", "UPPER(m.winner)='TIE'"],
   ["Margin under 25", margin + "<25"],
   ["Margin up to 25", margin + "<=25"],
   ["Margin over 25", margin + ">25"],

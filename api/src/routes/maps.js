@@ -27,26 +27,26 @@ function createMapsRouter({
         COALESCE(r.display_name, rc.player_id) AS player,
         COUNT(*) AS gp,
         SUM(CASE
-              WHEN m.winner='BLUE' AND EXISTS (
+              WHEN UPPER(m.winner)='BLUE' AND EXISTS (
                 SELECT 1 FROM json_each(m.blue_ids)
                 WHERE CAST(value AS TEXT) = CAST(rc.player_id AS TEXT)
               ) THEN 1
-              WHEN m.winner='RED' AND EXISTS (
+              WHEN UPPER(m.winner)='RED' AND EXISTS (
                 SELECT 1 FROM json_each(m.red_ids)
                 WHERE CAST(value AS TEXT) = CAST(rc.player_id AS TEXT)
               ) THEN 1
               ELSE 0 END) AS w,
         SUM(CASE
-              WHEN m.winner='BLUE' AND EXISTS (
+              WHEN UPPER(m.winner)='BLUE' AND EXISTS (
                 SELECT 1 FROM json_each(m.red_ids)
                 WHERE CAST(value AS TEXT) = CAST(rc.player_id AS TEXT)
               ) THEN 1
-              WHEN m.winner='RED' AND EXISTS (
+              WHEN UPPER(m.winner)='RED' AND EXISTS (
                 SELECT 1 FROM json_each(m.blue_ids)
                 WHERE CAST(value AS TEXT) = CAST(rc.player_id AS TEXT)
               ) THEN 1
               ELSE 0 END) AS l,
-        SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) AS t
+        SUM(CASE WHEN UPPER(m.winner)='TIE' THEN 1 ELSE 0 END) AS t
       FROM rating_changes rc
       JOIN matches m ON m.match_id = rc.match_id
       LEFT JOIN ratings r ON r.player_id = rc.player_id

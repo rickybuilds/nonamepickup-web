@@ -404,11 +404,11 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
             COALESCE(r.display_name, rc.player_id) AS name,
             m.created_at,
             CASE 
-              WHEN m.winner = 'BLUE' AND EXISTS (
+              WHEN UPPER(m.winner) = 'BLUE' AND EXISTS (
                 SELECT 1 FROM json_each(m.blue_ids)
                 WHERE CAST(value AS TEXT) = CAST(rc.player_id AS TEXT)
               ) THEN 1
-              WHEN m.winner = 'RED' AND EXISTS (
+              WHEN UPPER(m.winner) = 'RED' AND EXISTS (
                 SELECT 1 FROM json_each(m.red_ids)
                 WHERE CAST(value AS TEXT) = CAST(rc.player_id AS TEXT)
               ) THEN 1

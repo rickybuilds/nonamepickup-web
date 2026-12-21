@@ -37,7 +37,7 @@ function serializeMatch(row, playersByMatch, options = {}) {
     id: row.match_id,
     created_at: row.created_at,
     map_name: row.map_name,
-    winner: row.winner,
+    winner: row.status === "completed" && row.winner ? row.winner.toUpperCase() : row.winner,
     status: row.status,
     blueTeam,
     redTeam,

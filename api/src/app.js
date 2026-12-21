@@ -179,26 +179,26 @@ function createApp({
          WHERE activity_rc.player_id = rt.player_id
            AND activity_match.status = 'completed' AND activity_match.match_type='pickup') AS last_game_at,
         SUM(CASE
-              WHEN m.winner='BLUE' AND EXISTS (
+              WHEN UPPER(m.winner)='BLUE' AND EXISTS (
                 SELECT 1 FROM json_each(m.blue_ids)
                 WHERE CAST(value AS TEXT) = CAST(rt.player_id AS TEXT)
               ) THEN 1
-              WHEN m.winner='RED' AND EXISTS (
+              WHEN UPPER(m.winner)='RED' AND EXISTS (
                 SELECT 1 FROM json_each(m.red_ids)
                 WHERE CAST(value AS TEXT) = CAST(rt.player_id AS TEXT)
               ) THEN 1
               ELSE 0 END) AS wins,
         SUM(CASE
-              WHEN m.winner='BLUE' AND EXISTS (
+              WHEN UPPER(m.winner)='BLUE' AND EXISTS (
                 SELECT 1 FROM json_each(m.red_ids)
                 WHERE CAST(value AS TEXT) = CAST(rt.player_id AS TEXT)
               ) THEN 1
-              WHEN m.winner='RED' AND EXISTS (
+              WHEN UPPER(m.winner)='RED' AND EXISTS (
                 SELECT 1 FROM json_each(m.blue_ids)
                 WHERE CAST(value AS TEXT) = CAST(rt.player_id AS TEXT)
               ) THEN 1
               ELSE 0 END) AS losses,
-        SUM(CASE WHEN m.winner='TIE' THEN 1 ELSE 0 END) AS ties
+        SUM(CASE WHEN UPPER(m.winner)='TIE' THEN 1 ELSE 0 END) AS ties
       FROM ratings rt
       LEFT JOIN user_prefs up ON up.player_id = rt.player_id
       LEFT JOIN primary_steam ps ON CAST(ps.discord_id AS TEXT) = CAST(rt.player_id AS TEXT)
