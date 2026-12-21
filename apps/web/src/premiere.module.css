@@ -76,11 +76,15 @@
 }
 .float,
 .support {
-  background: #00b9fe;
-  color: #061d28;
+  background: #ff9e50;
+  color: #0c1015;
   border: 0;
 }
 .float {
+  font-size: 0.8125rem;
+  padding: 8px 12px;
+  gap: 6px;
+  min-height: 38px;
   position: fixed;
   right: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom));
@@ -133,6 +137,7 @@
     display: none;
   }
   .float {
+    min-height: 44px;
     width: 44px;
     right: 10px;
     padding: 0;

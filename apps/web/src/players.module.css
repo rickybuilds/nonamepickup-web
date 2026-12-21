@@ -292,6 +292,62 @@
 .rating strong {
   font-size: var(--text-feature);
 }
+.eloPanel,
+.privateRating {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #0c131ef0;
+  border: 1px solid #384351;
+  border-radius: 6px;
+  font-size: var(--text-small);
+}
+.eloPanel {
+  border-top: 2px solid var(--accent);
+  justify-content: space-between;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.eloPanel > img {
+  width: 86px;
+  margin: -10px;
+}
+.eloPanel > b {
+  color: var(--accent);
+  text-align: left;
+}
+.eloPanel strong {
+  display: block;
+  color: white;
+  font-size: clamp(2rem, 3vw, 2.625rem);
+  line-height: 1;
+}
+.eloPanel strong span {
+  color: var(--accent);
+  font-size: 0.6em;
+}
+.eloPanel small {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.8125rem;
+  color: #c3d0df;
+}
+.eloPanel [data-direction="1"] {
+  color: #59e3c4;
+}
+.eloPanel [data-direction="-1"] {
+  color: #ff8989;
+}
+@media (max-width: 800px) {
+  .eloPanel {
+    width: 100%;
+    padding: 8px 12px;
+  }
+  .eloPanel > img {
+    width: 74px;
+  }
+}
 .links {
   gap: 22px;
   font-size: var(--text-small);

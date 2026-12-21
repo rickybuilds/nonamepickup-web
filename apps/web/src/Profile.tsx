@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, LockKeyhole } from "lucide-react";
 import {
   type PlayerData,
   type Point,
@@ -19,6 +19,11 @@ import { Events } from "./Events";
 import { site, showClassic } from "./feeds";
 import h from "./home.module.css";
 import s from "./players.module.css";
+
+const medals = import.meta.glob<string>(
+  "../../../assets/images/icons/webp/nn-rank-*.webp",
+  { eager: true, import: "default" },
+);
 
 function Trend({ history }: { history: Point[] }) {
   const [size, set] = useState(50);
@@ -218,6 +223,7 @@ export default function Profile() {
   const rank = legacy
     ? board.data?.ranks.get(id)
     : data?.ratings.standings_rank;
+  const medal = medals[`../../../assets/images/icons/webp/nn-rank-${rank}.webp`];
   const controls = useProfileTab(tabs);
   const { tab } = controls;
   useEffect(() => {
@@ -250,22 +256,32 @@ export default function Profile() {
       }
       rating={
         r.hidden ? (
-          <strong>Elo private</strong>
+          <span className={s.privateRating}>
+            <LockKeyhole size={16} aria-hidden="true" /> Elo private
+          </span>
         ) : (
-          <>
-            <small>
-              {rank
-                ? "Rank #" + rank
-                : !legacy || board.data
-                  ? "Unranked"
-                  : "Current rating"}
-            </small>
-            <strong>{r.elo ?? "—"} Elo</strong>
-            <small>
-              Peak {r.peak_elo} · {signed(r.elo_window.delta)} in{" "}
-              {r.elo_window.games} games
-            </small>
-          </>
+          <div className={s.eloPanel}>
+            {medal ? (
+              <img src={medal} alt={"Rank " + rank} />
+            ) : (
+              <b>{rank ? "Rank #" + rank : !legacy || board.data ? "Unranked" : "Current rating"}</b>
+            )}
+            <div>
+              <strong>{r.elo ?? "—"} <span>Elo</span></strong>
+              <small>
+                Peak {r.peak_elo ?? "—"}
+                {r.elo_window.delta != null && (
+                  <>
+                    {" · "}
+                    <b data-direction={Math.sign(r.elo_window.delta)}>
+                      {signed(r.elo_window.delta)}
+                    </b>{" "}
+                    in {r.elo_window.games} {r.elo_window.games === 1 ? "game" : "games"}
+                  </>
+                )}
+              </small>
+            </div>
+          </div>
         )
       }
       primary={
