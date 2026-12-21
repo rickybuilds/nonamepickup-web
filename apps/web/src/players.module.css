@@ -429,6 +429,61 @@
 .split .tabs button {
   padding: 7px 11px;
 }
+.pairings {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.pairings :is(th, td) {
+  padding: 0;
+  width: 10%;
+  text-align: right;
+  white-space: nowrap;
+}
+.pairings th {
+  font-size: var(--text-meta);
+  color: #bacadd;
+  font-weight: 500;
+  padding-bottom: 5px;
+}
+.pairings td {
+  height: 45px;
+  border-bottom: 1px solid var(--line);
+}
+.pairings :is(th, td):first-child {
+  width: auto;
+  text-align: left;
+}
+.pairings :is(th, td):nth-child(2) {
+  width: 5rem;
+  text-align: left;
+}
+.pairings :is(th, td):last-child {
+  width: 5rem;
+}
+.pairings td:last-child {
+  color: var(--accent);
+  font-weight: 700;
+}
+.pairings a {
+  display: block;
+  line-height: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 550px) {
+  .pairings {
+    font-size: 0.8125rem;
+  }
+  .pairings th {
+    font-size: 0.75rem;
+  }
+  .pairings :is(th, td):nth-child(2),
+  .pairings :is(th, td):last-child {
+    width: 3.75rem;
+  }
+}
 .bar {
   grid-template-columns: minmax(105px, 1fr) 1fr auto;
 }

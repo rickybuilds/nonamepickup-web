@@ -166,38 +166,58 @@ export function HistoryPanel({
             .filter((k) => (tab === 2 ? k === "maps" : k !== "maps"))
             .map((mode) => {
               const rows = group(games, id, mode);
+              if (mode !== "maps") {
+                const against = mode === "against";
+                return (
+                  <section key={mode}>
+                    <h2 id={mode}>{against ? "Highest loss rate against" : "Highest win rate together"}</h2>
+                    {rows.length ? (
+                      <table className={s.pairings} aria-labelledby={mode}>
+                        <thead>
+                          <tr>
+                            <th scope="col">Player</th>
+                            <th scope="col" aria-label="Compare" />
+                            <th scope="col" aria-label="Wins">W</th>
+                            <th scope="col" aria-label="Losses">L</th>
+                            <th scope="col" aria-label="Ties">T</th>
+                            <th scope="col">{against ? "Loss rate" : "Win rate"}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((row) => (
+                            <tr key={row.id}>
+                              <td><a href={profile(row.id)} title={row.name}>{row.name}</a></td>
+                              <td>
+                                <a href={compare(id, row.id)} aria-label={"Compare with " + row.name}>
+                                  Compare
+                                </a>
+                              </td>
+                              <td>{row.W}</td>
+                              <td>{row.L}</td>
+                              <td>{row.T}</td>
+                              <td>{Math.round(rate(row, mode) * 100)}%</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : <p>No qualifying records yet.</p>}
+                  </section>
+                );
+              }
               return <section key={mode}>
-                <h2>
-                  {
-                    {
-                      maps: "Map records",
-                      with: "Highest win rate together",
-                      against: "Highest loss rate against",
-                    }[mode]
-                  }
-                </h2>
+                <h2>Map records</h2>
                 <div className={s.between}>
-                  <small>{mode === "maps" ? "Map" : "Player"}</small>
-                  <small>W–L–T / {mode === "against" ? "Loss rate" : "Win rate"}</small>
+                  <small>Map</small>
+                  <small>W–L–T / Win rate</small>
                 </div>
                 {!rows.length && <p>No qualifying records yet.</p>}
                 {rows.map((row) => (
                     <div className={s.bar} key={row.id}>
-                      <a
-                        href={
-                          mode === "maps"
-                            ? "map.html?map=" + encodeURIComponent(row.id)
-                            : profile(row.id)
-                        }
-                      >
-                        {mode === "maps" && <MapImage name={row.id} />}
+                      <a href={"map.html?map=" + encodeURIComponent(row.id)}>
+                        <MapImage name={row.id} />
                         {row.name}
                       </a>
-                      {mode === "maps" ? (
-                        <span />
-                      ) : (
-                        <a href={compare(id, row.id)}>Compare</a>
-                      )}
+                      <span />
                       <span>
                         {row.W}–{row.L}–{row.T} ·{" "}
                         {row.W + row.L
