@@ -51,6 +51,10 @@ export function LastTen({ id }: { id: string }) {
 }
 
 type RecordRow = { name: string; id: string; W: number; L: number; T: number };
+function rate(row: RecordRow, mode: "maps" | "with" | "against") {
+  return (mode === "against" ? row.L : row.W) / (row.W + row.L);
+}
+
 function group(games: Game[], id: string, mode: "maps" | "against" | "with") {
   const rows = new Map<string, RecordRow>();
   for (const game of games) {
@@ -71,16 +75,16 @@ function group(games: Game[], id: string, mode: "maps" | "against" | "with") {
     }
   }
   const count = (row: RecordRow) => row.W + row.L + row.T;
-  const rate = (row: RecordRow) => row.W / (row.W + row.L);
   const all = [...rows.values()];
   if (mode === "maps") return all.sort((a, b) => count(b) - count(a));
   return all
     .filter((row) => count(row) >= 10 && row.W + row.L > 0)
     .sort((a, b) =>
-      (mode === "with" ? rate(b) - rate(a) : rate(a) - rate(b)) ||
+      rate(b, mode) - rate(a, mode) ||
       count(b) - count(a) ||
       (a.name || a.id).localeCompare(b.name || b.id)
-    );
+    )
+    .slice(0, 10);
 }
 function Activity({ games }: { games: Game[] }) {
   const grid = Array.from({ length: 7 }, () => Array<number>(12).fill(0));
@@ -156,7 +160,7 @@ export function HistoryPanel({
           player’s perspective
         </p>
         {tab === 2 && <Activity games={games} />}
-        {tab === 3 && <p>10+ games per pairing. Ties count toward the minimum and are excluded from win rate.</p>}
+        {tab === 3 && <p>Top 10 per list · 10+ games per pairing. Ties count toward the minimum but don’t affect either percentage.</p>}
         <div className={tab === 3 ? s.split : ""}>
           {(["maps", "with", "against"] as const)
             .filter((k) => (tab === 2 ? k === "maps" : k !== "maps"))
@@ -168,18 +172,16 @@ export function HistoryPanel({
                     {
                       maps: "Map records",
                       with: "Highest win rate together",
-                      against: "Lowest win rate against",
+                      against: "Highest loss rate against",
                     }[mode]
                   }
                 </h2>
                 <div className={s.between}>
                   <small>{mode === "maps" ? "Map" : "Player"}</small>
-                  <small>W–L–T / Win rate</small>
+                  <small>W–L–T / {mode === "against" ? "Loss rate" : "Win rate"}</small>
                 </div>
                 {!rows.length && <p>No qualifying records yet.</p>}
-                {rows
-                  .slice(0, mode === "maps" ? undefined : 20)
-                  .map((row) => (
+                {rows.map((row) => (
                     <div className={s.bar} key={row.id}>
                       <a
                         href={
@@ -199,7 +201,7 @@ export function HistoryPanel({
                       <span>
                         {row.W}–{row.L}–{row.T} ·{" "}
                         {row.W + row.L
-                          ? Math.round((row.W * 100) / (row.W + row.L)) + "%"
+                          ? Math.round(rate(row, mode) * 100) + "%"
                           : "—"}
                       </span>
                     </div>
