@@ -45,7 +45,7 @@ The read-only local snapshot contained lowercase winners on SJQ6JX (phantom_lg t
 
 ## Routes to preserve
 
-See [the directory review](DIRECTORY-REVIEW.md) for all 30 Classic entry points, latency and Wrapped. Nine direct pages now build alongside the existing V3 pages. Admin Elo and muted messages require a separate private build and authenticated review. Keep existing Classic routes until verified.
+See [the directory review](DIRECTORY-REVIEW.md) for all 30 Classic entry points, latency and Wrapped. Ten direct pages now build alongside the existing V3 pages, including unlisted Admin Elo. Muted messages still requires a separate private build and authenticated review. Keep existing Classic routes until verified.
 
 ## Release gates still open
 

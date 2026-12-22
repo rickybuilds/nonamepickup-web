@@ -34,7 +34,7 @@ Support NoName is a conditional external link. It has no separate V3 page.
 
 Keep these tools unlisted. Map Vision comparison remains available from a match report for comparing two recordings of the same map. Retired replay links open round playback. A bare pickup-live link opens Watch Live.
 
-These builds reuse Classic templates, scripts, styles and shared root assets with V3 branding and URL handling. They are not React rewrites. The first nine ship on the next V3 publish. No directory or More menu entries are added.
+These builds reuse Classic templates, scripts, styles and shared root assets with V3 branding and URL handling. They are not React rewrites. The first ten ship on every V3 publish. No directory or More menu entries are added.
 
 | Page | File | Directory now | Show? |
 |---|---|---|---|
@@ -47,14 +47,16 @@ These builds reuse Classic templates, scripts, styles and shared root assets wit
 | G. Predictions | predictions.html | No | |
 | H. Prediction rules | prediction-rules.html | No | |
 | I. Vegas odds | vegasodds.html | No | |
-| J. Admin Elo | admin-elo.html | No, operator build only | No |
+| J. Admin Elo | admin-elo.html | No, direct URL only | No |
 | K. Muted messages | muted.html | No, operator build only | No |
 
-## Operator review
+Admin Elo ships at /v3/admin-elo.html without a password gate added by V3. Anyone with the URL can open it unless the server restricts access. Verify search, replay windows, ledger navigation and pool paging after publishing.
 
-Run `node apps/web/direct-pages.mjs /srv/noname-operator-review` from the checkout with web dependencies installed. Use a new private output path. The script creates both pages and their operator-assets subdirectory. Keep the folder outside the document root. Do not copy it into the public build.
+## Muted messages review
 
-Before enabling either route, match its Classic access rules on the exact V3 path, its operator assets and its data endpoints. Verify denied anonymous requests and successful authorized access separately. Confirm search, replay windows, ledger navigation, pool paging and moderator access with an operator. Keep the Classic URLs in service. Unlisted and noindex are not access controls.
+Run `node apps/web/direct-pages.mjs /srv/noname-operator-review` from the checkout with web dependencies installed. Use a new private output path. The script creates only the muted messages page and its operator-assets subdirectory. Keep the folder outside the document root. Do not copy it into the public build.
+
+Before enabling the moderator route, match its Classic access rules on the exact V3 path, its operator assets and its data endpoints. Verify denied anonymous requests and successful authorized access separately. Confirm moderator access with an operator. Keep the Classic URLs in service. Unlisted and noindex are not access controls.
 
 ## Other checks before cutover
 

@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
 const web = fileURLToPath(new URL(".", import.meta.url));
 const root = resolve(web, "../..");
 const pages = ["map-vision-compare", "mvp-comparison", "pickup-live", "pickup-replay",
-  "replay-v2", "prediction-rules", "predictions", "vegasodds", "ping"];
-const operators = ["admin-elo", "muted"];
+  "replay-v2", "prediction-rules", "predictions", "vegasodds", "ping", "admin-elo"];
+const operators = ["muted"];
 
 // Production uses a sparse checkout. Read only the named templates from HEAD
 // when they are absent, without expanding the checkout or editing Classic.
@@ -37,6 +37,10 @@ function render(name, asset) {
     .replace(/<([ad][a-z]*) class="nn-logo"[^>]*>[\s\S]*?<\/\1>/, brand)
     .replace('<a href="/">NN // TFC</a>', brand)
     .replace(/<body\b([^>]*)>/i, '<body data-nn="' + name + '"$1>');
+  if (name === "admin-elo") {
+    page = page.replace("Private research preview", "Elo research")
+      .replace("Private NoName TFC admin Elo view.", "NoName TFC Elo replay and pool history.");
+  }
   if (name === "ping") page = page.replace("<header>", '<body data-nn="ping"><header>');
   if (!page.includes('class="nn-direct-brand"')) page = page.replace(/<body[^>]*>/, "$&" + home);
 
