@@ -146,7 +146,7 @@ function renderEngineerBuildings(rows: Building[]) {
       ${
         hasSentry
           ? `<table class="match-buildings-table">
-        <caption>Building uptime across recorded rounds</caption>
+        <caption>Building uptime</caption>
         <thead><tr><th scope="col">Sentry gun</th><th scope="col">Kills</th><th scope="col">Uptime</th></tr></thead>
         <tbody>${levels.map((level) => `<tr><th scope="row">${level === "unknown" ? "Unknown level" : `Level ${level}`}</th><td>${kills(total(level, "kills"))}</td><td>${uptime(total(level, "seconds"))}</td></tr>`).join("")}</tbody>
         <tfoot><tr><th scope="row">Total SG</th><td>${kills(sum("kills"))}</td><td>${uptime(sum("seconds"))}</td></tr></tfoot>

@@ -102,7 +102,7 @@ function createDashboard({
         const weapons=p.roundWeapons.filter(w=>Number(w.round_num)===selectedRound).slice().sort((a,b)=>Number(b.kills)-Number(a.kills));
         // Only show shares when event counts reconcile with authoritative round kills.
         const weaponComplete=metrics.kills!==null&&(metrics.kills===0?weapons.length===0:weapons.length>0&&sum(weapons,"kills")===metrics.kills&&weapons.every(w=>typeof w.weapon==="string"&&w.weapon.trim()));
-        return {...p,fullPlayer:p,metrics,rounds:rows,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
+        return {...p,metrics,rounds:rows,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
       });
       const totals=Object.fromEntries([...fields.map(([key])=>key),"damage_taken"].map(key=>[key,sum(players.map(p=>p.metrics),key)]));
       totals.kd=divide(totals.kills,totals.deaths);
@@ -123,9 +123,14 @@ function createDashboard({
     }).join(""):empty("No weapon records");
   }
 
+  function roundClasses(p) {
+    const classes=String(p.stats.main_class||"").split(",").map(name=>name.trim()).filter(Boolean);
+    return "<h3>Classes played</h3>"+(classes.map(name=>`<div class="analytics-detail-line"><span>${classIcon(name)}${esc(classLabel(name))}</span></div>`).join("")||empty("No class records for this round"));
+  }
+
   function playerDetails(p) {
     const extras=["conced_kills","team_kills","sentry_kills","enemy_damage","team_damage","conc_jumps","flag_captures","flag_touches","initial_touches"];
-    return `<div class="analytics-player-detail"><div class="analytics-detail-grid"><section><h3>Class playtime</h3>${p.classes.length?p.classes.map(c=>`<div class="analytics-detail-line"><span>${classIcon(c.class_name)}${esc(classLabel(c.class_name))}</span><b>${clock(num(c.seconds))}</b></div>`).join(""):empty(p.roundOnly?"Class playtime is only available for the full match":"No class records")}</section><section><h3>Recorded weapon kills</h3>${p.weapons.length?p.weapons.map(w=>`<div class="analytics-detail-line"><span>${weaponIcon(w.weapon)}${esc(weaponLabel(w.weapon))}</span><b>${format(num(w.kills))}</b></div>`).join(""):empty(p.roundOnly?p.weaponComplete?"No enemy weapon kills in this round":"Complete weapon kill events are unavailable for this round":"No weapon records")}</section></div>
+    return `<div class="analytics-player-detail"><div class="analytics-detail-grid"><section>${stackRounds&&p.roundOnly?roundClasses(p):`<h3>Class playtime</h3>${p.classes.length?p.classes.map(c=>`<div class="analytics-detail-line"><span>${classIcon(c.class_name)}${esc(classLabel(c.class_name))}</span><b>${clock(num(c.seconds))}</b></div>`).join(""):empty(p.roundOnly?"Class playtime is only available for the full match":"No class records")}`}</section><section><h3>Recorded weapon kills</h3>${p.weapons.length?p.weapons.map(w=>`<div class="analytics-detail-line"><span>${weaponIcon(w.weapon)}${esc(weaponLabel(w.weapon))}</span><b>${format(num(w.kills))}</b></div>`).join(""):empty(p.roundOnly?p.weaponComplete?"No enemy weapon kills in this round":"Complete weapon kill events are unavailable for this round":"No weapon records")}</section></div>
       ${renderEngineerBuildings(p.buildings)}
       <div class="analytics-table-scroll" tabindex="0" role="region" aria-label="Player round details"><table class="analytics-detail-table"><caption>Round performance · deaths = enemy / team / suicide</caption><thead><tr><th>Round / role</th><th>K</th><th>Deaths E/T/S</th><th>K/D</th><th>CK</th><th>TK</th><th>SG</th><th>Enemy DMG</th><th>Team DMG</th><th>CJ</th><th>Caps</th><th>Touch</th><th>Initial</th><th>Flag time</th><th>Taken E/T/Self</th><th>Objectives</th><th>Toss %</th></tr></thead><tbody>${p.rounds.map(r=>`<tr><th>R${format(r.round_num)} · ${esc(r.role||"—")}</th><td>${format(num(r.kills))}</td><td>${[r.deaths_by_enemy,r.deaths_by_team,r.suicides].map(v=>format(num(v))).join(" / ")}</td><td>${format(roundKd(r),2)}</td>${extras.map(k=>`<td>${format(num(r[k]))}</td>`).join("")}<td>${clock(num(r.flag_time_seconds))}</td><td>${[r.damage_taken_enemy,r.damage_taken_team,r.self_damage].map(v=>format(num(v))).join(" / ")}</td><td>${format(num(r.objectives))}</td><td>${format(num(r.toss_percent),1)}</td></tr>`).join("")||'<tr><td colspan="17">No round records</td></tr>'}</tbody></table></div><p class="analytics-note">Damage taken: ${format(p.metrics.damage_taken)} · Initial touches: ${format(p.metrics.initial_touches)}${playerRating ? "" : ` · Full-match rating change: ${p.player.hidden?"Private":p.player.delta==null?"—":deltaText(p.player.delta)}`}</p></div>`;
   }
@@ -334,9 +339,9 @@ function createDashboard({
       function row(p) {
         const name=p.player.name||p.player.display_name||"Player";
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
-        return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Full match details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span title="Match MVP">★</span>':""} ${playerRating?.(p.player)??""}</th>
+        return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Round ${view.selectedRound} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span title="Match MVP">★</span>':""} ${playerRating?.(p.player)??""}</th>
           <td>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>${cells(p.metrics)}</tr>
-          <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>Full match · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${playerDetails(p.fullPlayer)}</td></tr>`;
+          <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>Round ${view.selectedRound} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${playerDetails(p)}</td></tr>`;
       }
       return `<section class="report-round"><h2>Round ${view.selectedRound}</h2>
         <div class="round-scroll" tabindex="0" role="region" aria-label="Round ${view.selectedRound} player statistics">
