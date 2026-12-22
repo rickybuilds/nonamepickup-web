@@ -104,7 +104,14 @@ async function streamRequestToFile(request, destination, metadata, maxUploadByte
     if (!failure) output.end();
   });
 
-  await Promise.race([once(output, "finish"), failurePromise]);
+  // A rejected upload can race the asynchronous file open. Wait for close
+  // before handing the path back to the caller for cleanup or renaming.
+  const closed = new Promise(resolve => output.once("close", resolve));
+  try {
+    await Promise.race([once(output, "finish"), failurePromise]);
+  } finally {
+    await closed;
+  }
   complete = true;
   if (failure) throw failure;
   const sha256 = hash.digest("hex");
