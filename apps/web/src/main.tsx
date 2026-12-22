@@ -363,7 +363,7 @@ createRoot(root).render(
     {page !== "wrapped.html" && page !== "live.html" && page !== "speedrun-replay.html" &&
       <QueueNotice />}
     {(publicSeason || (review && wrappedEnabled)) &&
-      !watching && !speedruns && !defense && !["wrapped.html","match.html"].includes(page || "") &&
+      !watching && speedruns !== "replay" && !defense && !["wrapped.html","match.html"].includes(page || "") &&
       <Support floating />}
     <RouteBoundary>
     <Suspense fallback={createPortal(<p className={s.wrap} role="status">Loading NoName…</p>, document.body)}>

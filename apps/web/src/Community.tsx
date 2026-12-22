@@ -368,7 +368,6 @@ export const directoryGroups = [
       ["Compare players", "compare.html"],
       ["Defense IQ", "defense-iq.html"],
       ["MVP breakdown", "mvp-breakdown.html"],
-      ["MVP comparison", "/mvp-comparison.html"],
     ],
   },
   {
@@ -387,7 +386,6 @@ export const directoryGroups = [
       ["Analytics", "analytics.html"],
       ["Speedrun maps", "speedrun-maps.html"],
       ["Watch live", "live.html"],
-      ["Server latency", "/ping.html"],
     ],
   },
 ];
