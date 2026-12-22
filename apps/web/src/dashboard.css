@@ -763,3 +763,39 @@
 .round-board .round-player:has(.analytics-mvp-badge) [data-round-detail] {
   color: #ffda80;
 }
+
+.round-weapon {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 3ch minmax(50px, 1.2fr) 6ch;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.round-weapon > b {
+  text-align: right;
+}
+
+.round-weapon-track {
+  background: #283545;
+  height: 6px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.round-weapon-track > span {
+  display: block;
+  height: 100%;
+  background: var(--side);
+}
+
+@media (max-width: 960px) {
+  .round-board .analytics-player-detail {
+    max-width: 90vw;
+  }
+
+  .round-board .analytics-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
