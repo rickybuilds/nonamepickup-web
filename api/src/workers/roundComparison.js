@@ -28,6 +28,7 @@ function compare(db, map) {
       GROUP BY e.match_id,e.round_num,e.attacker_key
     )
     SELECT r.*,m.created_at,p.class,p.class_seconds,k.flag_carrier_kills,
+           CAST(coalesce(pk.discord_id,sid.discord_id) AS TEXT) AS profile_id,
            coalesce(pk.discord_id,sid.discord_id,nullif(r.player_key,''),r.steam_id) AS account,
            coalesce(nullif(a.display_name,''),r.display_name) AS player_name,
            CASE r.team_name WHEN rr.offense_team THEN 'Offense' WHEN rr.defense_team THEN 'Defense' END AS side
@@ -60,6 +61,7 @@ function compare(db, map) {
   }
 
   const result = [];
+  const profiles = new Map();
   const identities = new Map();
   for (const group of groups.values()) {
     const scores = buildNnMvp({ playerStats: group, roundPlayerStats: group,
@@ -86,14 +88,26 @@ function compare(db, map) {
       }
       i = end;
     }
+    // Only use linked accounts for profile rows. The public leaderboard
+    // keeps its existing map-local identifiers.
+    for (const r of rounds) {
+      const row = group[Number(scores.players[r.rank - 1].player_key)];
+      if (!row.profile_id) continue;
+      if (!profiles.has(row.profile_id)) profiles.set(row.profile_id, []);
+      profiles.get(row.profile_id).push({
+        match: r.match, round: r.round, side: row.side, class: row.class,
+        rating: r.rating, rank: r.rank, total: rounds.length
+      });
+    }
     result.push({ side: group[0].side, class: group[0].class, rounds });
   }
-  return result;
+  for (const [id, records] of profiles) profiles.set(id, JSON.stringify(records));
+  return { body: JSON.stringify(result), profiles };
 }
 
 const db = new Database(workerData.path, { readonly: true, fileMustExist: true, timeout: 1000 });
 try {
-  parentPort.postMessage(JSON.stringify(compare(db, workerData.map)));
+  parentPort.postMessage(compare(db, workerData.map));
 } finally {
   db.close();
 }
