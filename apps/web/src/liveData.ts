@@ -52,7 +52,14 @@ export function sessions(states: Live[], matches: Match[]) {
       state,
       id,
       map: state.map || match?.map_name || "Pickup",
-      key: state.serverKey || id || "snapshot-" + index,
+      // Keep server bookmarks working during a feed gap without merging distinct games.
+      key: state.serverKey || (
+        match?.serverKey &&
+        !snapshots.some((s) => s.serverKey === match.serverKey) &&
+        matches.filter((m) => m.serverKey === match.serverKey).length === 1
+          ? match.serverKey
+          : id || "snapshot-" + index
+      ),
       scores: score(state, match),
       blue: side(state, "blue", match),
       red: side(state, "red", match),

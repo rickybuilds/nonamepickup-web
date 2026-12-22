@@ -298,7 +298,7 @@ function Player({
   const musicButton = useRef<HTMLButtonElement>(null);
   const music = useRef<ReturnType<typeof soundtrack> | null>(null);
   useEffect(() => {
-    const player = soundtrack(musicButton.current!, "wrapped");
+    const player = soundtrack(musicButton.current!);
     music.current = player;
     return () => player.destroy();
   }, []);

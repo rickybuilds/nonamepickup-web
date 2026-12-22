@@ -263,7 +263,7 @@ function createDashboard({
     compareLink.href=classicSite+"/map-vision-compare.html?a="+encodeURIComponent(matchId);
     compareLink.textContent="Compare matches (prototype)";
     host.before(compareLink);
-    const music = prepareVision?.(host, compareLink, scroll);
+    prepareVision?.(host, compareLink, scroll);
     const pace=flagPaceRounds(data),round=pace.rounds.find(r=>r.id===Number(roundFilter));
     const scoreboard=round?{
       duration:round.duration,
@@ -285,7 +285,7 @@ function createDashboard({
         };
       })
     }:null;
-    return window.nnRoundPlayback.mount(host,{matchId,round:Number(roundFilter),updateUrl:false,scoreboard,music,expanded:!!prepareVision});
+    return window.nnRoundPlayback.mount(host,{matchId,round:Number(roundFilter),updateUrl:false,scoreboard,expanded:!!prepareVision});
   }
 
   function mount(root,match) {

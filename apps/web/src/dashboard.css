@@ -477,10 +477,6 @@
     font-size: var(--text-caption);
     min-height: 40px;
   }
-  #match-analytics .vision-controls button[aria-label$="music"] {
-    min-width: 42px;
-    min-height: 42px;
-  }
   #match-analytics :is(#zoom-in, #zoom-out) {
     min-width: 32px;
     font-size: var(--text-lead);

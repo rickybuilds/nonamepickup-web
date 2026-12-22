@@ -12,8 +12,8 @@ Royalty Free Music by <a href="https://www.free-stock-music.com">free-stock-musi
 
 // A single streaming element keeps the playlist position through pauses and seeks.
 // Web Audio sets the level even on phones that ignore HTMLMediaElement.volume.
-export function soundtrack(button: HTMLButtonElement, scope: "wrapped" | "replay") {
-  const key = "nn-music-muted-" + scope;
+export function soundtrack(button: HTMLButtonElement) {
+  const key = "nn-music-muted-wrapped";
   const audio = new Audio();
   const events = new AbortController();
   const { signal } = events;

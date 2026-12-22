@@ -2,6 +2,14 @@
 
 Compared the public root and /v3/ from the same browser at 1366×850 and 375×812 CSS pixels. These are route and rendered-content spot checks. They do not certify every control, chart, nested scroll area or physical device. The live pages were read before these changes. No release or notification actions were performed.
 
+## Authenticated follow-up · December 21, 2026
+
+- Live review from the signed-in browser at 10:26 PM Eastern showed 20 community slides at 1366 and 375 pixels. 2,770 unique completed pickups from 48U9VG to HF2U5V matched the public archive, including 1,197 red wins, 1,185 blue wins and 388 ties. All 18 community match preview IDs resolved. Both 30-slide personal recaps matched their roster records and first/last games. Repeat after the final annual cutoff and check missing imports on the server.
+- Removed music from the recording viewer and embedded Map Vision. Wrapped keeps its playlist and preference. Verified playback controls without audio at desktop and mobile widths. Background tabs pause by design. The local preview also reset during extended browser runs, so continuous end-to-end playback remains open. Isolated frame clock checks reached 958021 and 957964 ms at all four speeds. JSON, CSV and WebM exports produced local files.
+- Simulated two simultaneous same-map sessions, feed loss, reconnection and ambiguity. Server links now retain a unique archive server key when the live snapshot drops. A physical network interruption and multiple real servers remain unverified.
+- Exercised the separate season delivery module with a memory-only SQLite database, fake Discord members and no network. Repeated consent, overlapping workers, opt-out, closed inbox, uncertain send and reinitialization yielded at most one simulated attempt per recipient. This does not verify the deployed bot configuration.
+- Local SQLite backup and restore checks passed for elo.db and registry.db. **Exclude the November 28 local game-details.db from recovery.** Its restored copy failed quick_check on detail_events. Page 3074357 references page 3308994 beyond the logical page count of 3293675. Verify a fresh consistent backup from the actual host before cutover. Live database health remains unknown.
+
 ## Four-pass follow-up · December 21, 2026
 
 Baseline 135dcb0 on feature/v3-wrapped. Public Classic and /v3/ were compared before publishing any changes. Browser checks used desktop widths (1280 or 1366) and 375 × 812 CSS pixels. This is a sampled comparison of the 20 shared routes, with the mobile pass repeated after confirming the width of each tab. It does not cover every device or input combination.
