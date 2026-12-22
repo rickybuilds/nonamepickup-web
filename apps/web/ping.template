@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vultr Ping | NoName TFC</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(94%,860px);font:15px "Segoe UI",sans-serif;color:#182239;background:#f7f9fc}
+header,section,nav,footer,article{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:10px 0;border-bottom:1px solid #dae1eb;font-size:18px;font-weight:650}
+header div{display:flex;align-items:center;gap:9px}
+#status{font:600 14px "Segoe UI";color:#087758}#status:before{content:"";display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:8px}
+section{margin:14px 0}h1{font-size:clamp(24px,3vw,30px);letter-spacing:-.045em;margin:0 0 2px}
+code,footer,small{color:#56657b;font-size:14px}
+button{font:600 14px "Segoe UI";cursor:pointer;background:none;color:#52627a;border:0;border-radius:6px;padding:7px 14px}
+button:hover{background:#edf2fc}button[aria-pressed=true]{background:#e5edff;color:#184bc7}
+#save{border:1px solid #cdd6e4;background:white;color:#26364f;padding:10px 16px}
+main{background:white;border:1px solid #dce3ee;border-radius:16px;padding:14px 18px;box-shadow:0 4px 15px #23345b06}
+article{justify-content:flex-start;align-items:baseline;gap:6px}strong{font-size:36px;line-height:1.1;font-weight:600;letter-spacing:-.05em}article span{color:#596981;font-size:16px}
+canvas{display:block;width:100%;height:clamp(120px,21vh,190px);margin:8px 0}
+aside{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #e2e7ef;padding-top:9px}
+b{display:block;font-size:17px;font-weight:600;margin-top:1px}footer{margin:9px 3px;flex-wrap:wrap}
+@media(max-width:620px){body{width:92%}main{padding:12px}nav{align-items:start;flex-direction:column}aside{grid-template-columns:1fr 1fr;gap:9px}button{padding:7px 11px}}
+body{background:#030711;color:#e5e7eb}
+header,aside{border-color:#223249}
+main,#save{background:#0b1220;border-color:#253956;color:#e5e7eb}
+code,footer,small,button,article span,p{color:#a7b8ce}
+button:hover,button[aria-pressed=true]{background:#173458;color:#8ac6ff}
+#status{color:#56e2b0}
+a{color:#4da6ff;text-decoration:none;font-weight:800}
+p{line-height:1.45;font-size:13px;margin:8px 0}
+#feedback:empty{display:none}
+@media(min-width:621px) and (max-height:700px){
+ nav>div:first-child{display:flex;align-items:center;gap:12px}
+ header{padding:6px 0}
+ section{margin:9px 0}
+ main{padding:10px 16px}
+}
+section,.actions{flex-wrap:wrap}
+.actions{display:flex;gap:8px}
+#share{background:#4da6ff;color:#030711;padding:10px 16px}
+button:disabled{opacity:.55;cursor:default}
+textarea{width:100%;background:#101d30;color:inherit;padding:12px;border:1px solid #4da6ff}
+#feedback{color:#8ac6ff}
+@media(min-width:760px){aside{grid-template-columns:repeat(6,1fr)}}
+@media(min-width:621px) and (max-width:759px){aside{grid-template-columns:repeat(3,1fr);gap:9px}}
+form,.boardHead{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+input{background:#0b1220;color:inherit;border:1px solid #354a68;border-radius:6px;padding:8px 10px;font:inherit;width:160px}
+#publish{background:#4da6ff;color:#030711}
+#progress{font-size:13px;color:#8ac6ff}
+.boardHead{justify-content:space-between;margin-top:18px}
+h2{font-size:18px;margin:0}
+.results{overflow:auto;border:1px solid #223249;border-radius:10px;max-height:365px}
+table{border-collapse:collapse;width:100%;background:#0b1220;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #223249}
+th{color:#a7b8ce;background:#101d30;position:sticky;top:0}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-weight:600;unicode-bidi:plaintext}
+td.fastest{color:#56e2b0}
+button:disabled{cursor:default}
+#cities{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px}
+#cities button{padding:7px 2px;font-size:clamp(12px,2vw,14px);border:1px solid #253956}
+#cities span{display:inline-block;margin-left:8px;font-variant-numeric:tabular-nums}
+#cities [aria-pressed=true]{border-color:#4da6ff}
+@media(max-width:570px){#cities{grid-template-columns:repeat(2,1fr)}#cities span{display:block;margin:3px 0 0}}
+</style>
+<header><div><a href="/">NN // TFC</a></div><span id="status">Connecting</span></header>
+<section><div><h1>Vultr ping</h1><code id="host">fl-us-ping.vultr.com</code></div><div class="actions"><button id="save" disabled>↓ &nbsp; Export CSV</button><button id="share" disabled>Share results</button></div></section>
+<p id="feedback" role="status"></p>
+<textarea hidden readonly rows="4" aria-label="Results to copy"></textarea>
+<form id="player">
+ <label for="nickname">TFC nickname</label>
+ <input id="nickname" maxlength="24" required autocomplete="nickname" placeholder="Your nickname">
+ <button id="publish">Start &amp; publish</button>
+ <button type="button" id="forget" hidden>Stop &amp; forget</button>
+ <span id="progress" role="status"></span>
+</form>
+<p>Publish your nickname and results after 10 attempts per city. This browser remembers you and updates your public row on each visit. Forgetting stops future updates.</p>
+<main><div id="cities" aria-label="Select city"></div><nav><div><small>Best HTTPS latency</small><article><strong id="now">—</strong><span>ms</span></article></div>
+<div id="ranges"><button value="60">1m</button><button value="300">5m</button><button value="3600">1h</button><button value="86400">24h</button></div></nav>
+<canvas aria-label="Latency in milliseconds over time. Red marks indicate missed replies."></canvas>
+<aside></aside></main>
+<footer><span id="count"></span><span>HTTPS · 1s during collection · 2s after</span></footer>
+<div class="boardHead">
+ <h2>Community results</h2>
+ <div><button id="prev" disabled>Previous</button><button id="refresh">Refresh</button><button id="next" disabled>Next</button></div>
+</div>
+<p>City columns show medians. <span id="detail"></span></p><div class="results">
+ <table aria-label="Vultr HTTPS results">
+ <thead><tr><th>Nickname</th><th>Miami</th><th>Mexico City</th><th>São Paulo</th><th>Santiago</th><th>Best</th><th>Jitter</th><th>Replies</th><th>Updated</th></tr></thead>
+ <tbody id="players"></tbody>
+ </table>
+</div>
+<p id="notice" role="status">Loading results…</p>
+<p>Best shows the fastest HTTPS response in the selected range. Median shows a typical response. Jitter measures the average change between consecutive replies.</p>
+<p>Your browser contacts all four cities directly while this tab is visible. HTTPS includes server processing, so CMD ping can be lower. Failed requests can include browser blocks. The local chart clears on reload.</p>
+<script>
+const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d')
+const endpoint='/api/miami-ping',nickname=$('#nickname'),progressLabel=$('#progress')
+const cities=[
+ {id:'mia',name:'Miami',host:'fl-us-ping.vultr.com'},
+ {id:'mex',name:'Mexico City',host:'mex-mx-ping.vultr.com'},
+ {id:'sao',name:'São Paulo',host:'sao-br-ping.vultr.com'},
+ {id:'scl',name:'Santiago',host:'scl-cl-ping.vultr.com'}
+]
+let selected=cities[0],board=[]
+for(const city of cities){
+ city.rows=[]
+ city.button=document.createElement('button')
+ city.button.textContent=city.name
+ city.reading=document.createElement('span')
+ city.button.append(city.reading)
+ city.button.onclick=()=>{selected=city;renderBoard();draw()}
+ $('#cities').append(city.button)
+}
+function renderBoard(){
+ $('#detail').textContent='Best, jitter and replies show '+selected.name+'.'
+ const ms=value=>value==null?'—':value.toFixed(1)+' ms'
+ const body=$('#players')
+ body.replaceChildren()
+ for(const player of board){
+  const row=body.insertRow()
+  row.insertCell().textContent=player.nickname
+  const regions=player.regions||{mia:player}
+  const medians=cities.map(city=>regions[city.id]?.median)
+  const fastest=Math.min(...medians.filter(Number.isFinite))
+  for(const value of medians){
+   const cell=row.insertCell()
+   cell.textContent=ms(value)
+   if(value===fastest)cell.className='fastest'
+  }
+  const result=regions[selected.id]
+  for(const value of [ms(result?.best),ms(result?.jitter),result?result.replies+'/'+result.attempts:'—',new Date(player.updated).toLocaleString()]){
+   row.insertCell().textContent=value
+  }
+ }
+}
+renderBoard()
+let page=0,requestId=0,run=null
+async function loadBoard(target=page){
+ const id=++requestId
+ try{
+  const response=await fetch(endpoint+'?page='+target,{cache:'no-store'})
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(id!==requestId)return
+  page=target
+  board=data.rows
+  renderBoard()
+  $('#prev').disabled=page===0
+  $('#next').disabled=!data.more
+  $('#notice').textContent=data.rows.length?'Page '+(page+1)+' · Latest per browser · Self-reported nicknames':'No public results yet.'
+ }catch{
+  if(id===requestId)$('#notice').textContent='Results unavailable. Try Refresh.'
+ }
+}
+$('#prev').onclick=()=>loadBoard(page-1)
+$('#next').onclick=()=>loadBoard(page+1)
+$('#refresh').onclick=()=>loadBoard()
+loadBoard()
+setInterval(()=>{if(!document.hidden&&page===0)loadBoard()},30000)
+
+const nameSlot='miami.nickname',keySlot='miami.key'
+let key
+try{
+ key=localStorage.getItem(keySlot)
+ nickname.value=localStorage.getItem(nameSlot)||''
+}catch{}
+function startRun(){
+ const name=nickname.value.trim()
+ if(!name||/[\p{Cc}\p{Cf}]/u.test(name)){
+  progressLabel.textContent='Enter a visible nickname.'
+  return
+ }
+ if(!key)key=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
+ try{
+  localStorage.setItem(keySlot,key)
+  localStorage.setItem(nameSlot,name)
+ }catch{
+  document.querySelector("#player + p").textContent='Browser storage unavailable. This run will be public, but your nickname may not be remembered.'
+ }
+ run={nickname:name,key,samples:Object.fromEntries(cities.map(city=>[city.id,[]]))}
+ nickname.value=name
+ nickname.disabled=true
+ $('#publish').disabled=true
+ $('#forget').hidden=false
+ progressLabel.textContent='Collecting 0/10 per city'
+}
+function finishRun(message,label){
+ nickname.disabled=false
+ $('#publish').disabled=false
+ $('#publish').textContent=label
+ progressLabel.textContent=message
+}
+async function sendRun(batch){
+ $('#publish').disabled=true
+ nickname.disabled=true
+ progressLabel.textContent='Saving…'
+ try{
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(batch),signal:AbortSignal.timeout(12000)})
+  if(run!==batch)return
+  if(response.status!==204)throw Error()
+  run=null
+  finishRun('Published · 10/10 per city','Run again')
+  loadBoard(0)
+ }catch{
+  if(run===batch)finishRun('Save failed. Retry to keep these readings.','Retry save')
+ }
+}
+function complete(batch){
+ return batch && cities.every(city=>batch.samples[city.id].length===10)
+}
+function collect(city,value){
+ if(!run||run.samples[city.id].length>=10)return
+ run.samples[city.id].push(value)
+ const counts=cities.map(item=>run.samples[item.id].length)
+ progressLabel.textContent='Collecting '+Math.min(...counts)+'/10 per city'
+ if(complete(run)){
+  if(Object.values(run.samples).flat().some(v=>v!==null))sendRun(run)
+  else{
+   run=null
+   finishRun('No replies. Nothing published.','Run again')
+  }
+ }
+}
+$('#player').onsubmit=e=>{
+ e.preventDefault()
+ if(complete(run)&&nickname.value.trim()===run.nickname)sendRun(run)
+ else startRun()
+}
+$('#forget').onclick=()=>{
+ run=null
+ key=null
+ nickname.value=''
+ try{localStorage.removeItem(nameSlot);localStorage.removeItem(keySlot)}catch{}
+ $('#forget').hidden=true
+ finishRun('Automatic updates stopped.','Start & publish')
+}
+if(key&&nickname.value)startRun()
+let summary=""
+let view=[],seconds=60
+function draw(){
+ const {rows,online}=selected
+ $('#host').textContent=selected.host
+ for(const city of cities){
+  city.button.setAttribute('aria-pressed',city===selected)
+  const latest=city.rows.at(-1)?.[1]
+  city.reading.textContent=!city.online?'…':latest==null?'No reply':latest.toFixed(1)+' ms'
+ }
+ const end=Date.now(),start=end-seconds*1000
+ view=rows.filter(r=>r[0]>=start)
+ const values=view.map(r=>r[1]).filter(v=>v!==null),n=values.length,last=rows.at(-1)
+ const live=online&&last&&end-last[0]<7000
+ $('#status').textContent=!live?'Connecting':last[1]==null?'No reply':'Live'
+ $('#status').style.color=live&&last[1]!=null?'':'#ff8585'
+ values.sort((a,b)=>a-b)
+ const mid=Math.floor(n/2)
+ const median=n?(values[mid]+values[Math.floor((n-1)/2)])/2:null
+ let changes=0,total=0
+ for(let i=1;i<view.length;i++){
+  const [t,v]=view[i], [prevTime,prev]=view[i-1]
+  if(v!==null&&prev!==null&&t-prevTime<6000){
+   total+=Math.abs(v-prev)
+   changes++
+  }
+ }
+ const ms=v=>v==null?'—':v.toFixed(1)+' ms'
+ $('#now').textContent=n?values[0].toFixed(1):'—'
+ $('#count').textContent=n+' of '+view.length+' replies'
+ $('#save').disabled=!cities.some(city=>city.rows.at(-1)?.[0]>=start)
+ const peak=values.at(-1)??0
+ const stats={
+  Latest:ms(view.at(-1)?.[1]),
+  Median:ms(median),
+  Jitter:ms(changes?total/changes:null),
+  Average:ms(n?values.reduce((a,b)=>a+b,0)/n:null),
+  Maximum:ms(values.at(-1)),
+  Failed:view.length?((1-n/view.length)*100).toFixed(1)+'%':'—'
+ }
+ $('aside').innerHTML=Object.entries(stats).map(([key,val])=>'<div><small>'+key+'</small><b>'+val+'</b></div>').join('')
+ const range=$('#ranges button[value="'+seconds+'"]').textContent
+ const reports=cities.map(city=>{
+  const samples=city.rows.filter(r=>r[0]>=start)
+  const valid=samples.map(r=>r[1]).filter(Number.isFinite).sort((a,b)=>a-b)
+  const mid=Math.floor(valid.length/2)
+  const typical=valid.length?(valid[mid]+valid[Math.floor((valid.length-1)/2)])/2:null
+  return city.name+' · Best '+ms(valid[0])+' · Median '+ms(typical)+' · '+valid.length+'/'+samples.length+' replies'
+ })
+ $('#share').disabled=!cities.some(city=>city.rows.some(r=>r[0]>=start&&r[1]!=null))
+ summary=['NoName TFC · Vultr HTTPS ('+range+')',...reports,
+  selected.name+' jitter '+stats.Jitter,
+  'https://nonamepickup.servehalflife.com/ping.html'].join('\n')
+ for(const b of document.querySelectorAll('#ranges button'))b.setAttribute('aria-pressed',+b.value===seconds)
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio
+ canvas.width=w*d;canvas.height=h*d;c.scale(d,d)
+ const l=38,r=w-10,b=h-28,top=12,max=Math.max(12,Math.ceil(peak*1.12/4)*4)
+ const x=t=>l+(t-start)/(end-start)*(r-l),y=v=>b-v/max*(b-top)
+ c.font='12px Segoe UI';c.fillStyle='#a7b8ce';c.textAlign='right'
+ for(let i=0;i<=4;i++){
+ const v=max*i/4;c.fillText(v,l-10,y(v)+4);c.fillStyle='#223249';c.fillRect(l,y(v),r-l,1);c.fillStyle='#a7b8ce'
+ }
+ const ticks=w<450?2:5
+ for(let i=0;i<=ticks;i++){
+ const t=start+i*(end-start)/ticks;c.textAlign=i===0?'left':i===ticks?'right':'center'
+ c.fillText(i===ticks?'Now':new Date(t).toTimeString().slice(0,seconds<3600?8:5),x(t),h-4)
+ }
+ const g=c.createLinearGradient(0,top,0,b);g.addColorStop(0,'#296aff38');g.addColorStop(1,'#296aff03')
+ let prev
+ for(const [t,v] of view){
+ if(v===null){c.fillStyle='#dc493e';c.fillRect(x(t),b-12,2,12);prev=null;continue}
+ const X=x(t),Y=y(v)
+ if(prev&&t-prev[0]<6000){
+ c.beginPath();c.moveTo(prev[1],prev[2]);c.lineTo(X,Y);c.strokeStyle='#4da6ff';c.lineWidth=seconds>300?1:2;c.stroke()
+ c.lineTo(X,b);c.lineTo(prev[1],b);c.fillStyle=g;c.fill()
+ }
+ if(!prev||t===last[0]||t-prev[0]>=6000){c.fillStyle='#4da6ff';c.beginPath();c.arc(X,Y,t===last[0]?4:2,0,7);c.fill()}
+ prev=[t,X,Y]
+ }
+}
+$('#share').onclick=async()=>{
+ const text=summary,box=$('textarea'),feedback=$('#feedback')
+ box.hidden=true
+ feedback.textContent=''
+ if(navigator.share){
+  try{await navigator.share({text});return}
+  catch(error){if(error.name==='AbortError')return}
+ }
+ try{
+  await navigator.clipboard.writeText(text)
+  feedback.textContent='Results copied. Paste them into chat.'
+ }catch{
+  box.value=text
+  box.hidden=false
+  box.select()
+  feedback.textContent='Copy the selected results to share them.'
+ }
+}
+$('#ranges').onclick=e=>{if(e.target.value){seconds=+e.target.value;draw()}}
+$('#save').onclick=()=>{
+ const a=document.createElement('a')
+ const cutoff=Date.now()-seconds*1000
+ const lines=cities.flatMap(city=>city.rows.filter(([t])=>t>=cutoff).map(([t,v])=>
+  [new Date(t).toISOString(),city.name,v??'',v===null?'miss':'reply'].join(',')))
+ a.href=URL.createObjectURL(new Blob(['utc,city,https_ms,result\n'+lines.join('\n')],{type:'text/csv'}))
+ a.download='vultr-ping.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+
+// HEAD avoids transferring a file. Cross-origin opaque responses expose
+// completion only, so a reply cannot establish the HTTP status code.
+async function measureHead(city){
+ const url='https://'+city.host+'/favicon.ico?probe='+Date.now()
+ const controller=new AbortController()
+ const timeout=setTimeout(()=>controller.abort(),4000)
+ const start=performance.now()
+ try{
+  await fetch(url,{
+   method:'HEAD',mode:'no-cors',cache:'no-store',credentials:'omit',
+   referrerPolicy:'no-referrer',signal:controller.signal
+  })
+  const elapsed=performance.now()-start
+  // Prefer network timing to avoid main-thread scheduling delays.
+  const timing=performance.getEntriesByName(url,'resource').at(-1)
+  const duration=timing?.duration>0?timing.duration:elapsed
+  return Math.round(duration*10)/10
+ }catch{
+  return null
+ }finally{
+  clearTimeout(timeout)
+ }
+}
+
+function measureImage(city){
+ return new Promise(resolve=>{
+  const icon=new Image()
+  const url='https://'+city.host+'/favicon.ico?image='+Date.now()
+  icon.referrerPolicy='no-referrer'
+  const timeout=setTimeout(()=>finish(null),4000)
+  function finish(value){
+   clearTimeout(timeout)
+   icon.onload=icon.onerror=null
+   if(value===null) icon.removeAttribute('src')
+   resolve(value)
+  }
+  icon.onerror=()=>finish(null)
+  icon.onload=()=>{
+   const elapsed=performance.now()-start
+   const entry=performance.getEntriesByName(url,'resource').at(-1)
+   finish(Math.round((entry?.duration||elapsed)*10)/10)
+  }
+  const start=performance.now()
+  icon.src=url
+ })
+}
+async function measure(city){
+ if(city.useImage)return measureImage(city)
+ const value=await measureHead(city)
+ if(value!==null)return value
+ // Time the fallback independently so a blocked fetch cannot inflate latency.
+ const fallback=await measureImage(city)
+ if(fallback!==null)city.useImage=true
+ return fallback
+}
+let generation=0
+async function poll(city,id,warmup){
+ const start=performance.now()
+ const value=await measure(city)
+ if(id!==generation)return
+ if(!warmup||value===null){
+  city.rows.push([Date.now(),value])
+  collect(city,value)
+  while(city.rows[0][0]<Date.now()-86400000)city.rows.shift()
+  city.online=true
+  draw()
+ }
+ const interval=run && run.samples[city.id].length<10?1000:2000
+ city.timer=setTimeout(()=>poll(city,id,false),Math.max(0,interval-(performance.now()-start)))
+}
+function resume(){
+ generation++
+ for(const city of cities){
+  clearTimeout(city.timer)
+  city.online=false
+  if(!document.hidden)poll(city,generation,true)
+ }
+ draw()
+}
+document.addEventListener('visibilitychange',resume)
+window.onresize=draw
+resume()
+</script></html>

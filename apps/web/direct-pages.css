@@ -1,0 +1,78 @@
+@font-face {
+  font-family: "NN Sans";
+  src: url("NN_SANS") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NN Display";
+  src: url("NN_DISPLAY") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+body[data-nn] {
+  --nn-orange: #ff9f50;
+  --nn-line: #2b3742;
+  --sel-cyan: var(--nn-orange);
+  --sel-blue: var(--nn-orange);
+  background: #0c1015;
+  color: #f3f6fa;
+  font-family: "NN Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+}
+[data-nn] .site-bg-glow { display: none; }
+[data-nn] :is(.site-header, .nn-direct-top) {
+  background: #0b0f14;
+  border-bottom: 1px solid var(--nn-line);
+}
+[data-nn] .nn-direct-top { padding: 14px 4%; }
+[data-nn] .nn-direct-brand {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  font: 700 24px/1 "NN Display", sans-serif;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+}
+[data-nn] .nn-direct-brand b {
+  font: italic 900 30px/1 Arial, sans-serif;
+  letter-spacing: -4px;
+  color: var(--nn-orange);
+}
+[data-nn] :is(.site-nav a:hover, .site-nav a[aria-current], .sel-kicker, .sel-card-kicker, .sel-hero h1 span) {
+  color: var(--nn-orange);
+}
+[data-nn] :focus-visible { outline: 2px solid var(--nn-orange); outline-offset: 3px; }
+[data-nn] :is(.sel-hero, .sel-card, .elo-pool-panel, .sel-pool-demo, .mva-panel, .muted-shell, .odds-card) {
+  border: 1px solid var(--nn-line);
+  border-radius: 6px;
+  background: #151d26;
+  box-shadow: none;
+}
+[data-nn] .sel-hero {
+  border-top: 2px solid var(--nn-orange);
+  background: linear-gradient(110deg, #1c2732, #10171f);
+  padding: clamp(16px, 3vw, 40px);
+}
+[data-nn]:not(.replay-page) h1 {
+  font: 700 clamp(32px, 4.5vw, 64px)/1 "NN Display", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+[data-nn] :is(.sel-card, .elo-pool-panel, .sel-main) h2 {
+  font: 700 24px/1.1 "NN Display", sans-serif;
+  text-transform: uppercase;
+}
+[data-nn] :is(.sel-private, .sel-hero p, .elo-pool-panel p) { color: #b5c5d6; }
+[data-nn] .sel-private span { background: var(--nn-orange); box-shadow: none; }
+[data-nn="ping"] button[aria-pressed=true] { background: var(--nn-orange); color: #0b0f14; }
+@media (max-width: 760px) {
+  [data-nn] .site-header-inner { flex-wrap: wrap; height: auto; gap: 10px; }
+  [data-nn] .sel-private { font-size: 9px; letter-spacing: .05em; }
+  [data-nn] :is(.elo-admin-layout, .sel-hero) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  [data-nn] .sel-card { overflow-x: auto; }
+  [data-nn] .elo-pool-panel { padding: 14px; }
+}

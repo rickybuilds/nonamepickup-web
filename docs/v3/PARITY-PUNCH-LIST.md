@@ -45,12 +45,7 @@ The read-only local snapshot contained lowercase winners on SJQ6JX (phantom_lg t
 
 ## Routes to preserve
 
-There are 30 tracked top-level Classic HTML files and one extra live latency page. Nine Classic-only pages and ping.html opened at both widths. Keep admin-elo.html restricted and verify with an operator separately.
-
-- Preserve ping.html outside the tracked build. No latency results were published.
-- Preserve map-vision-compare.html, mvp-comparison.html and muted.html with their current access controls.
-- Keep pickup-live.html, pickup-replay.html and replay-v2.html. Bare links need a matchId. Verify saved parameterized links before retiring any viewer.
-- Keep predictions.html, prediction-rules.html and vegasodds.html separate.
+See [the directory review](DIRECTORY-REVIEW.md) for all 30 Classic entry points, latency and Wrapped. Nine direct pages now build alongside the existing V3 pages. Admin Elo and muted messages require a separate private build and authenticated review. Keep existing Classic routes until verified.
 
 ## Release gates still open
 

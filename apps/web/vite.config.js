@@ -1,3 +1,4 @@
+import { directPages } from "./direct-pages.mjs";
 import { defineConfig } from "vite";
 
 const speedPages = [
@@ -30,6 +31,7 @@ const apiFeed = {
 export default defineConfig({
   resolve: { dedupe: ["three"] },
   plugins: [
+    directPages(),
     {
       name: "public-page-previews",
       transformIndexHtml(html) {
