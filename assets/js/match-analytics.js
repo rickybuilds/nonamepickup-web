@@ -336,14 +336,14 @@ function createDashboard({
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
         return `<tr><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Details for ${attr(name)}">+</button>
           <a href="${url}">${playerLabel(p.player)}</a>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span title="Match MVP">★</span>':""} ${playerRating?.(p.player)??""}</th>
-          <td>${esc(p.stats.main_class||"—")}</td>${cells(p.metrics)}</tr>
+          <td>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>${cells(p.metrics)}</tr>
           <tr hidden><td colspan="${columns}">${playerDetails(p)}</td></tr>`;
       }
       return `<section class="report-round"><h2>Round ${view.selectedRound}</h2>
         <div class="round-scroll" tabindex="0" role="region" aria-label="Round ${view.selectedRound} player statistics">
         <table class="round-board"><thead><tr><th>Player</th><th>Class</th>
           ${fields.map(([,label,title])=>`<th title="${attr(title)}">${label}</th>`).join("")}</tr></thead>
-        ${teams.map(({team,role})=>`<tbody class="${role?role.toLowerCase():team.color}">
+        ${teams.map(({team,role})=>`<tbody class="${team.color}">
           <tr class="side-heading"><th scope="rowgroup" colspan="${columns}">${role?role+" · ":""}${team.label} · Score ${format(team.score)}</th></tr>
           ${team.players.map(row).join("")}
           <tr class="side-total"><th colspan="2">${role||team.label} totals</th>${cells(team.totals)}</tr>

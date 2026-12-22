@@ -87,85 +87,89 @@ export default function MatchReport() {
       : null;
   return (
     <main className="report-main">
-      <div className={s.hero + " report-hero"}>
-        <MapImage name={m.map_name} />
-        <div className="report-width">
-          <MatchTools />
-          <div className={s.head}>
-            <div>
-              <h1>
-                <a href={arena(m.map_name)}>{m.map_name || "Unknown map"} ↗</a>
-              </h1>
-              <p>
-                #{m.id} · {when(m.created_at)} · {m.status.replaceAll("_", " ")}{" "}
-                {duration != null && <> · Duration {clock(duration)}</>}
-              </p>
+      <aside aria-label="Match summary">
+        <div className={s.hero + " report-hero"}>
+          <MapImage name={m.map_name} />
+          <div className="report-width">
+            <MatchTools />
+            <div className={s.head}>
+              <div>
+                <h1>
+                  <a href={arena(m.map_name)}>{m.map_name || "Unknown map"} ↗</a>
+                </h1>
+                <p>
+                  #{m.id} · {when(m.created_at)} · {m.status.replaceAll("_", " ")}{" "}
+                  {duration != null && <> · Duration {clock(duration)}</>}
+                </p>
+              </div>
+              <div className={s.score + " report-score"}>
+                <strong className={s.blue}>{m.score_blue ?? "—"}</strong> /{" "}
+                <strong className={s.red}>{m.score_red ?? "—"}</strong>
+                <small>
+                  {m.status === "completed"
+                    ? m.winner === "TIE"
+                      ? "Tie"
+                      : m.winner
+                        ? m.winner + " wins"
+                        : "Completed"
+                    : m.status.replaceAll("_", " ")}
+                </small>
+              </div>
             </div>
-            <div className={s.score}>
-              <strong className={s.blue}>{m.score_blue ?? "—"}</strong> /{" "}
-              <strong className={s.red}>{m.score_red ?? "—"}</strong>
-              <small>
-                {m.status === "completed"
-                  ? m.winner === "TIE"
-                    ? "Tie"
-                    : m.winner
-                      ? m.winner + " wins"
-                      : "Completed"
-                  : m.status.replaceAll("_", " ")}
-              </small>
+            {m.status === "completed" && (
+              !scoreResult ? (
+                <p>The final score is incomplete in the archive.</p>
+              ) : m.winner && m.winner !== scoreResult ? (
+                <p>The score and recorded result disagree. Standings use the recorded result.</p>
+              ) : null
+            )}
+            <div className={p.links + " report-links"}>
+              {m.status === "in_progress" && (
+                <a href={"live.html?match=" + encodeURIComponent(m.id)}>
+                  Watch live →
+                </a>
+              )}
+              {m.status === "completed" && (
+                <a href={"round-playback.html?match=" + encodeURIComponent(m.id)}>
+                  Round playback →
+                </a>
+              )}
+              {m.status === "completed" && (
+                <a href={"defense-iq.html?match=" + encodeURIComponent(m.id)}>
+                  Defense IQ →
+                </a>
+              )}{" "}
+              <a href={"mvp-breakdown.html?id=" + encodeURIComponent(m.id)}>
+                MVP breakdown →
+              </a>
+              {m.hampalyzer_url && <a href={m.hampalyzer_url}>Hampalyzer ↗</a>}
+              {m.tfcstats_url && <a href={m.tfcstats_url}>TFCStats ↗</a>}
+              {showClassic && (
+                <a href={site + "/match.html?id=" + encodeURIComponent(m.id)}>
+                  Classic report ↗
+                </a>
+              )}
             </div>
-          </div>
-          {m.status === "completed" && (
-            !scoreResult ? (
-              <p>The final score is incomplete in the archive.</p>
-            ) : m.winner && m.winner !== scoreResult ? (
-              <p>The score and recorded result disagree. Standings use the recorded result.</p>
-            ) : null
-          )}
-          <div className={p.links}>
-            {m.status === "in_progress" && (
-              <a href={"live.html?match=" + encodeURIComponent(m.id)}>
-                Watch live →
-              </a>
-            )}
-            {m.status === "completed" && (
-              <a href={"round-playback.html?match=" + encodeURIComponent(m.id)}>
-                Round playback →
-              </a>
-            )}
-            {m.status === "completed" && (
-              <a href={"defense-iq.html?match=" + encodeURIComponent(m.id)}>
-                Defense IQ →
-              </a>
-            )}{" "}
-            <a href={"mvp-breakdown.html?id=" + encodeURIComponent(m.id)}>
-              MVP breakdown →
-            </a>
-            {m.hampalyzer_url && <a href={m.hampalyzer_url}>Hampalyzer ↗</a>}
-            {m.tfcstats_url && <a href={m.tfcstats_url}>TFCStats ↗</a>}
-            {showClassic && (
-              <a href={site + "/match.html?id=" + encodeURIComponent(m.id)}>
-                Classic report ↗
-              </a>
-            )}
           </div>
         </div>
-      </div>
+        <div className="report-width">
+          {m.match_mvps.length > 0 && (
+            <div className={s.award}>
+              <Trophy size={19} />
+              <b>{m.mvp_source === "nn" ? "NoName" : "Hampalyzer"} MVP</b>
+              {m.match_mvps.map((x, i) => (
+                <span key={i}>
+                  {x.mvp_display_name}
+                  {x.display_score != null
+                    ? " · " + x.display_score + " pts"
+                    : ""}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </aside>
       <div className="report-width">
-        {m.match_mvps.length > 0 && (
-          <div className={s.award}>
-            <Trophy size={19} />
-            <b>{m.mvp_source === "nn" ? "NoName" : "Hampalyzer"} MVP</b>
-            {m.match_mvps.map((x, i) => (
-              <span key={i}>
-                {x.mvp_display_name}
-                {x.display_score != null
-                  ? " · " + x.display_score + " pts"
-                  : ""}
-              </span>
-            ))}
-          </div>
-        )}
         <Dashboard game={m} />
       </div>
     </main>
