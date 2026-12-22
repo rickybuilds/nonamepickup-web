@@ -661,6 +661,15 @@
 
 .round-board > tbody.red {
   --side: var(--analytics-red);
+  background: #24171d;
+}
+
+.round-board > tbody.red > :is(.side-heading, .side-total) {
+  background: #352029;
+}
+
+.round-board > tbody.red > tr:has([data-round-detail]):hover {
+  background: #41252d;
 }
 
 .round-board .side-heading {
