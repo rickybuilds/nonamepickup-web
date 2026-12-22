@@ -696,7 +696,7 @@
   color: var(--accent);
 }
 
-.round-board .metric-damage { color: var(--analytics-blue); }
+.round-board .metric-damage { color: var(--side); }
 .round-board .metric-team_damage { color: var(--analytics-red); }
 
 .round-board .analytics-class-icon {
