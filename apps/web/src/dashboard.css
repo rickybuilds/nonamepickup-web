@@ -517,3 +517,19 @@
 #match-analytics .report-elo.loss {
   color: #ff9693;
 }
+
+#match-analytics .analytics-summaries[hidden] {
+  display: none;
+}
+
+.report-round {
+  min-width: 0;
+  margin-block: 24px;
+}
+
+.report-round > h2 {
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid currentColor;
+  font-size: 1.35rem;
+}

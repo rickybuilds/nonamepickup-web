@@ -203,6 +203,7 @@ export function bindings(game: Game, support: () => Set<string> | undefined) {
   };
   return {
     classicSite: site,
+    stackRounds: true,
     prepareVision,
     escapeHtml,
     escapeAttr: escapeHtml,

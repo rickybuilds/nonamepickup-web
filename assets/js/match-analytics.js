@@ -20,7 +20,7 @@ window.matchDashboard = {
 function createDashboard({
   escapeHtml, escapeAttr, weaponName, findStatsForPlayer, roundRowMatchesPlayer,
   playerKeys, matchNormName, rowsForPlayer, renderEngineerBuildings, deltaText,
-  playerLabel, playerRating, pageSupporterBadge, capTeamClass, capTeamLabel, prepareVision, classicSite = ""
+  playerLabel, playerRating, pageSupporterBadge, capTeamClass, capTeamLabel, prepareVision, classicSite = "", stackRounds = false
 }) {
   const num = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
   const sum = (rows,key) => rows.length && rows.every(r=>num(r[key])!==null) ? rows.reduce((n,r)=>n+Number(r[key]),0) : null;
@@ -314,28 +314,49 @@ function createDashboard({
       if(active==="vision"&&!replays.some(r=>String(r.round)===roundFilter))roundFilter=String(replays[0]?.round||1);
       if(active!=="vision"&&roundFilter!=="all"&&!data.roundIds.includes(Number(roundFilter)))roundFilter="all";
     }
+    function stats(view,stacked=false) {
+      if(active==="comparison")return comparison(view,filter);
+      if(active==="weapons")return breakdown(view,"weapon",filter,true);
+      if(active==="damage")return damage(view,filter);
+      const teams=view.teams.filter(t=>filter==="both"||filter===t.color);
+      const players=`<div class="analytics-players ${filter!=="both"?"single-team":""}">${teams.map(playerTeam).join("")}</div>`;
+      const classes=stacked?"":breakdown(view,"class",filter);
+      return players+`<div class="analytics-support">${classes}${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div>`;
+    }
+    function roundSection(id) {
+      const view=roundView(data,id);
+      const teams=view.teams.filter(t=>filter==="both"||filter===t.color);
+      return `<section class="report-round" aria-labelledby="report-round-${id}">
+        <h2 id="report-round-${id}">Round ${id}</h2>
+        <div class="analytics-summaries ${filter!=="both"?"single-team":""}">${teams.map(summary).join("")}</div>
+        ${stats(view,true)}
+      </section>`;
+    }
     function render() {
       playback?.destroy();playback=null;selectVisionRound();
       root.querySelector('[aria-label="Team view"]').hidden=active==="vision";
-      root.querySelector('.analytics-summaries').hidden=active==="vision";
+      const statsTab=["overview","comparison","weapons","damage"].includes(active);
+      const stacked=stackRounds&&statsTab&&roundFilter==="all"&&data.teams.some(t=>t.players.some(p=>p.rounds.length));
+      root.querySelector('.analytics-summaries').hidden=stacked||active==="vision";
       root.querySelectorAll('[data-round-filter]').forEach(button=>{
         const id=button.dataset.roundFilter;
         button.hidden=active==="vision"?!replays.some(r=>String(r.round)===id):id!=="all"&&!data.roundIds.includes(Number(id));
       });
       const viewData=roundView(data,roundFilter);
       root.querySelectorAll("[data-round-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.roundFilter===roundFilter)));
-      root.querySelector(".analytics-summaries").innerHTML=viewData.teams.map(summary).join("");
+      root.querySelector(".analytics-summaries").innerHTML=stacked?"":viewData.teams.map(summary).join("");
       root.querySelectorAll("[data-analytics-tab]").forEach(b=>{const selected=b.dataset.analyticsTab===active;b.setAttribute("aria-selected",String(selected));b.tabIndex=selected?0:-1;});
       root.querySelectorAll("[data-team-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.teamFilter===filter)));
       root.querySelectorAll(".analytics-team-summary").forEach(p=>p.hidden=filter!=="both"&&p.dataset.analyticsTeam!==filter);
       root.querySelector(".analytics-summaries").classList.toggle("single-team",filter!=="both");
       content.setAttribute("aria-labelledby",`analytics-tab-${active}`);
-      if(active==="overview")content.innerHTML=`<div class="analytics-players ${filter!=="both"?"single-team":""}">${viewData.teams.filter(t=>filter==="both"||filter===t.color).map(playerTeam).join("")}</div><div class="analytics-support">${breakdown(viewData,"class",filter)}${breakdown(viewData,"weapon",filter)}${damage(viewData,filter)}${roundPanel(viewData,filter)}</div>`;
-      if(active==="comparison")content.innerHTML=comparison(viewData,filter);
+      if(stacked){
+        content.innerHTML=data.roundIds.map(roundSection).join("");
+        if(active==="overview")content.insertAdjacentHTML("beforeend",
+          `<section class="report-round"><h2>Full match</h2>${breakdown(data,"class",filter,true)}</section>`);
+      }else if(statsTab)content.innerHTML=stats(viewData);
       if(active==="timeline")content.innerHTML=timeline(viewData,filter,timelineState);
       if(active==="pace")content.innerHTML=pace(viewData,filter);
-      if(active==="weapons")content.innerHTML=breakdown(viewData,"weapon",filter,true);
-      if(active==="damage")content.innerHTML=damage(viewData,filter);
       if(active==="downloads"){content.innerHTML=downloads(viewData);renderReplays();}
       if(active==="vision"){
         content.innerHTML='<section class="analytics-panel analytics-wide map-vision-panel"><div data-map-vision-player></div></section>';
