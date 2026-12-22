@@ -72,6 +72,12 @@ export default function MatchReport() {
         )}
       </main>
     );
+  const scoreResult =
+    m.score_blue == null || m.score_red == null
+      ? null
+      : m.score_blue === m.score_red
+        ? "TIE"
+        : m.score_blue > m.score_red ? "BLUE" : "RED";
   const duration =
     m.rounds.length &&
     m.rounds.every(
@@ -109,6 +115,13 @@ export default function MatchReport() {
               </small>
             </div>
           </div>
+          {m.status === "completed" && (
+            !scoreResult ? (
+              <p>The final score is incomplete in the archive.</p>
+            ) : m.winner && m.winner !== scoreResult ? (
+              <p>The score and recorded result disagree. Standings use the recorded result.</p>
+            ) : null
+          )}
           <div className={p.links}>
             {m.status === "in_progress" && (
               <a href={"live.html?match=" + encodeURIComponent(m.id)}>
