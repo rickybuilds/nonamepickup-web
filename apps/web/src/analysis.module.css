@@ -397,6 +397,15 @@
   }
 }
 
+.roundWidth {
+  width: min(2480px, 96%);
+  margin-inline: auto;
+}
+@media (min-width: 1120px) {
+  .roundWidth {
+    width: min(2480px, 97%);
+  }
+}
 .roundLayout {
   display: grid;
   grid-template-columns: clamp(300px, 31%, 350px) minmax(0, 1fr);
@@ -429,7 +438,13 @@
   margin: 0 0 12px;
 }
 .roundDetail .grid {
-  gap: 16px;
+  gap: clamp(16px, 2vw, 40px);
+}
+.roundDetail .grid section:first-child .scroll {
+  max-height: none;
+}
+.roundDetail .grid section:last-child .scroll {
+  max-height: 40rem;
 }
 .roundDetail .grid section {
   min-width: 0;

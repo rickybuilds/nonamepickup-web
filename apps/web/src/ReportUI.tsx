@@ -31,10 +31,11 @@ export function Shell({
   children: ReactNode;
 }) {
   const award = view === "mvp";
+  const width = view === "rounds" ? s.roundWidth : h.wrap;
   return (
     <main className={s.page}>
       <div className={s.hero}>
-        <div className={h.wrap}>
+        <div className={width}>
           <h1>
             {award ? "MVP" : "Pickup"}{" "}
             <em>{award ? "breakdown" : "analytics"}</em>
@@ -53,7 +54,7 @@ export function Shell({
           )}
         </div>
       </div>
-      <div className={h.wrap}>
+      <div className={width}>
         <div className={s.tabs}>
           {Object.entries(views).map(([key, name]) => (
             <a
