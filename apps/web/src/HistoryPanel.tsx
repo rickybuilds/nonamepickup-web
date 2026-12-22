@@ -1,9 +1,68 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { type Game, useData, profile, date, signed, compare } from "./players";
 import { Failure } from "./PlayerUI";
 import { MapImage } from "./Results";
 
 import s from "./players.module.css";
+
+type Rating = {
+  match: string; round: number; side: "Offense" | "Defense"; class: string;
+  rating: string; rank: number; total: number;
+};
+
+// The server scores one cold map at a time. Share each map request across
+// visible rows and queue different maps instead of racing the worker.
+let pending = Promise.resolve();
+function loadRatings(map: string, player: string, signal: AbortSignal) {
+  const request = pending.then(async (): Promise<Rating[]> => {
+    signal.throwIfAborted();
+    const response = await fetch("/api/analytics/rounds?" + new URLSearchParams({ map, player }),
+      { signal, credentials: "omit" });
+    if (response.status === 400) return [];
+    if (!response.ok) throw Error("Ratings unavailable");
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.some(r => !r.match)) throw Error("Invalid ratings");
+    return rows;
+  });
+  pending = request.then(() => {}, () => {});
+  return request;
+}
+
+function HistoryRatings({ game, player }: { game: Game; player: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting),
+      { rootMargin: "100px" });
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+  const { data, isError } = useQuery({
+    queryKey: ["history-ratings", game.map_name, player],
+    queryFn: ({ signal }) => loadRatings(game.map_name, player, signal),
+    enabled: visible,
+    staleTime: 300000,
+    retry: 2,
+    retryDelay: 3000,
+    refetchOnWindowFocus: false,
+  });
+  return (
+    <span className={s.historyRatings} ref={ref}>
+      {(["Offense", "Defense"] as const).map(side => {
+        const ratings = data?.filter(r => r.match === game.id && r.side === side);
+        const info = ratings?.map(r =>
+          "R" + r.round + " · " + r.class + " · #" + r.rank + " of " + r.total).join("\n");
+        return (
+          <span key={side} title={info || (isError ? "Ratings unavailable" : data ? "No qualifying round" : "Loading")}>
+            <small>NN {side}</small>
+            {ratings?.length ? ratings.map(r => r.rating).join(" / ") : data || isError ? "—" : "…"}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
 
 function team(m: Game, id: string) {
   return m.blueTeam.some((p) => p.id === id)
@@ -237,7 +296,7 @@ export function HistoryPanel({
     ]
       .join(" ")
       .toLowerCase()
-      .includes(term.trim().toLowerCase()),
+      .includes(term.trim().replace(/^#/, "").toLowerCase()),
   );
   return (
     <section>
@@ -264,11 +323,11 @@ export function HistoryPanel({
       )}
       {filtered.slice(0, tab === 0 ? 5 : limit).map((m) => (
         <a
-          className={s.row}
+          className={tab === 1 ? s.row + " " + s.historyRow : s.row}
           href={"match.html?id=" + encodeURIComponent(m.id)}
           key={m.id}
         >
-          <small>{date(m.created_at)}</small>
+          <small>{date(m.created_at)}{tab === 1 && <span className={s.matchId}>#{m.id}</span>}</small>
           <b>
             <MapImage name={m.map_name} />
             {m.map_name}
@@ -280,6 +339,7 @@ export function HistoryPanel({
             <span className={s.blue}>{m.score_blue ?? "—"}</span> :{" "}
             <span className={s.red}>{m.score_red ?? "—"}</span>
           </span>
+          {tab === 1 && <HistoryRatings game={m} player={id} />}
           <strong>
             {!hidden && m.after != null ? signed(m.delta) + " Elo" : ""}
           </strong>
