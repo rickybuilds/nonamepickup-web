@@ -664,6 +664,18 @@
   background: #24171d;
 }
 
+#match-analytics .round-board > tbody.red .analytics-player-detail {
+  background: #321e25;
+}
+
+.round-board > tbody.red .round-weapon-track {
+  background: #59343e;
+}
+
+.round-board > tbody.red :is(.round-weapon, .analytics-detail-line) {
+  border-bottom-color: #492d36;
+}
+
 .round-board > tbody.red > :is(.side-heading, .side-total) {
   background: #352029;
 }
