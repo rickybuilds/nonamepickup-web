@@ -3,6 +3,7 @@
 const { parentPort, workerData } = require("node:worker_threads");
 const Database = require("better-sqlite3");
 const { buildNnMvp, NEW_FORMULA_VERSION } = require("../lib/nnMvp");
+const { rankOffense } = require("../lib/offenseRoundRatings");
 
 function compare(db, map) {
   const rows = db.prepare(`
@@ -63,6 +64,7 @@ function compare(db, map) {
   const result = [];
   const profiles = new Map();
   const identities = new Map();
+  const profileIds = new Map();
   for (const group of groups.values()) {
     const scores = buildNnMvp({ playerStats: group, roundPlayerStats: group,
       flagCarrierKills: group, formulaVersion: NEW_FORMULA_VERSION });
@@ -72,11 +74,20 @@ function compare(db, map) {
       if (!identities.has(row.identity)) identities.set(row.identity, identities.size);
       const split = Object.entries(JSON.parse(row.class_seconds))
         .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0));
-      return { id: identities.get(row.identity), name: row.player_name || "Unknown",
+      const round = { id: identities.get(row.identity), name: row.player_name || "Unknown",
         classTimes: split.length > 1 ? split : undefined,
         match: String(row.match_id), round: row.round_num, date: row.created_at,
         rank: player.rank, nn: player.final_score, ...player.raw };
+      if (row.profile_id) profileIds.set(round, row.profile_id);
+      return round;
     });
+    result.push({ side: group[0].side, class: group[0].class, rounds });
+  }
+
+  // Collect all map baselines before scoring mixed-class appearances.
+  rankOffense(result);
+  for (const group of result) {
+    const { rounds } = group;
     // Percent of other rounds beaten, with half credit for ties.
     for (let i = 0; i < rounds.length;) {
       let end = i + 1;
@@ -91,15 +102,14 @@ function compare(db, map) {
     // Only use linked accounts for profile rows. The public leaderboard
     // keeps its existing map-local identifiers.
     for (const r of rounds) {
-      const row = group[Number(scores.players[r.rank - 1].player_key)];
-      if (!row.profile_id) continue;
-      if (!profiles.has(row.profile_id)) profiles.set(row.profile_id, []);
-      profiles.get(row.profile_id).push({
-        match: r.match, round: r.round, side: row.side, class: row.class,
+      const profileId = profileIds.get(r);
+      if (!profileId) continue;
+      if (!profiles.has(profileId)) profiles.set(profileId, []);
+      profiles.get(profileId).push({
+        match: r.match, round: r.round, side: group.side, class: group.class,
         rating: r.rating, rank: r.rank, total: rounds.length
       });
     }
-    result.push({ side: group[0].side, class: group[0].class, rounds });
   }
   for (const [id, records] of profiles) profiles.set(id, JSON.stringify(records));
   return { body: JSON.stringify(result), profiles };
