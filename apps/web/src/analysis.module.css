@@ -396,3 +396,31 @@
     max-height: 410px;
   }
 }
+
+.roundPicks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 360px;
+  overflow: auto;
+}
+.roundPicks button {
+  background: #151d26;
+  border: 1px solid var(--line);
+  color: white;
+  padding: 10px 12px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.roundPicks button:hover,
+.roundPicks button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #25252a;
+}
+@media (max-width: 740px) {
+  .roundPicks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 232px;
+  }
+}
