@@ -16,7 +16,8 @@
   <link rel="shortcut icon" href="/assets/images/favicon.ico">
   <link rel="stylesheet" href="assets/css/app.css?v=20261011universalscale1">
   <link rel="stylesheet" href="assets/css/style.css?v=20260618i">
-  <link rel="stylesheet" href="assets/css/analytics.css?v=20261111defense-stack">
+  <link rel="stylesheet" href="assets/css/analytics.css?v=20261222rounds">
+  <script src="assets/js/round-comparison.js?v=20261222" defer></script>
   <script src="assets/js/main.js?v=20261117safarinav1" defer></script>
   <script src="assets/js/analytics.js?v=20261111livechecks1" defer></script>
   <script src="assets/js/ratings-controls.js?v=20261111defense1" defer></script>
@@ -112,9 +113,28 @@
         <button id="analytics-tab-maps" class="analytics-tab" type="button" role="tab" aria-selected="false" aria-controls="analytics-panel-maps" data-analytics-tab="maps" tabindex="-1">Maps</button>
         <button id="analytics-tab-capture-ratings" class="analytics-tab" type="button" role="tab" aria-selected="false" aria-controls="analytics-panel-capture-ratings" data-analytics-tab="capture-ratings" tabindex="-1">Capture Ratings</button>
         <button id="analytics-tab-defense-ratings" class="analytics-tab" type="button" role="tab" aria-selected="false" aria-controls="analytics-panel-defense-ratings" data-analytics-tab="defense-ratings" tabindex="-1">Defense Ratings</button>
+        <button id="analytics-tab-rounds" class="analytics-tab" type="button" role="tab" aria-selected="false" aria-controls="analytics-panel-rounds" data-analytics-tab="rounds" tabindex="-1">Round Comparison</button>
         <button id="analytics-tab-players" class="analytics-tab" type="button" role="tab" aria-selected="false" aria-controls="analytics-panel-players" data-analytics-tab="players" tabindex="-1">Players</button>
       </nav>
 
+      <div id="analytics-panel-rounds" class="analytics-tab-panel" role="tabpanel" aria-labelledby="analytics-tab-rounds" data-analytics-panel="rounds" hidden>
+        <section class="card rc">
+          <h2>Round Comparison</h2>
+          <p>Find a round and compare it with all qualifying rounds on the same map, class and side.</p>
+          <div class="rc-controls">
+            <label>Map<select id="rc-map"></select></label>
+            <label>Class &amp; side<select id="rc-group"></select></label>
+            <label>Find player or match<input type="search" id="rc-search" placeholder="Name or match ID"></label>
+            <label>Player &amp; round<select id="rc-round"></select></label>
+          </div>
+          <div id="rc-status" role="status"></div>
+          <div id="rc-output"></div>
+          <details><summary>How the rating works</summary>
+            <p>NN v2 scores each round against the entire group, including repeat appearances. The 10-point rating shows the percentage of other rounds beaten divided by 10. Ties on the published NN score count half. Ranks follow NN’s tiebreakers.</p>
+            <p>At least four active rounds are required. Recorded class time must cover 70% of the round and the main class must account for 70% of recorded time. Stats cover the whole round, including class switches. Side comes from the team assignment.</p>
+          </details>
+        </section>
+      </div>
       <div id="analytics-panel-overview" class="analytics-tab-panel" role="tabpanel" aria-labelledby="analytics-tab-overview" data-analytics-panel="overview">
         <section class="analytics-overview-grid" aria-label="Analytics overview">
           <article class="card analytics-module analytics-activity-module">

@@ -449,3 +449,32 @@
 #defense-dashboard[data-view=players] .capture-analysis,#defense-dashboard[data-view=trends] .capture-analysis,#defense-dashboard[data-view=distribution] .capture-analysis{grid-template-columns:1fr}
 @media(max-width:1250px){.defense-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.defense-ratings .capture-analysis{grid-template-columns:1fr 1fr}}
 @media(max-width:700px){.defense-classes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.defense-classes button{justify-content:flex-start;padding:8px 14px}.defense-kpis{grid-template-columns:1fr}.defense-kpis .capture-map-card{grid-column:auto}.defense-kpis .capture-kpi{min-height:120px}.defense-kpis .capture-kpi>.defense-unavailable-value{margin:14px 0 9px}.defense-ratings .capture-analysis{grid-template-columns:1fr}.defense-telemetry-heading{gap:9px}}
+/* Historical round comparisons */
+.analytics-tabs{grid-template-columns:repeat(8,minmax(0,1fr))}
+.rc{padding:clamp(14px,2vw,30px);min-width:0}
+.rc p,.rc summary,.rc label,.rc small,#rc-status{color:#a9bfd9;font-size:14px;line-height:1.6}
+.rc summary,.rc button,.rc select{cursor:pointer}
+.rc-controls,.rc-hero,.rc-grid{display:grid;gap:16px;margin:20px 0;grid-template-columns:1fr 1.3fr 1fr 1.7fr}
+.rc-controls label,.rc-grid section,.rc-hero>div{min-width:0}
+.rc-controls :is(input,select){display:block;width:100%;box-sizing:border-box;height:42px;margin-top:5px;border:1px solid #365674;border-radius:9px;background:#0c1929;color:#effaff;padding:0 10px;font-size:14px}
+.rc-hero{grid-template-columns:1.3fr 1fr 1fr 1fr;align-items:center;padding:22px;background:linear-gradient(110deg,#102e4d,#10182c);border:1px solid #365674;border-radius:14px}
+.rc h3{margin:4px 0;overflow-wrap:anywhere}
+.rc-hero strong{display:block;color:#80dcff;font-size:clamp(18px,2vw,26px)}
+.rc meter{width:100%;accent-color:#38bdf8}
+.rc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.rc-scroll{overflow:auto;max-height:570px;border:1px solid #263c58;border-radius:12px}
+.rc table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+.rc :is(td,th){padding:10px;text-align:right;border-bottom:1px solid #203650}
+.rc tr>:first-child{text-align:left}
+.rc thead th{position:sticky;top:0;background:#13243d;color:#b6cde6;z-index:1}
+.rc button,.rc a{color:#85d7ff;font:inherit}
+.rc button{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px}
+.rc-selected,.rc-grid section:first-child td:nth-child(2){background:#123555;color:#adf0ff}
+.rc-rival,.rc-grid section:first-child td:last-child{background:#222545;color:#cdcaff}
+@media(max-width:1100px){
+  .analytics-tabs{display:flex;overflow-x:auto}
+  .analytics-tab{flex:none}
+  .rc-grid{grid-template-columns:minmax(0,1fr)}
+  .rc-controls,.rc-hero{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:580px){.rc-controls{grid-template-columns:minmax(0,1fr)}.rc-hero{padding:12px}}
