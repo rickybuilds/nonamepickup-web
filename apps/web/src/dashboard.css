@@ -533,3 +533,74 @@
   border-bottom: 1px solid currentColor;
   font-size: 1.35rem;
 }
+
+.round-scroll {
+  overflow-x: auto;
+}
+
+.round-board {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.round-board > :is(thead, tbody) > tr > :is(th, td) {
+  padding: 7px 10px;
+  border-bottom: 1px solid #ffffff12;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.round-board > :is(thead, tbody) > tr > :is(th, td):nth-child(-n+2) {
+  text-align: left;
+}
+
+.round-board > thead {
+  background: #101620;
+  color: #bdccdd;
+  font-size: 11px;
+}
+
+.round-board > tbody:is(.offense, .blue) {
+  --side: #85c6ff;
+  --shade: #132a43;
+}
+
+.round-board > tbody:is(.defense, .red) {
+  --side: #ffa09b;
+  --shade: #401f29;
+}
+
+.round-board > tbody {
+  background: var(--shade);
+}
+
+.round-board .side-heading,
+.round-board .side-total {
+  background: #0003;
+  color: var(--side);
+  font-weight: 700;
+}
+
+.round-board .side-heading {
+  box-shadow: inset 3px 0 var(--side);
+}
+
+.round-board > tbody > tr:hover {
+  background: #ffffff09;
+}
+
+.round-board [data-round-detail] {
+  background: transparent;
+  color: var(--side);
+  border: 0;
+  cursor: pointer;
+  width: 26px;
+  font-size: 16px;
+}
+
+.round-board .analytics-player-detail {
+  white-space: normal;
+  max-width: min(1100px, 85vw);
+}
