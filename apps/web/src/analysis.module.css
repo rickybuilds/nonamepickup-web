@@ -397,12 +397,60 @@
   }
 }
 
+.roundLayout {
+  display: grid;
+  grid-template-columns: clamp(300px, 31%, 350px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 12px 28px;
+  margin-block: 20px;
+  align-items: start;
+}
+.roundLayout .controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.roundList {
+  grid-column: 1;
+  min-width: 0;
+}
+.roundList > button {
+  color: var(--accent);
+  margin-top: 10px;
+}
+.roundDetail {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+.roundDetail > p:first-child {
+  margin: 0 0 12px;
+}
+.roundDetail .grid {
+  gap: 16px;
+}
+.roundDetail .grid section {
+  min-width: 0;
+}
+.roundDetail :is(td, th) {
+  padding: 10px 6px;
+  font-size: var(--text-small);
+}
+.roundDetail .totals strong {
+  font-size: clamp(24px, 2.5vw, 34px);
+}
 .roundPicks {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  max-height: 360px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-height: clamp(320px, 48vh, 560px);
   overflow: auto;
+}
+.roundPicks em {
+  float: right;
+  font-size: var(--text-small);
 }
 .roundPicks button {
   background: #151d26;
@@ -418,9 +466,29 @@
   border-color: var(--accent);
   background: #25252a;
 }
-@media (max-width: 740px) {
+@media (max-width: 1180px) {
+  .roundDetail .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .roundLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roundDetail {
+    grid-area: auto;
+    border: 0;
+    padding: 0;
+  }
+  .roundLayout .controls {
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  }
   .roundPicks {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     max-height: 232px;
+  }
+  .roundPicks em {
+    float: none;
+    display: block;
   }
 }

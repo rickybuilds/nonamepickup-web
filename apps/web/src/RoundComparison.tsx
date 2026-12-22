@@ -145,37 +145,43 @@ function MapRounds({ map, match }: { map: string; match: string }) {
   }
   return (
     <>
-      <div className={s.controls}>
-        <label>Find any round on {map}
-          <input type="search" placeholder="Player name or match ID" value={term}
-            onChange={e => { search(e.target.value); reset(); }} />
-        </label>
-        <label>Class and side
-          <select value={group} onChange={e => { setGroup(e.target.value); reset(); }}>
-            <option value="">All classes and sides</option>
-            {query.data.map(g => <option key={title(g)} value={title(g)}>{title(g)} ({fmt(g.rounds.length)})</option>)}
-          </select>
-        </label>
-        {browsing && <button onClick={() => { search(""); setGroup(""); reset(); }}>Back to #{latest}</button>}
-      </div>
-      <h3>{browsing ? fmt(results.length) + " matching rounds" : "Pick a round · #" + latest}</h3>
-      {!active ? <p role="status">{browsing ? "No matches. Try another name or clear the class filter."
-        : "No qualifying rounds for this match yet. Search this map or choose another match."}</p> : (
-        <>
-          <div className={s.roundPicks}>
-            {results.slice(0, browsing ? limit : results.length).map(({ r, g }) => (
-              <button key={comparisonKey(r)} aria-pressed={active.r === r}
-                onClick={() => select(comparisonKey(r))}>
-                <b>{r.name}</b> <em>#{fmt(r.rank)} of {fmt(g.rounds.length)}</em>
-                <small>R{r.round} · {title(g)}</small>
-                {browsing && <small>#{r.match} · {new Date(r.date * 1000).toLocaleDateString()}</small>}
-              </button>
-            ))}
-          </div>
-          {browsing && results.length > limit && <button onClick={() => expand(limit + 12)}>Show more rounds</button>}
+      <section className={s.roundList} aria-label="Choose a round">
+        <div className={s.controls}>
+          <label>Find any round on {map}
+            <input type="search" placeholder="Player name or match ID" value={term}
+              onChange={e => { search(e.target.value); reset(); }} />
+          </label>
+          <label>Class and side
+            <select value={group} onChange={e => { setGroup(e.target.value); reset(); }}>
+              <option value="">All classes and sides</option>
+              {query.data.map(g => <option key={title(g)} value={title(g)}>{title(g)} ({fmt(g.rounds.length)})</option>)}
+            </select>
+          </label>
+          {browsing && <button onClick={() => { search(""); setGroup(""); reset(); }}>Back to #{latest}</button>}
+        </div>
+        <h3>{browsing ? fmt(results.length) + " matching rounds" : "Pick a round · #" + latest}</h3>
+        {!active ? <p role="status">{browsing ? "No matches. Try another name or clear the class filter."
+          : "No qualifying rounds for this match yet. Search this map or choose another match."}</p> : (
+          <>
+            <div className={s.roundPicks}>
+              {results.slice(0, browsing ? limit : results.length).map(({ r, g }) => (
+                <button key={comparisonKey(r)} aria-pressed={active.r === r}
+                  onClick={() => select(comparisonKey(r))}>
+                  <b>{r.name}</b> <em>#{fmt(r.rank)} of {fmt(g.rounds.length)}</em>
+                  <small>R{r.round} · {title(g)}</small>
+                  {browsing && <small>#{r.match} · {new Date(r.date * 1000).toLocaleDateString()}</small>}
+                </button>
+              ))}
+            </div>
+            {browsing && results.length > limit && <button onClick={() => expand(limit + 12)}>Show more rounds</button>}
+          </>
+        )}
+      </section>
+      {active && (
+        <section className={s.roundDetail} aria-label="Selected round">
           <p role="status"><strong>{active.r.name}</strong> ranked <em>#{fmt(active.r.rank)} of {fmt(active.g.rounds.length)}</em> in {title(active.g)} on {map}.</p>
           <Breakdown key={comparisonKey(active.r)} rows={active.g.rounds} selected={active.r} />
-        </>
+        </section>
       )}
     </>
   );
@@ -189,27 +195,29 @@ function Picker({ maps, recent }: { maps: string[]; recent: Match[] }) {
   return (
     <>
       <h2>Round comparison</h2>
-      <div className={s.controls}>
-        <label>Recent matches
-          <select value={pick.match} onChange={e => {
-            const result = recent.find(m => m.id === e.target.value);
-            if (result) setPick({ map: result.map_name, match: result.id });
-          }}>
-            <option value="" disabled>Choose a recent match</option>
-            {pick.match && !recent.some(m => m.id === pick.match) &&
-              <option value={pick.match}>{pick.map} · #{pick.match}</option>}
-            {recent.map((m, i) => <option key={m.id} value={m.id}>
-              {i === 0 ? "Latest · " : ""}{m.map_name} · #{m.id} · {new Date(m.created_at * 1000).toLocaleDateString()}
-            </option>)}
-          </select>
-        </label>
-        <label>Or browse a map
-          <select value={pick.map} onChange={e => setPick({ map: e.target.value, match: "" })}>
-            {maps.map(m => <option key={m}>{m}</option>)}
-          </select>
-        </label>
+      <div className={s.roundLayout}>
+        <div className={s.controls}>
+          <label>Recent matches
+            <select value={pick.match} onChange={e => {
+              const result = recent.find(m => m.id === e.target.value);
+              if (result) setPick({ map: result.map_name, match: result.id });
+            }}>
+              <option value="" disabled>Choose a recent match</option>
+              {pick.match && !recent.some(m => m.id === pick.match) &&
+                <option value={pick.match}>{pick.map} · #{pick.match}</option>}
+              {recent.map((m, i) => <option key={m.id} value={m.id}>
+                {i === 0 ? "Latest · " : ""}{m.map_name} · #{m.id} · {new Date(m.created_at * 1000).toLocaleDateString()}
+              </option>)}
+            </select>
+          </label>
+          <label>Or browse a map
+            <select value={pick.map} onChange={e => setPick({ map: e.target.value, match: "" })}>
+              {maps.map(m => <option key={m}>{m}</option>)}
+            </select>
+          </label>
+        </div>
+        <MapRounds key={pick.map + ":" + pick.match} {...pick} />
       </div>
-      <MapRounds key={pick.map + ":" + pick.match} {...pick} />
     </>
   );
 }
