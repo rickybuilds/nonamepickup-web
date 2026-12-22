@@ -102,7 +102,7 @@ function createDashboard({
         const weapons=p.roundWeapons.filter(w=>Number(w.round_num)===selectedRound).slice().sort((a,b)=>Number(b.kills)-Number(a.kills));
         // Only show shares when event counts reconcile with authoritative round kills.
         const weaponComplete=metrics.kills!==null&&(metrics.kills===0?weapons.length===0:weapons.length>0&&sum(weapons,"kills")===metrics.kills&&weapons.every(w=>typeof w.weapon==="string"&&w.weapon.trim()));
-        return {...p,metrics,rounds:rows,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
+        return {...p,fullPlayer:p,metrics,rounds:rows,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
       });
       const totals=Object.fromEntries([...fields.map(([key])=>key),"damage_taken"].map(key=>[key,sum(players.map(p=>p.metrics),key)]));
       totals.kd=divide(totals.kills,totals.deaths);
@@ -334,10 +334,9 @@ function createDashboard({
       function row(p) {
         const name=p.player.name||p.player.display_name||"Player";
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
-        return `<tr><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Details for ${attr(name)}">+</button>
-          <a href="${url}">${playerLabel(p.player)}</a>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span title="Match MVP">★</span>':""} ${playerRating?.(p.player)??""}</th>
+        return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Full match details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span title="Match MVP">★</span>':""} ${playerRating?.(p.player)??""}</th>
           <td>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>${cells(p.metrics)}</tr>
-          <tr hidden><td colspan="${columns}">${playerDetails(p)}</td></tr>`;
+          <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>Full match · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${playerDetails(p.fullPlayer)}</td></tr>`;
       }
       return `<section class="report-round"><h2>Round ${view.selectedRound}</h2>
         <div class="round-scroll" tabindex="0" role="region" aria-label="Round ${view.selectedRound} player statistics">
@@ -405,12 +404,12 @@ function createDashboard({
       }
     }
     root.addEventListener("click",event=>{
-      const detail=event.target.closest("[data-round-detail]");
+      const detail=event.target.closest(".round-player")?.querySelector("[data-round-detail]");
       if(detail){
         const row=detail.closest("tr").nextElementSibling;
         row.hidden=!row.hidden;
         detail.setAttribute("aria-expanded",String(!row.hidden));
-        detail.textContent=row.hidden?"+":"−";
+        detail.querySelector("span").textContent=row.hidden?"+":"−";
         return;
       }
       const timelineButton=event.target.closest("[data-timeline-team]")||event.target.closest(".analytics-timeline-row")?.querySelector("[data-timeline-player]");

@@ -668,7 +668,7 @@
   background: #352029;
 }
 
-.round-board > tbody.red > tr:has([data-round-detail]):hover {
+.round-board > tbody.red > .round-player:hover {
   background: #41252d;
 }
 
@@ -685,12 +685,12 @@
   font-weight: 700;
 }
 
-.round-board > tbody > tr:has([data-round-detail]):hover {
+.round-board > tbody > .round-player:hover {
   background: #1a2531;
 }
 
 .round-board th a:hover,
-.round-board [data-round-detail],
+.round-board [data-round-detail] > span,
 .round-board .metric-ck,
 .round-board .metric-conc_jumps {
   color: var(--accent);
@@ -711,8 +711,31 @@
   background: transparent;
   border: 0;
   cursor: pointer;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.round-board .round-player {
+  cursor: pointer;
+}
+
+.round-board [data-round-detail] > span {
+  display: inline-block;
   width: 26px;
   font-size: 16px;
+}
+
+.round-detail-heading {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 8px 10px;
+  color: var(--side);
+}
+
+.round-detail-heading a {
+  color: var(--accent);
 }
 
 .round-board .analytics-player-detail {
