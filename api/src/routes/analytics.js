@@ -34,10 +34,10 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
           });
           const timer = setTimeout(() => worker.terminate(), 30000);
           const pending = new Promise((resolve, reject) => {
-            worker.once("message", body => {
+            worker.once("message", ({ body, profiles }) => {
               cache.delete(map);
               if (cache.size >= 6) cache.delete(cache.keys().next().value);
-              const value = { body, expires: Date.now() + 300000 };
+              const value = { body, profiles, expires: Date.now() + 300000 };
               cache.set(map, value);
               resolve(value);
             });
@@ -48,7 +48,8 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
         }
         entry = await active.pending;
       }
-      res.type("json").send(entry.body);
+      const player = req.query.player;
+      res.type("json").send(player === undefined ? entry.body : entry.profiles.get(player) ?? "[]");
     } catch (error) {
       logRouteError("[/api/analytics/rounds]", error);
       sendError(res, 503, "comparison_unavailable");
