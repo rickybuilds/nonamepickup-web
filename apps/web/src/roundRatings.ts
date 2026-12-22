@@ -14,7 +14,18 @@ export type Round = Record<(typeof metrics)[number], number> & {
   rank: number;
   rating: string;
   percentile: number;
+  classTimes?: [string, number][];
 };
+export function classSplit(round: Round) {
+  const times = round.classTimes;
+  if (!times?.length) return "";
+  const total = times.reduce((sum, [, seconds]) => sum + seconds, 0);
+  return times.map(([name, seconds]) => {
+    const title = name === "hwguy" ? "HWGuy" : name.charAt(0).toUpperCase() + name.slice(1);
+    const time = Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
+    return title + " " + time + " (" + (100 * seconds / total).toFixed(1) + "%)";
+  }).join(" · ");
+}
 export type Group = { class: string; side: string; rounds: Round[] };
 
 export function useRounds<T>(url: string) {
@@ -67,7 +78,8 @@ export function fillRatings(root: HTMLElement, map: string, match: string,
     link.href = "analytics.html?" + new URLSearchParams({ map, match, pick: key }) + "#rounds";
     link.className = "nn-round-meter";
     link.title = r.name + " · " + g.class + " · " + g.side + " · #" + r.rank + " of " +
-      g.rounds.length + " · " + r.percentile + " percentile";
+      g.rounds.length + " · Percentile " + r.percentile +
+      (r.classTimes ? "\n" + classSplit(r) : "");
     link.setAttribute("aria-label", "Compare round " + r.round + ", NN " + r.rating + " out of 10. " + link.title);
     const value = Number(r.rating);
     link.dataset.tier = value >= 9.9 ? "gold" : value >= 9 ? "bright" : "normal";

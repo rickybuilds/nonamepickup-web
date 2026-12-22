@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { metrics, useRounds, roundKey, type Round, type Group } from "./roundRatings";
+import { classSplit, metrics, useRounds, roundKey, type Round, type Group } from "./roundRatings";
 import { useResults, type Match } from "./feeds";
 import { Failure } from "./PlayerUI";
 import { fmt, label, Totals } from "./ReportUI";
@@ -30,7 +30,10 @@ function Breakdown({ rows, selected }: { rows: Round[]; selected: Round }) {
   return (
     <>
       <div className={s.focus}>
-        <h3>{selected.name} · {matchLink(selected)}</h3>
+        <div>
+          <h3>{selected.name} · {matchLink(selected)}</h3>
+          {selected.classTimes && <small>{classSplit(selected)}</small>}
+        </div>
         <div>{new Date(selected.date * 1000).toLocaleDateString()}</div>
       </div>
       <Totals items={{
@@ -44,7 +47,7 @@ function Breakdown({ rows, selected }: { rows: Round[]; selected: Round }) {
           <h3>Round breakdown</h3>
           <p>Rival · {rival.name} · {matchLink(rival)} · NN {rival.rating}</p>
           <div className={s.scroll}>
-            <table>
+            <table className={s.statTable}>
               <thead><tr><th>Stat</th><th>Selected</th><th>Average</th><th>Rival</th></tr></thead>
               <tbody>
                 {metrics.map(key => (
@@ -64,7 +67,7 @@ function Breakdown({ rows, selected }: { rows: Round[]; selected: Round }) {
           <p><label><input type="checkbox" checked={best} onChange={e => setBest(e.target.checked)} />
             {" "}Best round per player · Ranks include all rounds</label></p>
           <div className={s.scroll}>
-            <table>
+            <table className={s.rivalTable}>
               <thead><tr><th>Rank</th><th>Player</th><th>Match</th><th>NN / 10</th></tr></thead>
               <tbody>
                 {leaders.map(r => (
@@ -72,7 +75,7 @@ function Breakdown({ rows, selected }: { rows: Round[]; selected: Round }) {
                     <td>#{r.rank}</td>
                     <td><button aria-pressed={r === rival} onClick={() => choose(comparisonKey(r))}>
                       {r.name}
-                    </button></td>
+                    </button><small className={s.mobileMatch}>{matchLink(r)}</small></td>
                     <td>{matchLink(r)}</td><td>{r.rating}</td>
                   </tr>
                 ))}
@@ -135,7 +138,7 @@ function MapRounds({ map, match, target }: { map: string; match: string; target?
           <>
             <div className={s.roundPicks}>
               {results.slice(0, browsing ? limit : results.length).map(({ r, g }) => (
-                <button key={comparisonKey(r)} aria-pressed={active?.r === r}
+                <button key={comparisonKey(r)} aria-pressed={active?.r === r} title={classSplit(r) || undefined}
                   ref={linked && active?.r === r ? node => {
                     if (node) node.parentElement!.scrollTop = node.offsetTop - node.parentElement!.offsetTop;
                   } : undefined}
@@ -211,7 +214,7 @@ export default function RoundComparison() {
       <details>
         <summary>How rankings work</summary>
         <p>NN v2 scores every appearance against the group. The percentile measures the share of other rounds beaten, with half credit for tied scores. Divide by ten for the NN rating. Rank uses the NN tiebreakers.</p>
-        <p>At least four active rounds are required. Recorded class time must cover 70% of the round and the main class must account for 70% of recorded time. Stats include class switches. Team assignments determine offense and defense.</p>
+        <p>At least four active rounds are required. Recorded class time must cover at least 70% of the round. Each round counts once under the most-played class. Exact ties go to the first class alphabetically. Stats include class switches. Team assignments determine offense and defense.</p>
       </details>
     </>
   );

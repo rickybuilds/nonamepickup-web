@@ -507,3 +507,71 @@
     display: block;
   }
 }
+
+.roundDetail .mobileMatch {
+  display: none;
+}
+.roundDetail .focus small {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.roundDetail .grid section {
+  container-type: inline-size;
+}
+@container (max-width: 490px) {
+  .roundDetail table {
+    table-layout: fixed;
+    font-variant-numeric: tabular-nums;
+  }
+  .roundDetail table :is(th, td) {
+    padding: 10px 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: clamp(12px, 3.6cqi, 15px);
+  }
+  .roundDetail .rivalTable :is(th, td):nth-child(3) {
+    display: none;
+  }
+  .roundDetail .rivalTable :is(th, td):first-child {
+    width: 18%;
+  }
+  .roundDetail .rivalTable :is(th, td):last-child {
+    width: 23%;
+    white-space: nowrap;
+  }
+  .roundDetail .rivalTable button {
+    text-align: left;
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-height: 28px;
+  }
+  .roundDetail .mobileMatch {
+    display: block;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .roundDetail .statTable :is(th, td):first-child {
+    width: 31%;
+  }
+  .roundDetail .statTable th:nth-child(2) {
+    text-align: right;
+  }
+}
+@media (max-width: 540px) {
+  .roundLayout .controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roundLayout .controls label,
+  .roundDetail .focus > div {
+    min-width: 0;
+  }
+  .roundDetail .totals {
+    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .roundDetail .focus {
+    padding: 12px;
+    gap: 6px;
+  }
+}
