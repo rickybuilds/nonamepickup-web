@@ -697,7 +697,7 @@
 }
 
 .round-board .metric-damage { color: var(--side); }
-.round-board .metric-team_damage { color: var(--analytics-red); }
+.round-board .metric-team_damage { color: #c4a1ff; }
 
 .round-board .analytics-class-icon {
   width: 22px;
