@@ -1,4 +1,5 @@
 import { prepareVision } from "./vision";
+import { fillRatings, useRounds, type Group, type ScoreRow } from "./roundRatings";
 import { useEffect, useRef } from "react";
 import { signed } from "./players";
 import { useSupporters } from "./PlayerUI";
@@ -158,7 +159,7 @@ function renderEngineerBuildings(rows: Building[]) {
   `;
 }
 
-export function bindings(game: Game, support: () => Set<string> | undefined) {
+export function bindings(game: Game, support: () => Set<string> | undefined, renderRatings?: () => void) {
   const roster = [...game.blueTeam, ...game.redTeam];
   const claimed = new Set<Player>();
   const links = new Map<Player, Player>();
@@ -203,6 +204,7 @@ export function bindings(game: Game, support: () => Set<string> | undefined) {
   return {
     classicSite: import.meta.env.BASE_URL.replace(/\/$/, ""),
     stackRounds: true,
+    renderRatings,
     prepareVision,
     escapeHtml,
     escapeAttr: escapeHtml,
@@ -227,8 +229,17 @@ export function bindings(game: Game, support: () => Set<string> | undefined) {
       `<span data-gem="${escapeHtml(id)}" role="img" aria-label="Server supporter" title="Server supporter" ${support()?.has(String(id)) ? "" : "hidden"}> 💎</span>`,
   };
 }
-export default function Dashboard({ game }: { game: Game }) {
+export default function Dashboard({ game }: { game: Game & { id: string; map_name: string; round_player_stats?: ScoreRow[] } }) {
   const host = useRef<Host>(null);
+  const ratings = useRounds<Group>("/api/analytics/rounds?map=" + encodeURIComponent(game.map_name));
+  const refresh = useRef<() => void>(() => {});
+  useEffect(() => {
+    refresh.current = () => {
+      if (host.current) fillRatings(host.current, game.map_name, String(game.id),
+        game.round_player_stats ?? [], ratings.data, ratings.isError);
+    };
+    refresh.current();
+  }, [game, ratings.data, ratings.isError]);
   const supporters = useSupporters();
   const badges = useRef(supporters);
   useEffect(() => {
@@ -242,7 +253,7 @@ export default function Dashboard({ game }: { game: Game }) {
     window.matchDashboard.mount(
       root,
       game,
-      bindings(game, () => badges.current),
+      bindings(game, () => badges.current, () => refresh.current()),
     );
     return () => root.mapVisionCleanup?.();
   }, [game]);

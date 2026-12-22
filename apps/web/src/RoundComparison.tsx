@@ -1,42 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { metrics, useRounds, roundKey, type Round, type Group } from "./roundRatings";
 import { useResults, type Match } from "./feeds";
 import { Failure } from "./PlayerUI";
 import { fmt, label, Totals } from "./ReportUI";
 import s from "./analysis.module.css";
-
-const metrics = [
-  "kills", "deaths", "kdr", "enemy_damage", "flag_captures", "flag_touches",
-  "initial_touches", "flag_time_seconds", "flag_carrier_kills", "sentry_kills",
-  "conced_kills", "team_kills", "team_damage", "suicides",
-] as const;
-type Round = Record<(typeof metrics)[number], number> & {
-  id: number;
-  name: string;
-  match: string;
-  round: number;
-  date: number;
-  rank: number;
-  rating: string;
-  percentile: number;
-};
-type Group = { class: string; side: string; rounds: Round[] };
-
-function useRounds<T>(url: string) {
-  return useQuery<T[]>({
-    queryKey: ["round-comparison", url],
-    staleTime: 300000,
-    retry: 2,
-    retryDelay: 3000,
-    queryFn: async ({ signal }) => {
-      const response = await fetch(url, { signal, credentials: "omit" });
-      if (!response.ok) throw Error("Comparison unavailable");
-      const data = await response.json();
-      if (!Array.isArray(data)) throw Error("Invalid round report");
-      return data;
-    },
-  });
-}
 
 function matchLink(r: Round) {
   return <a href={"match.html?id=" + encodeURIComponent(r.match)}>#{r.match} · R{r.round}</a>;
@@ -118,11 +85,11 @@ function Breakdown({ rows, selected }: { rows: Round[]; selected: Round }) {
   );
 }
 
-function MapRounds({ map, match }: { map: string; match: string }) {
+function MapRounds({ map, match, target }: { map: string; match: string; target?: string }) {
   const query = useRounds<Group>("/api/analytics/rounds?map=" + encodeURIComponent(map));
   const [group, setGroup] = useState("");
   const [term, search] = useState("");
-  const [selection, select] = useState("");
+  const [selection, select] = useState<string | null>(null);
   const [limit, expand] = useState(12);
   if (!query.data) return query.isError
     ? <Failure what="round comparisons" retry={query.refetch} />
@@ -138,7 +105,9 @@ function MapRounds({ map, match }: { map: string; match: string }) {
   const results = rounds.filter(({ r, g }) => browsing
     ? (!group || title(g) === group) && (r.name + " " + r.match).toLowerCase().includes(needle)
     : r.match === latest);
-  const active = results.find(({ r }) => comparisonKey(r) === selection) ?? results[0];
+  const linked = selection === null && target ? results.filter(({ r }) => roundKey(r) === target) : null;
+  const active = linked ? (linked.length === 1 ? linked[0] : undefined)
+    : results.find(({ r }) => comparisonKey(r) === selection) ?? results[0];
   function reset() {
     select("");
     expand(12);
@@ -160,12 +129,16 @@ function MapRounds({ map, match }: { map: string; match: string }) {
           {browsing && <button onClick={() => { search(""); setGroup(""); reset(); }}>Back to #{latest}</button>}
         </div>
         <h3>{browsing ? fmt(results.length) + " matching rounds" : "Pick a round · #" + latest}</h3>
-        {!active ? <p role="status">{browsing ? "No matches. Try another name or clear the class filter."
+        {linked && !active && <p role="status">The linked round is unavailable. Choose another round below.</p>}
+        {!results.length ? <p role="status">{browsing ? "No matches. Try another name or clear the class filter."
           : "No qualifying rounds for this match yet. Search this map or choose another match."}</p> : (
           <>
             <div className={s.roundPicks}>
               {results.slice(0, browsing ? limit : results.length).map(({ r, g }) => (
-                <button key={comparisonKey(r)} aria-pressed={active.r === r}
+                <button key={comparisonKey(r)} aria-pressed={active?.r === r}
+                  ref={linked && active?.r === r ? node => {
+                    if (node) node.parentElement!.scrollTop = node.offsetTop - node.parentElement!.offsetTop;
+                  } : undefined}
                   onClick={() => select(comparisonKey(r))}>
                   <b>{r.name}</b> <em>#{fmt(r.rank)} of {fmt(g.rounds.length)}</em>
                   <small>R{r.round} · {title(g)}</small>
@@ -189,9 +162,12 @@ function MapRounds({ map, match }: { map: string; match: string }) {
 
 function Picker({ maps, recent }: { maps: string[]; recent: Match[] }) {
   // Keep the user's current comparison stable when the recent results refresh.
-  const [pick, setPick] = useState(() => ({
-    map: recent[0]?.map_name ?? maps[0], match: recent[0]?.id ?? "",
-  }));
+  const [pick, setPick] = useState<{ map: string; match: string; target?: string }>(() => {
+    const params = new URLSearchParams(location.search);
+    const map = params.get("map"), match = params.get("match"), target = params.get("pick");
+    if (map && maps.includes(map) && match && target) return { map, match, target };
+    return { map: recent[0]?.map_name ?? maps[0], match: recent[0]?.id ?? "" };
+  });
   return (
     <>
       <h2>Round comparison</h2>

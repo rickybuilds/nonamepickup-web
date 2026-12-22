@@ -20,7 +20,7 @@ window.matchDashboard = {
 function createDashboard({
   escapeHtml, escapeAttr, weaponName, findStatsForPlayer, roundRowMatchesPlayer,
   playerKeys, matchNormName, rowsForPlayer, renderEngineerBuildings, deltaText,
-  playerLabel, playerRating, pageSupporterBadge, capTeamClass, capTeamLabel, prepareVision, classicSite = "", stackRounds = false
+  playerLabel, playerRating, pageSupporterBadge, capTeamClass, capTeamLabel, prepareVision, renderRatings, classicSite = "", stackRounds = false
 }) {
   const num = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
   const sum = (rows,key) => rows.length && rows.every(r=>num(r[key])!==null) ? rows.reduce((n,r)=>n+Number(r[key]),0) : null;
@@ -369,23 +369,25 @@ function createDashboard({
         .map(team=>({team,role:side(team)}));
       const order={Offense:0,"":1,Defense:2};
       teams.sort((a,b)=>order[a.role]-order[b.role]);
-      const columns=fields.length+2;
+      const columns=fields.length+(renderRatings?3:2);
       const cells=metrics=>fields.map(([key])=>`<td class="metric-${key}">${metric(metrics,key)}</td>`).join("");
       function row(p) {
         const name=p.player.name||p.player.display_name||"Player";
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
         return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Round ${view.selectedRound} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
-          <td>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>${cells(p.metrics)}</tr>
+          <td>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>
+          ${renderRatings?`<td data-nn-row="${p.rounds.length===1?match.round_player_stats.indexOf(p.rounds[0]):-1}">—</td>`:""}${cells(p.metrics)}</tr>
           <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>Round ${view.selectedRound} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${roundDetails(p)}</td></tr>`;
       }
       return `<section class="report-round"><h2>Round ${view.selectedRound}</h2>
         <div class="round-scroll" tabindex="0" role="region" aria-label="Round ${view.selectedRound} player statistics">
         <table class="round-board"><thead><tr><th>Player</th><th>Class</th>
+          ${renderRatings?'<th title="Historical round rating out of 10 for this map, class and side">NN Rating</th>':""}
           ${fields.map(([,label,title])=>`<th title="${attr(title)}">${label}</th>`).join("")}</tr></thead>
         ${teams.map(({team,role})=>`<tbody class="${team.color}">
           <tr class="side-heading"><th scope="rowgroup" colspan="${columns}">${role?role+" · ":""}${team.label} · Score ${format(team.score)}</th></tr>
           ${team.players.map(row).join("")}
-          <tr class="side-total"><th colspan="2">${role||team.label} totals</th>${cells(team.totals)}</tr>
+          <tr class="side-total"><th colspan="${columns-fields.length}">${role||team.label} totals</th>${cells(team.totals)}</tr>
         </tbody>`).join("")}</table></div></section>`;
     }
     function stats(view) {
@@ -432,6 +434,7 @@ function createDashboard({
           <div class="analytics-support">${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div></details>`).join("");
         content.innerHTML=views.map(scoreboard).join("")+extras+(stacked?
           `<section class="report-round"><h2>Full match</h2>${breakdown(data,"class",filter,true)}</section>`:"");
+        renderRatings?.();
       }else if(stacked)content.innerHTML=data.roundIds.map(roundSection).join("");
       else if(statsTab)content.innerHTML=stats(viewData);
       if(active==="timeline")content.innerHTML=timeline(viewData,filter,timelineState);
@@ -444,6 +447,7 @@ function createDashboard({
       }
     }
     root.addEventListener("click",event=>{
+      if(event.target.closest(".nn-round-meter"))return;
       const detail=event.target.closest(".round-player")?.querySelector("[data-round-detail]");
       if(detail){
         const row=detail.closest("tr").nextElementSibling;
