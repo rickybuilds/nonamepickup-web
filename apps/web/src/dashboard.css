@@ -624,6 +624,7 @@
 }
 
 .round-scroll {
+  container-type: inline-size;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: 3px;
@@ -738,6 +739,15 @@
   font-size: 16px;
 }
 
+/* Keep expanded stats in view while the scoreboard scrolls sideways. */
+.round-board :is(.round-detail-heading, .analytics-player-detail) {
+  position: sticky;
+  left: 6px;
+  width: calc(100cqi - 12px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .round-detail-heading {
   display: flex;
   gap: 18px;
@@ -778,8 +788,8 @@
 
 .round-weapon {
   display: grid;
-  grid-template-columns: minmax(110px, 1fr) 3ch minmax(50px, 1.2fr) 6ch;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 3ch minmax(28px, 1.2fr) 6ch;
+  gap: clamp(5px, 1.5cqi, 10px);
   align-items: center;
   padding: 5px 0;
   border-bottom: 1px solid var(--line);
