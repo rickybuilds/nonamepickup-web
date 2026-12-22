@@ -213,7 +213,9 @@ export default function RoundComparison() {
       <Picker maps={maps} recent={(recent.data ?? []).filter(m => maps.includes(m.map_name))} />
       <details>
         <summary>How rankings work</summary>
-        <p>NN v2 scores every appearance against the group. The percentile measures the share of other rounds beaten, with half credit for tied scores. Divide by ten for the NN rating. Rank uses the NN tiebreakers.</p>
+        <p>Each round ranks against the same map, primary class and side. The percentile shows the share of other rounds beaten, with half credit for ties. Divide by ten for the NN rating.</p>
+        <p>On offense, flag play accounts for 95% of positive Scout weights, 35% for Medic and 45% for Spy. Combat accounts for the rest. Team damage, team kills and suicides carry penalties. Deaths and K/D have no separate weight for these classes.</p>
+        <p>For those offensive rounds, time spent on each class determines its share of the weights and historical benchmarks. If a secondary class lacks a qualifying group, its benchmark comes from the primary class. Other classes use NN v2 weights. Defense and match MVP scoring are unchanged.</p>
         <p>At least four active rounds are required. Recorded class time must cover at least 70% of the round. Each round counts once under the most-played class. Exact ties go to the first class alphabetically. Stats include class switches. Team assignments determine offense and defense.</p>
       </details>
     </>
