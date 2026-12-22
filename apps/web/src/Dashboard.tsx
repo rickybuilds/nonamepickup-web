@@ -1,6 +1,5 @@
 import { prepareVision } from "./vision";
 import { useEffect, useRef } from "react";
-import { site } from "./feeds";
 import { signed } from "./players";
 import { useSupporters } from "./PlayerUI";
 import { names } from "./weaponNames";
@@ -202,7 +201,7 @@ export function bindings(game: Game, support: () => Set<string> | undefined) {
     );
   };
   return {
-    classicSite: site,
+    classicSite: import.meta.env.BASE_URL.replace(/\/$/, ""),
     stackRounds: true,
     prepareVision,
     escapeHtml,

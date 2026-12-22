@@ -5237,6 +5237,19 @@ async function initRealLive() {
 }
 
 async function init() {
+  // V3 bookmarks without a complete identity should open a usable picker.
+  if (document.body.dataset.nn && !LIVE_REAL) {
+    const id = PAGE_QUERY.get("matchId") || PAGE_QUERY.get("match") || PAGE_QUERY.get("id");
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id || "") || !/^[12]$/.test(PAGE_QUERY.get("round")) || PAGE_QUERY.has("id")) {
+      const target = new URL(LIVE_PAGE ? "live.html" : "round-playback.html", location.href);
+      if (!LIVE_PAGE && /^[A-Za-z0-9_-]{1,64}$/.test(id || "")) {
+        target.searchParams.set("match", id);
+        if (/^[12]$/.test(PAGE_QUERY.get("round"))) target.searchParams.set("round", PAGE_QUERY.get("round"));
+      }
+      location.replace(target);
+      return;
+    }
+  }
   markReplayTiming("replay-init-start", {
     direct: DIRECT_CLIP_EXPORT,
     fastDirectExport: FAST_DIRECT_EXPORT,
@@ -5260,6 +5273,11 @@ async function init() {
       { cache: "no-store" }
     );
     const metadata = await response.json();
+    if (document.body.dataset.nn && response.status === 410 && metadata.error === "legacy_replay_retired") {
+      const params = new URLSearchParams({ match: identity.matchId, round: String(identity.round) });
+      location.replace("round-playback.html?" + params);
+      return;
+    }
     if (!response.ok) throw new Error(metadata.error || `Replay request failed (${response.status})`);
     markReplayTiming("replay-metadata-loaded", {
       durationMs: metadata.durationMs,

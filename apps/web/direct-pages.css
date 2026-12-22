@@ -21,6 +21,17 @@ body[data-nn] {
   font-variant-numeric: tabular-nums;
   color-scheme: dark;
 }
+[data-nn] #queue-toast:not(.show),
+[data-nn].replay-page #queue-toast { display: none; }
+[data-nn] .site-header .site-nav a,
+[data-nn] .site-header .site-nav summary,
+[data-nn] .site-header .site-search {
+  font-family: "NN Sans", sans-serif;
+  font-size: 14px;
+  text-transform: none;
+  border-radius: 4px;
+  box-shadow: none;
+}
 [data-nn] .site-bg-glow { display: none; }
 [data-nn] :is(.site-header, .nn-direct-top) {
   background: #0b0f14;

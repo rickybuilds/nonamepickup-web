@@ -32,6 +32,8 @@ Support NoName is a conditional external link. It has no separate V3 page.
 
 ## New direct pages
 
+Keep these tools unlisted. Map Vision comparison remains available from a match report for comparing two recordings of the same map. Retired replay links open round playback. A bare pickup-live link opens Watch Live.
+
 These builds reuse Classic templates, scripts, styles and shared root assets with V3 branding and URL handling. They are not React rewrites. The first nine ship on the next V3 publish. No directory or More menu entries are added.
 
 | Page | File | Directory now | Show? |
