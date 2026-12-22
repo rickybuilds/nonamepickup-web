@@ -339,7 +339,7 @@ function createDashboard({
       function row(p) {
         const name=p.player.name||p.player.display_name||"Player";
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
-        return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Round ${view.selectedRound} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span title="Match MVP">★</span>':""} ${playerRating?.(p.player)??""}</th>
+        return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Round ${view.selectedRound} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
           <td>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>${cells(p.metrics)}</tr>
           <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>Round ${view.selectedRound} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${playerDetails(p)}</td></tr>`;
       }

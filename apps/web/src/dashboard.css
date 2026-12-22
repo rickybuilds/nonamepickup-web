@@ -742,3 +742,24 @@
   white-space: normal;
   max-width: min(1100px, 72vw);
 }
+
+.round-board .analytics-mvp-badge {
+  margin: 0 4px;
+  padding: 4px 6px;
+  vertical-align: middle;
+  font-size: 11px;
+}
+
+.round-board .round-player:has(.analytics-mvp-badge) {
+  background: #191810;
+  outline: 1px solid #a7853c;
+  outline-offset: -1px;
+}
+
+.round-board .round-player:has(.analytics-mvp-badge):hover {
+  background: #292313;
+}
+
+.round-board .round-player:has(.analytics-mvp-badge) [data-round-detail] {
+  color: #ffda80;
+}
