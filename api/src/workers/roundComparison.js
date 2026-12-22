@@ -14,16 +14,20 @@ function compare(db, map) {
              sum(c.seconds) AS seconds
       FROM matches m JOIN match_player_classes c USING(match_id)
       WHERE m.status='completed' AND m.map_name=?
+        AND c.seconds>0 AND lower(trim(c.class_name)) NOT IN ('','unknown','spectator','unassigned')
       GROUP BY c.match_id,c.round_num,c.player_key,lower(trim(c.class_name))
     ), participation AS (
-      SELECT *,sum(seconds) OVER (PARTITION BY match_id,round_num,player_key) AS total FROM times
+      SELECT *,sum(seconds) OVER appearance AS total,
+             json_group_object(class,seconds) OVER appearance AS class_seconds,
+             row_number() OVER (appearance ORDER BY seconds DESC,class ASC) AS priority
+      FROM times WINDOW appearance AS (PARTITION BY match_id,round_num,player_key)
     ), carriers AS (
       SELECT e.match_id,e.round_num,e.attacker_key,count(*) AS flag_carrier_kills
       FROM matches m JOIN match_kill_events e USING(match_id)
       WHERE m.status='completed' AND m.map_name=? AND e.is_enemy_kill=1 AND e.is_flag_carrier_kill=1
       GROUP BY e.match_id,e.round_num,e.attacker_key
     )
-    SELECT r.*,m.created_at,p.class,k.flag_carrier_kills,
+    SELECT r.*,m.created_at,p.class,p.class_seconds,k.flag_carrier_kills,
            coalesce(pk.discord_id,sid.discord_id,nullif(r.player_key,''),r.steam_id) AS account,
            coalesce(nullif(a.display_name,''),r.display_name) AS player_name,
            CASE r.team_name WHEN rr.offense_team THEN 'Offense' WHEN rr.defense_team THEN 'Defense' END AS side
@@ -37,7 +41,7 @@ function compare(db, map) {
     LEFT JOIN carriers k ON k.match_id=r.match_id AND k.round_num=r.round_num AND k.attacker_key=r.player_key
     WHERE rr.offense_team<>rr.defense_team AND rr.duration_seconds>0
       AND p.total BETWEEN rr.duration_seconds*0.7 AND rr.duration_seconds+2
-      AND p.seconds>=p.total*0.7 AND p.class NOT IN ('','unknown','spectator','unassigned')
+      AND p.priority=1
     ORDER BY m.created_at DESC,r.round_num DESC,r.player_key
   `).all(map, map);
 
@@ -64,7 +68,10 @@ function compare(db, map) {
     const rounds = scores.players.map(player => {
       const row = group[Number(player.player_key)];
       if (!identities.has(row.identity)) identities.set(row.identity, identities.size);
+      const split = Object.entries(JSON.parse(row.class_seconds))
+        .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0));
       return { id: identities.get(row.identity), name: row.player_name || "Unknown",
+        classTimes: split.length > 1 ? split : undefined,
         match: String(row.match_id), round: row.round_num, date: row.created_at,
         rank: player.rank, nn: player.final_score, ...player.raw };
     });
