@@ -18,6 +18,15 @@
         ],
         "createdAt": "2026-11-18T03:20:29.072Z",
         "reason": "Agent: verified table text is inset by th/td padding (10-20px), and dialog text by dialog-heading/form-body/dialog-footer padding (16-25px). The scanner only inspects the unpadded outer wrappers; adding wrapper padding would duplicate the existing inset."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "apps/web/src/home.module.css"
+        ],
+        "createdAt": "2026-12-22T05:59:59.242Z",
+        "reason": "user confirmed keeping the orange borders on queue alerts, selected rows and broadcast panels"
       }
     ]
   }
