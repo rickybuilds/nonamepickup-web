@@ -21,6 +21,7 @@ export const views: Record<string, string> = {
   weapons: "Weapons",
   "capture-ratings": "Capture ratings",
   "defense-ratings": "Defense ratings",
+  rounds: "Round comparison",
 };
 export function Shell({
   view,

@@ -106,7 +106,7 @@ export default defineConfig({
         feed,
       "^/assets/(images/(classes|icons|icons/webp)/[-a-zA-Z0-9_]+[.](webp|svg)|js/map-flag-deaths[.]js|tfc/overviews/[-a-zA-Z0-9_]+[.](webp|json|txt))$":
         feed,
-      "^/api/(players/search|analytics|leaderboard|compare|supporters|player/[^/?]+/(v3|recent|granular|granular/events)|queue|match/[^/?]+/(preview|round/[12]/replay-clock)|map/[^/?]+/(players|matches|flag-deaths|kills)|pickup-replays/viewer/[^/?]+/[12]/(availability|tactical)|matches|home|stats/(capture-ratings|defense-ratings|players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
+      "^/api/(players/search|analytics(/rounds)?|leaderboard|compare|supporters|player/[^/?]+/(v3|recent|granular|granular/events)|queue|match/[^/?]+/(preview|round/[12]/replay-clock)|map/[^/?]+/(players|matches|flag-deaths|kills)|pickup-replays/viewer/[^/?]+/[12]/(availability|tactical)|matches|home|stats/(capture-ratings|defense-ratings|players|streaks|mostGamesAndTies|mvps)|topplayers|mapaverages)([?]|$)":
         apiFeed,
     },
   },

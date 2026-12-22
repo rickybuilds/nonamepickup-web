@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Gem, Failure, useSupporters } from "./PlayerUI";
 import { profile } from "./players";
 import { Bars, Shell, Totals, fmt, label, useReport, views } from "./ReportUI";
+import RoundComparison from "./RoundComparison";
 import Ratings from "./Ratings";
 import s from "./analysis.module.css";
 
@@ -407,7 +408,9 @@ export default function Analytics() {
   }, []);
   return (
     <Shell view={view}>
-      {view.endsWith("-ratings") ? (
+      {view === "rounds" ? (
+        <RoundComparison />
+      ) : view.endsWith("-ratings") ? (
         <Ratings key={view} defense={view === "defense-ratings"} />
       ) : (
         <Data view={view} />
