@@ -15,7 +15,8 @@ The production PM2 process requires:
 
 | Variable | Purpose |
 | --- | --- |
-| `PICKUP_DB_HOST` | MariaDB host; keep this at `127.0.0.1` for the local database |
+| `PICKUP_DB_SOCKET` | Optional Unix socket path. When set, this overrides TCP host and port. To scope it to historical recovery, set `Environment=PICKUP_DB_SOCKET=/run/mysqld/mysqld.sock` in a systemd drop-in for `tfc-pickup-flag-carry-recovery.service` only. |
+| `PICKUP_DB_HOST` | MariaDB TCP host, defaults to `127.0.0.1` |
 | `PICKUP_DB_PORT` | MariaDB port, normally `3306` |
 | `PICKUP_DB_NAME` | Database containing the five pickup tables |
 | `PICKUP_DB_USER` | Least-privilege ingestion database user |

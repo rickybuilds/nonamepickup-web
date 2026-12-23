@@ -7,8 +7,9 @@ let pickupPool = null;
 function getPickupPool(config) {
   if (pickupPool) return pickupPool;
   pickupPool = mysql.createPool({
-    host: config.PICKUP_DB_HOST,
-    port: config.PICKUP_DB_PORT,
+    ...(config.PICKUP_DB_SOCKET
+      ? { socketPath: config.PICKUP_DB_SOCKET }
+      : { host: config.PICKUP_DB_HOST, port: config.PICKUP_DB_PORT }),
     user: config.PICKUP_DB_USER,
     password: config.PICKUP_DB_PASSWORD,
     database: config.PICKUP_DB_NAME,
