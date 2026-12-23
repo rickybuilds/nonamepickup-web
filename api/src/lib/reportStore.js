@@ -114,4 +114,4 @@ function storeFor(databasePath) {
   };
 }
 
-module.exports = { ReportStore, storeFor };
+module.exports = { ReportStore, storeFor, VERSION };

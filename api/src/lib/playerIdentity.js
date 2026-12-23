@@ -124,7 +124,8 @@ function combatFilters(db, cleanString, identity, options, events = false) {
   const profileVictimWhere = eventWhere(identity, "victim");
   const officialWhere = officialKillConfidenceWhere("e");
   function matchScope(alias) {
-    const filters = [`AND ${alias}.match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')`],
+    // Prefer the attacker and victim indexes for event reads.
+    const filters = [`AND ${alias === "e" ? "+" : ""}${alias}.match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')`],
       params = [];
     if (serverName) {
       filters.push(`AND ${alias}.match_id IN (SELECT match_id FROM matches WHERE server_name=?)`);

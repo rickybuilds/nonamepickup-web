@@ -1,5 +1,7 @@
 "use strict";
 
+const fs = require("node:fs/promises");
+const path = require("node:path");
 const Database = require("better-sqlite3");
 const { createHash } = require("node:crypto");
 const { gunzip, gzip } = require("node:zlib");
@@ -15,7 +17,36 @@ const MAX_CACHE_BYTES = 16 * 1024 * 1024;
 const MAX_CACHE_ENTRIES = 8;
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 
-function createGameDetailsReader(filename) {
+// Persist only the already validated public playback. Its identity includes
+// the package digest, source, round, map and conversion format.
+const playbackDir = path.join(process.env.REPORT_CACHE_DIR || path.resolve(__dirname, "../../.cache/reports"), "playback");
+async function loadPlayback(file) {
+  try {
+    const bytes = await fs.readFile(file);
+    const gzip = bytes.subarray(64);
+    if (gzip.length && gzip.length <= MAX_CACHE_BYTES && hash(gzip) === bytes.toString("ascii", 0, 64)) return gzip;
+  } catch { /* normal cache miss */ }
+}
+
+async function storePlayback(file, gzip) {
+  const temp = file + "." + process.pid + ".tmp";
+  try {
+    await fs.mkdir(playbackDir, { recursive: true, mode: 0o700 });
+    await fs.writeFile(temp, Buffer.concat([Buffer.from(hash(gzip)), gzip]), { mode: 0o600, flag: "wx" });
+    await fs.rename(temp, file);
+    const files = (await fs.readdir(playbackDir)).filter(name => /^[a-f0-9]{64}\.bin$/.test(name));
+    if (files.length > 128) {
+      const dates = await Promise.all(files.map(async name => {
+        const pathName = path.join(playbackDir, name);
+        return { pathName, time: (await fs.stat(pathName)).mtimeMs };
+      }));
+      for (const entry of dates.sort((a,b) => b.time - a.time).slice(128)) await fs.unlink(entry.pathName);
+    }
+  } catch { /* A read-only or full cache must not break playback. */ }
+  finally { await fs.unlink(temp).catch(() => {}); }
+}
+
+function createGameDetailsReader(filename, { disk = false } = {}) {
   const cache = new Map(), pending = new Map();
   let cacheBytes = 0;
 
@@ -39,7 +70,7 @@ function createGameDetailsReader(filename) {
           throw new Error("Invalid game-details package metadata");
         }
         const key = `${matchId}:${round}:${row.revision}:${row.payload_sha256}`;
-        if (!cache.has(key) && !pending.has(key)) {
+        if (!disk && !cache.has(key) && !pending.has(key)) {
           payload = db.prepare("SELECT payload FROM detail_packages WHERE round_id=?").get(row.id).payload;
         }
       })();
@@ -56,6 +87,17 @@ function createGameDetailsReader(filename) {
     }
     if (pending.has(key)) return pending.get(key);
     const work = (async () => {
+      const etag = `"tactical-db-v${VERSION}-conc3-${row.revision}-${row.payload_sha256}"`;
+      const file = path.join(playbackDir, hash(JSON.stringify([key, etag, row.source_sha256, row.map])) + ".bin");
+      if (disk) {
+        const gzip = await loadPlayback(file);
+        if (gzip) return { gzip, etag };
+        const sourceDb = new Database(filename, { readonly: true, fileMustExist: true });
+        try {
+          payload = sourceDb.prepare("SELECT payload FROM detail_packages WHERE round_id=? AND payload_sha256=? AND length(payload)=?")
+            .get(row.id, row.payload_sha256, row.bytes)?.payload;
+        } finally { sourceDb.close(); }
+      }
       if (!Buffer.isBuffer(payload) || hash(payload) !== row.payload_sha256) throw new Error("Game-details package checksum mismatch");
       const source = JSON.parse((await decode(payload, { maxOutputLength: MAX_DECODED_BYTES })).toString("utf8"));
       const playback = source.playback;
@@ -78,8 +120,10 @@ function createGameDetailsReader(filename) {
           playback.concPositionVersion = 2;
         }
       }
-      const result = { gzip: await encode(JSON.stringify(playback)),
-        etag: `"tactical-db-v${VERSION}-conc3-${row.revision}-${row.payload_sha256}"` };
+      const result = { gzip: await encode(JSON.stringify(playback), { level: 1 }), etag };
+      if (disk && result.gzip.length <= MAX_CACHE_BYTES) await storePlayback(file, result.gzip);
+      return result;
+    })().then(result => {
       if (result.gzip.length <= MAX_CACHE_BYTES) {
         while (cache.size >= MAX_CACHE_ENTRIES || cacheBytes + result.gzip.length > MAX_CACHE_BYTES) {
           const first = cache.keys().next().value;
@@ -88,7 +132,7 @@ function createGameDetailsReader(filename) {
         cache.set(key, result); cacheBytes += result.gzip.length;
       }
       return result;
-    })();
+    });
     pending.set(key, work);
     try { return await work; }
     finally { pending.delete(key); }

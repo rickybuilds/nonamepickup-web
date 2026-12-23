@@ -182,6 +182,7 @@ function tableHasColumn(table,column){
 }
 
 function timedGranularQuery(label,fn){
+  if(process.env.API_TIMING_ALL !== "1") return fn();
   console.time(label);
   try{
     return fn();
@@ -813,7 +814,7 @@ function buildGranularPlayerPayload(identity,options){
 }
 
 router.get("/player/:id/granular",(req,res)=>{
-  console.time("GRANULAR TOTAL");
+  if (process.env.API_TIMING_ALL === "1") console.time("GRANULAR TOTAL");
   try{
     const playerId=cleanString(req.params.id,100);
     if(!playerId)return sendError(res,400,"invalid_player");
@@ -827,7 +828,7 @@ router.get("/player/:id/granular",(req,res)=>{
     logRouteError("[/api/player/:id/granular]",error);
     sendError(res,500,"player_granular_failed");
   }finally{
-    console.timeEnd("GRANULAR TOTAL");
+    if (process.env.API_TIMING_ALL === "1") console.timeEnd("GRANULAR TOTAL");
   }
 });
 
