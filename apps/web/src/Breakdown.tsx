@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { read, type Match } from "./feeds";
 import { Shell, fmt, signed, label } from "./ReportUI";
@@ -234,29 +234,73 @@ function Result({ id }: { id: string }) {
     <p role="status">Loading scores…</p>
   );
 }
+type Pickup = { id: string; map: string; createdAt: number };
+
+function selectedId() {
+  return new URLSearchParams(location.search).get("id")?.trim() || "";
+}
+
+const pickupDate = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium", timeStyle: "short",
+});
+
 export default function Breakdown() {
-  const id = new URLSearchParams(location.search).get("id")?.trim() || "";
+  const [id, setId] = useState(selectedId);
+  useEffect(() => {
+    const restore = () => setId(selectedId());
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const { data, isError, refetch } = useQuery({
     queryKey: ["recentAwards"],
     queryFn: ({ signal }) =>
-      read<{ data: Match[] }>("/api/matches?limit=5", signal),
+      read<{ data: { matches: Pickup[] } }>("/api/defense-iq/options", signal),
   });
-  const current = id || data?.data[0]?.id;
+  const matches = data?.data.matches ?? [];
+  const current = id || matches[0]?.id;
+  function choose(next: string) {
+    if (!next || next === current) return;
+    const url = new URL(location.href);
+    url.searchParams.set("id", next);
+    history.pushState(null, "", url);
+    setId(next);
+  }
   return (
     <Shell view="mvp">
       <form
         className={s.controls}
         action="mvp-breakdown.html"
         onSubmit={(e) => {
+          e.preventDefault();
           const input = e.currentTarget.elements.namedItem(
             "id",
           ) as HTMLInputElement;
           input.value = input.value.trim().replace(/^#/, "").toUpperCase();
+          choose(input.value);
         }}
       >
+        <label className={s.pickupPicker}>
+          Recent completed pickup
+          <select
+            disabled={!matches.length}
+            value={matches.some(m => m.id === current) ? current : ""}
+            onChange={event => choose(event.target.value)}
+          >
+            <option value="" disabled>
+              {isError ? "Recent matches unavailable" : !data ? "Loading matches..." :
+                matches.length ? "Choose a recent match" : "No recent matches"}
+            </option>
+            {matches.map((match, i) => (
+              <option key={match.id} value={match.id}>
+                {i === 0 && "Latest · "}{match.map || "Unknown map"} &middot; #{match.id} &middot; {pickupDate.format(match.createdAt * 1000)}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
-          Match ID
+          Or enter a match ID
           <input
+            key={id}
             name="id"
             defaultValue={id}
             required
@@ -266,18 +310,18 @@ export default function Breakdown() {
         </label>
         <button>Show breakdown</button>
       </form>
-      <div className={s.recent}>
+      {matches.length > 0 && <div className={s.recent}>
         Recent{" "}
-        {data?.data.map((m) => (
+        {matches.slice(0, 5).map((m) => (
           <a
             key={m.id}
             aria-current={current === m.id ? "page" : undefined}
             href={"mvp-breakdown.html?id=" + encodeURIComponent(m.id)}
           >
-            {m.map_name} · {m.id}
+            {m.map} · {m.id}
           </a>
         ))}
-      </div>
+      </div>}
       {isError && <Failure what="recent matches" retry={refetch} />}
       {current ? (
         <Result id={current} />

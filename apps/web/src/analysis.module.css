@@ -211,6 +211,10 @@
   max-width: 100%;
   flex: 1 1 145px;
 }
+.controls .pickupPicker {
+  flex: 3 1 370px;
+  min-width: 0;
+}
 .controls select,
 .controls input {
   width: 100%;
