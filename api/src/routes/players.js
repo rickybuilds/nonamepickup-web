@@ -281,6 +281,7 @@ function fastKillEventVictimIdentityWhere(identity,alias=""){
 }
 
 function timedGranularQuery(label,fn){
+  if(process.env.API_TIMING_ALL !== "1") return fn();
   console.time(label);
   try{
     return fn();
@@ -437,7 +438,8 @@ function buildGranularPlayerPayload(identity,options={}){
   const identityWhere=fastKillEventIdentityWhere(eventIdentity,"e");
   const profileVictimWhere=fastKillEventVictimIdentityWhere(identity,"e");
   const officialWhere=officialKillConfidenceWhere("e");
-  const matchFilters=["AND e.match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')"];
+  // Keep SQLite on the attacker/victim indexes instead of probing every completed match.
+  const matchFilters=["AND +e.match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')"];
   const matchParams=[];
   if(serverName){
     matchFilters.push("AND e.match_id IN (SELECT match_id FROM matches WHERE server_name=?)");
@@ -1038,7 +1040,7 @@ function buildGranularPlayerPayload(identity,options={}){
 }
 
 router.get("/player/:id/granular",(req,res)=>{
-  console.time("GRANULAR TOTAL");
+  if (process.env.API_TIMING_ALL === "1") console.time("GRANULAR TOTAL");
   try{
     const playerId=cleanString(req.params.id,100);
     if(!playerId)return sendError(res,400,"invalid_player");
@@ -1065,7 +1067,7 @@ router.get("/player/:id/granular",(req,res)=>{
     logRouteError("[/api/player/:id/granular]",error);
     sendError(res,500,"player_granular_failed");
   }finally{
-    console.timeEnd("GRANULAR TOTAL");
+    if (process.env.API_TIMING_ALL === "1") console.timeEnd("GRANULAR TOTAL");
   }
 });
 
@@ -1089,7 +1091,8 @@ router.get("/player/:id/granular/events",(req,res)=>{
     const eventIdentity=rivalFilter?resolvePlayerIdentity(rivalFilter):identity;
     const identityWhere=fastKillEventIdentityWhere(eventIdentity,"e");
     const profileVictimWhere=fastKillEventVictimIdentityWhere(identity,"e");
-    const matchFilters=["AND e.match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')"];
+    // Keep SQLite on the attacker/victim indexes instead of probing every completed match.
+    const matchFilters=["AND +e.match_id IN (SELECT match_id FROM matches WHERE status='completed' AND match_type='pickup')"];
     const matchParams=[];
     if(serverName){
       matchFilters.push("AND e.match_id IN (SELECT match_id FROM matches WHERE server_name=?)");

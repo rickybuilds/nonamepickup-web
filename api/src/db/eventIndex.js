@@ -5,7 +5,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 
 // Only this API connection sees the views. Importers and raw history stay intact.
-module.exports = function installEventIndex(db, filename) {
+module.exports = function installEventIndex(db, filename, { once = false } = {}) {
   const tables = ["match_kill_events", "match_flag_events"];
   if (!tables.every(t => db.prepare("SELECT 1 FROM sqlite_master WHERE name=?").get(t))) return;
   const writers = tables.map(t => {
@@ -39,15 +39,20 @@ module.exports = function installEventIndex(db, filename) {
   }
   // Preload an offline audit at cutover so the first request is already clean.
   const seed = process.env.EVENT_AUDIT_FILE || filename + ".event-audit.json";
-  if (fs.existsSync(seed)) {
-    apply(JSON.parse(fs.readFileSync(seed, "utf8")), true);
-    refreshed = fs.statSync(seed).mtimeMs;
+  const offline = seed + ".prepared";
+  const source = once && fs.existsSync(offline) &&
+    (!fs.existsSync(seed) || fs.statSync(offline).mtimeMs > fs.statSync(seed).mtimeMs) ? offline : seed;
+  if (fs.existsSync(source)) {
+    apply(JSON.parse(fs.readFileSync(source, "utf8")), true);
+    refreshed = fs.statSync(source).mtimeMs;
   }
+  let finish, fail;
+  const ready = once ? new Promise((resolve, reject) => { finish = resolve; fail = reject; }) : null;
   function refresh() {
     if (busy || !db.open) return;
     const now = clock.get().map(n => n || 0);
     const full = !high || Date.now() - refreshed > 86400000 || now.some((v,i) => v < high[i]);
-    if (!full && now.every((v,i) => v === high[i])) return;
+    if (!full && now.every((v,i) => v === high[i])) return finish?.();
     busy = true;
     const args = [path.resolve(__dirname, "../../../scripts/event_audit.py"), filename];
     if (!full) args.push(...high.map(String));
@@ -58,11 +63,21 @@ module.exports = function installEventIndex(db, filename) {
         try {
           if (err) throw err;
           apply(JSON.parse(stdout), full);
+          if (once && full) {
+            try {
+              const temp = offline + "." + process.pid + ".tmp";
+              fs.writeFileSync(temp, stdout, { mode: 0o600 });
+              fs.renameSync(temp, offline);
+            } catch (error) { console.warn("Cannot save offline audit", error.message); }
+          }
+          finish?.();
         } catch (error) {
+          if (once) return fail(error);
           console.error("Event audit failed. Keeping previous exclusions.", error.message);
         }
       });
   }
   refresh();
+  if (once) return ready;
   setInterval(refresh, 60000).unref();
 };

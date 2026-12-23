@@ -86,6 +86,14 @@ function createApp({
   // CORS
   app.use(createCorsMiddleware(CORS_ORIGIN));
 
+  if (config.ELO_DB && db.name) {
+    const prepared = require("./lib/v3Reads").startV3Reads(db);
+    if (prepared) {
+      app.use("/api", prepared.serve);
+      app.locals.closeV3Reads = prepared.close;
+    }
+  }
+
   app.use("/api/miami-ping", require("./routes/miamiPing").createMiamiPingRouter(db));
 
   // Private HLTV subsystem is entirely opt-in and independent of pickup replay.

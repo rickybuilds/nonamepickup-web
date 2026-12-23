@@ -104,7 +104,7 @@ function createPickupReplaysRouter({ ingestion, logger = console }) {
 
 function createPickupReplayViewerRouter({ viewer, gameDetailsDb, legacyFilesEnabled = true, logger = console }) {
   const router = express.Router();
-  const details = createGameDetailsReader(gameDetailsDb);
+  const details = createGameDetailsReader(gameDetailsDb, { disk: process.env.API_V3_READS !== "0" });
 
   router.get("/pickup-replays/viewer/:matchId/:round/availability", async (req, res) => {
     res.set("Cache-Control", "private, no-cache");

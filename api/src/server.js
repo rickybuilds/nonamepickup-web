@@ -124,6 +124,7 @@ async function startApi() {
   if (shuttingDown) return;
   server.listen(config.PORT, "0.0.0.0", () => {
     console.log("API running on http://0.0.0.0:" + config.PORT + "/");
+    app.locals.speedrunFeeds?.start();
     setTimeout(warmAnalytics, 250).unref();
   });
 }
@@ -212,6 +213,8 @@ function shutdown(signal) {
   const forceTimer = setTimeout(() => process.exit(1), 10_000);
   forceTimer.unref();
 
+  app.locals.speedrunFeeds?.close();
+  app.locals.closeV3Reads?.();
   server.close(async () => {
     try {
       app.locals.closePredictions?.();

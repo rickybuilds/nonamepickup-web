@@ -142,12 +142,15 @@ app.use("/api", createHomeRouter({
   sendError
 }));
 
-app.use("/api/speedruns", createSpeedrunsRouter({
-  logRouteError
-}));
-app.use("/api/speedruns/comparisons", createSpeedrunComparisonsRouter({
-  logRouteError
-}));
+const speedruns = createSpeedrunsRouter({ logRouteError });
+const comparisons = createSpeedrunComparisonsRouter({ logRouteError });
+if (app.locals.closeV3Reads && process.env.API_WARM_SPEEDRUNS !== "0") {
+  const feeds = require("../lib/speedrunFeeds")(speedruns, comparisons);
+  app.use("/api/speedruns", feeds.serve);
+  app.locals.speedrunFeeds = feeds;
+}
+app.use("/api/speedruns", speedruns);
+app.use("/api/speedruns/comparisons", comparisons);
 
 app.use("/api", createQueueRouter({
   queueFile: QUEUE_FILE,

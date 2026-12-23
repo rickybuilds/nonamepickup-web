@@ -19,7 +19,7 @@ const valid = x => x != null && !["", ".", "..", "(unknown)"].includes(String(x)
 const enc = encodeURIComponent;
 const unique = values => [...new Set(values.filter(valid).map(String))];
 
-async function pages({ get, skip, count, all }) {
+async function pages({ get, skip, count, all, v3 }) {
   // Capture the actual first visit to each of the original 17 feeds.
   const feeds = {};
   for (const path of core) {
@@ -46,7 +46,12 @@ async function pages({ get, skip, count, all }) {
     "matches?limit=5000&offset=0&includePending=1", "supporters", "coolest-dude/tags",
     "kicked", "muted", "miami-ping", "predictions/config", "predictions/standings",
     "elo-pool?page=0", "shadow-elo?limit=20", "spelling/active", "status", "health"]) {
+    if (v3 && ["matches?limit=5000&offset=0&includePending=1", "muted", "leaderboard?limit=2000&days=7", "stats/mvps?limit=10", "spelling/active"].includes(path)) continue;
     await get(path, path);
+  }
+  if (v3) {
+    await get("V3 archive", "matches?includePending=1&limit=20&offset=0");
+    await get("V3 recordings", "matches?limit=4&offset=0");
   }
   if (players.length) {
     await get("player search", "players/search?limit=8&q=" + enc(players[0]));
@@ -92,6 +97,7 @@ async function pages({ get, skip, count, all }) {
     for (const suffix of ["v3", "recent?limit=15", "recent?limit=300", "recent?limit=5000",
       "permap", "granular?includeSample=1&limit=20", "granular/events?limit=20&offset=0",
       "flag-carry", "flag-carry-matches", "flag-carries"]) {
+      if (v3 && suffix === "recent?limit=300") continue;
       await get("player " + suffix, path + suffix);
     }
     await get("Vegas odds", "vegasodds/" + enc(id));
@@ -100,6 +106,7 @@ async function pages({ get, skip, count, all }) {
   for (const name of maps) {
     const base = "map/" + enc(name) + "/";
     for (const suffix of ["players", "matches", "matches?limit=5000", "flag-deaths", "kills?role=offense", "kills?role=defense"]) {
+      if (v3 && suffix === "matches") continue;
       await get("map " + suffix, base + suffix);
     }
   }
@@ -137,7 +144,7 @@ async function pages({ get, skip, count, all }) {
       playable++;
       await get("round playback", path + "/tactical");
       await get("replay clock", "match/" + enc(id) + "/round/" + round + "/replay-clock");
-      if (playable === 1) await get("legacy replay metadata", path, [410]);
+      if (!v3 && playable === 1) await get("legacy replay metadata", path, [410]);
     }
   }
   if (!playable) skip("round playback", "No replay available for these matches");

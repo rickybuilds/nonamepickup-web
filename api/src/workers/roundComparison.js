@@ -115,9 +115,12 @@ function compare(db, map) {
   return { body: JSON.stringify(result), profiles };
 }
 
-const db = new Database(workerData.path, { readonly: true, fileMustExist: true, timeout: 1000 });
-try {
-  parentPort.postMessage(compare(db, workerData.map));
-} finally {
-  db.close();
+module.exports = { compare };
+if (parentPort && require.main === module) {
+  const db = new Database(workerData.path, { readonly: true, fileMustExist: true, timeout: 1000 });
+  try {
+    parentPort.postMessage(compare(db, workerData.map));
+  } finally {
+    db.close();
+  }
 }

@@ -18,9 +18,9 @@ function createPickupFlagCarryRouter({ db, logger = console }) {
   }
 
   function sqlFilters(filters) {
-    const clauses = [`EXISTS (
-      SELECT 1 FROM player_steam_ids psi
-      WHERE CAST(psi.discord_id AS TEXT) = ? AND psi.steam_id = rp.steam_id
+    const clauses = [`rp.steam_id IN (
+      SELECT psi.steam_id FROM player_steam_ids psi
+      WHERE CAST(psi.discord_id AS TEXT) = ?
     )`];
     const params = [filters.playerId];
     if (filters.map) { clauses.push("r.map = ?"); params.push(filters.map); }
