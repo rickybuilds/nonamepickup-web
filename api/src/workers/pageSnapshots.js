@@ -8,7 +8,7 @@ const { buildLeaderboard } = require("../routes/leaderboard");
 const { parseIdList } = require("../helpers/values");
 
 const stats = require("../routes/stats");
-const db = new Database(workerData, { readonly: true });
+const db = new Database(workerData.path, { readonly: true });
 const read = db.transaction((build, checkPrivacy) => ({
   hidden: checkPrivacy ? hiddenPlayers(db) : null, payload: build()
 }));
@@ -38,6 +38,7 @@ function refresh() {
   if (elapsed >= 10000 || process.env.API_TIMING_ALL === "1") {
     console.log("[page-snapshots] refresh ms", elapsed);
   }
+  if (workerData.once) { db.close(); return; }
   setTimeout(refresh, Math.max(3000, 10000 - elapsed));
 }
 

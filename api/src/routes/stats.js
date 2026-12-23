@@ -1,5 +1,6 @@
 "use strict";
 
+const { sendDefense } = require("../lib/defenseResponse");
 const express = require("express");
 const { loadDiscordDisplayNames } = require("../lib/discordDisplayNames");
 const { registerReport } = require("../helpers/reportRoute");
@@ -9,27 +10,8 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
 
   registerReport(router, "/stats/defense-ratings", { db, reports, sendError, logRouteError }, {
     kind: "defense", prefix: "Defense", warming: "defense_ratings_warming",
-    args: () => [], render: renderDefense
+    args: () => [], render: (req, res, body) => sendDefense(req, res, body, sendError)
   });
-
-  function renderDefense(req, res, body) {
-    if (req.query.detail === "summary" || req.query.detail === "selected") {
-      const payload = JSON.parse(body);
-      const selected = req.query.detail === "selected";
-      const classId = req.query.class;
-      if (selected && (!payload.data.classes.some(item => item.id === classId) ||
-          !payload.data.maps.some(item => item.map === req.query.map))) {
-        return sendError(res, 400, "invalid_defense_selection");
-      }
-      payload.data.maps = payload.data.maps.filter(map => !selected || map.map === req.query.map).map(map => ({
-        ...map, classes: map.classes && Object.fromEntries(Object.entries(map.classes)
-          .filter(([id]) => !selected || id === classId)
-          .map(([id, bucket]) => [id, { ...bucket, observations: selected ? bucket.observations : [] }]))
-      }));
-      return res.json(payload);
-    }
-    res.send(body);
-  }
 
   router.get("/stats/capture-ratings", (req, res) => {
     try {

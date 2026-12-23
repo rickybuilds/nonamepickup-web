@@ -7,6 +7,7 @@ const { createHash } = require("node:crypto");
 // Increment whenever report semantics change incompatibly. Never load an old
 // formula's persisted result after an incompatible deployment.
 const VERSION = 2;
+const PAGE_VERSION = "pages-1-" + VERSION;
 
 function validBodies(kind, bodies) {
   if (!bodies || typeof bodies !== "object" || Array.isArray(bodies)) return false;
@@ -15,8 +16,10 @@ function validBodies(kind, bodies) {
   return keys.every(key => {
     if (typeof bodies[key] !== "string") return false;
     const payload = JSON.parse(bodies[key]);
-    return payload?.ok === true && (kind === "analytics" ? payload.data?.limit === Number(key)
+    const valid = payload?.ok === true && (kind === "analytics" ? payload.data?.limit === Number(key)
       : Array.isArray(payload.data?.maps) && Array.isArray(payload.data?.classes));
+    if (valid && kind === "defense") require("./defenseResponse").prepareDefense(bodies[key], payload);
+    return valid;
   });
 }
 
@@ -49,9 +52,8 @@ class ReportStore {
     if (Buffer.byteLength(body) > this.maxBytes) throw new Error("Report snapshot too large");
     await fs.mkdir(this.directory, { recursive: true, mode: 0o700 });
     const file = this.file(kind);
-    // One API instance and one serialized refresh: fixed temp names keep disk
-    // usage bounded to two successes plus two interrupted writes across restarts.
-    const temporary = `${file}.tmp`;
+    // Deployment preparation can run while the live API is refreshing.
+    const temporary = file + "." + process.pid + ".tmp";
     let handle;
     try {
       await fs.unlink(temporary).catch(error => { if (error.code !== "ENOENT") throw error; });
@@ -81,6 +83,32 @@ function storeFor(databasePath) {
   // the DB is moved before any request reaches this service.
   ready.catch(() => {});
   return {
+    async savePages(pages) {
+      await ready;
+      await fs.mkdir(store.directory, { recursive: true, mode: 0o700 });
+      const file = path.join(store.directory, "startup-pages.json");
+      const temp = file + "." + process.pid + ".tmp";
+      try {
+        const body = JSON.stringify({ version: PAGE_VERSION, databaseKey: store.databaseKey, pages });
+        if (Buffer.byteLength(body) > store.maxBytes) throw new Error("Startup pages too large");
+        await fs.writeFile(temp, body, { mode: 0o600, flag: "wx" });
+        await fs.rename(temp, file);
+      } finally {
+        await fs.unlink(temp).catch(() => {});
+      }
+    },
+    async loadPages() {
+      await ready;
+      const file = path.join(store.directory, "startup-pages.json");
+      try {
+        const stat = await fs.stat(file);
+        if (stat.size > store.maxBytes || Date.now() - stat.mtimeMs > 15000) return [];
+        const data = JSON.parse(await fs.readFile(file, "utf8"));
+        if (data.version !== PAGE_VERSION || data.databaseKey !== store.databaseKey ||
+            !Array.isArray(data.pages)) return [];
+        return data.pages;
+      } catch { return []; }
+    },
     async load(kind) { await ready; return store.load(kind); },
     async save(kind, value) { await ready; return store.save(kind, value); }
   };
