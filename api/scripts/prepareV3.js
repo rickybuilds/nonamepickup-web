@@ -27,6 +27,7 @@ async function prepare() {
   const active = require("../src/routes/players").createPlayersRouter(options);
   const maps = require("../src/routes/maps").createMapsRouter(options);
   const matches = require("../src/routes/matches").createMatchesRouter(options);
+  const carries = require("../src/routes/pickupFlagCarry").createPickupFlagCarryRouter(options);
   const layers = require("../src/routes/flagDeaths").createFlagDeathRouter(options);
   const limit = Math.min(32, Math.max(1, Number.parseInt(process.env.V3_PREPARE_COUNT, 10) || 6));
   const recent = db.prepare(`SELECT match_id, map_name FROM matches
@@ -69,6 +70,10 @@ async function prepare() {
       await put(active, base + "/recent?limit=5000");
       await put(active, base + "/recent?limit=15");
       await put(active, base + "/v3");
+      await put(active, base + "/permap");
+      for (const suffix of ["flag-carry", "flag-carry-matches", "flag-carries"]) {
+        await put(carries, base + "/" + suffix);
+      }
     }
     for (const name of new Set([...popular, ...recent.map(m => m.map_name)])) {
       if (!/^[a-z0-9_-]{1,64}$/i.test(name)) continue;
@@ -76,7 +81,12 @@ async function prepare() {
       await put(maps, base + "/matches?limit=5000");
       await put(maps, base + "/players");
       await put(layers, base + "/flag-deaths");
-      for (const role of ["offense", "defense"]) await put(layers, base + "/kills?role=" + role);
+      for (const role of ["offense", "defense"]) {
+        const url = base + "/kills?role=" + role;
+        const payload = await render(layers, url);
+        store.save(url, payload);
+        store.save(url + "&format=columns", require("../src/lib/killColumns")(payload));
+      }
       if (!raw.prepare("SELECT 1 FROM matches m WHERE m.status='completed' AND m.map_name=? AND EXISTS (SELECT 1 FROM match_player_classes c WHERE c.match_id=m.match_id) LIMIT 1").get(name)) continue;
       const { body, profiles } = compare(raw, name);
       const url = "/analytics/rounds?map=" + enc(name);
