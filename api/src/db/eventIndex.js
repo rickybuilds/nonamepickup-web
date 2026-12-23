@@ -38,8 +38,10 @@ module.exports = function installEventIndex(db, filename) {
     console.info("Event audit", data.matches, data.totals);
   }
   // Preload an offline audit at cutover so the first request is already clean.
-  if (process.env.EVENT_AUDIT_FILE) {
-    apply(JSON.parse(fs.readFileSync(process.env.EVENT_AUDIT_FILE, "utf8")), true);
+  const seed = process.env.EVENT_AUDIT_FILE || filename + ".event-audit.json";
+  if (fs.existsSync(seed)) {
+    apply(JSON.parse(fs.readFileSync(seed, "utf8")), true);
+    refreshed = fs.statSync(seed).mtimeMs;
   }
   function refresh() {
     if (busy || !db.open) return;

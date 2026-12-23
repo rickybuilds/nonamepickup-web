@@ -8,11 +8,11 @@ if [[ "$(pwd -P)/" == "$(realpath /var/www/tfcbot)/"* ]]; then
   exit 1
 fi
 branch=$(git branch --show-current)
-if [[ $branch == feature/v3-wrapped && ${VITE_WRAPPED:-} != review ]]; then
-  echo 'Use VITE_WRAPPED=review on the review branch.' >&2
+if [[ ${VITE_WRAPPED:-} != review ]]; then
+  echo 'Use VITE_WRAPPED=review for the protected V3 preview.' >&2
   exit 1
 fi
-if [[ $branch != v3 && $branch != feature/v3-wrapped ]]; then
+if [[ $branch != v3 ]]; then
   echo 'Run this from the separate v3 branch checkout.' >&2
   exit 1
 fi

@@ -87,6 +87,8 @@ function createApp({
   // CORS
   app.use(createCorsMiddleware(CORS_ORIGIN));
 
+  app.use("/api/miami-ping", require("./routes/miamiPing").createMiamiPingRouter(db));
+
   // Private HLTV subsystem is entirely opt-in and independent of pickup replay.
   if (process.env.HLTV_REGISTRY_ENABLED === "true") {
     const { config: hltvConfig } = require("./hltv/config");

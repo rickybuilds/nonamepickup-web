@@ -804,3 +804,23 @@ test("backfill reactivates verified bytes restored at the original storage key",
   const restored=r.ingest(manifest)[0];
   assert.equal(restored.file_status,"available");assert.equal(restored.analysis_waiver,null);
 });
+
+test("HLTV publishes processing before waiting for translation and retries a failed drain",async t=>{
+  const {registry:r,demo}=fixture(t);
+  const {queueRun,runPending}=require("../src/hltv/upstream");
+  const run=queueRun(r,demo.id,"admin");
+  const status=()=>r.db.prepare("SELECT status FROM hltv_upstream_runs WHERE id=?").get(run.id).status;
+  const order=[];
+  r.minFreeBytes=1;
+  r.storage.freeBytes=()=>{order.push("headroom");return 0;};
+  const deferred=await runPending(r,{enabled:true,waitForTranslationDrain:async()=>{
+    order.push(status());
+    throw new Error("busy");
+  }});
+  assert.equal(deferred.reason,"translation_drain_deferred");
+  assert.equal(status(),"queued");
+  assert.deepEqual(order,["processing"]);
+  const retry=await runPending(r,{enabled:true,waitForTranslationDrain:async()=>order.push(status())});
+  assert.deepEqual(order,["processing","processing","headroom"]);
+  assert.equal(retry.error_code,"insufficient_storage_headroom");
+});

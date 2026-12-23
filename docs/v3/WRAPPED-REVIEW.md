@@ -4,7 +4,7 @@ Use the existing V3 checkout and /v3/ publisher. There is one frontend. Only /v3
 
 ## Prerequisites before an approved update
 
-- The existing publisher requires the V3 read-only match API. The candidate branch feature/v3-match-preview-api contains api/src/routes/matches.js and api/src/lib/matchArchive.js on the main baseline. Review and release this API change separately through the normal API deployment process. Leave the web root on main. The preview route skips MVP persistence and the archive exposes previewMatch=true. No bot restart or schema migration is required by these two files. Verify both the list flag and a known completed match at /api/match/ID/preview. No fallback to the older GET.
+- The existing publisher requires the V3 read-only match API. The production main branch includes the archive and read-only preview routes. Keep the web root on main. The preview route skips MVP persistence and the archive exposes previewMatch=true. No bot restart or schema migration is required by these two files. Verify both the list flag and a known completed match at /api/match/ID/preview. No fallback to the older GET.
 - Prepare the private data archive offline. From a full review branch checkout run the following with Node 24 or newer and an existing generated archive as described in WRAPPED.md.
 
     node scripts/package-wrapped-review.mjs /private/archive /private/elo.db /private/bundle
@@ -27,11 +27,9 @@ The data reflects the snapshot's privacy preferences. Regenerate if they change.
     include /etc/nginx/snippets/noname-wrapped-review.conf;
 
 3. Validate with nginx -t before systemctl reload nginx. Check that unauthenticated requests to wrapped.html and the private JSON and PNG URLs receive a Basic 401. Verify that /v3/ and normal profiles remain public. Never enable the preview flag before installing protection.
-4. Use the current V3 source checkout, not the public build directory. If the branch has already been merged into v3, stay on v3 and skip the fetch and switch. Otherwise, with a clean working tree, fetch the candidate branch explicitly for single-branch clones.
+4. Use the current V3 source checkout, not the public build directory. Use the separate v3 checkout described in PREVIEW.md.
 
     cd "$HOME/noname-v3"
-    git fetch origin feature/v3-wrapped:refs/remotes/origin/feature/v3-wrapped
-    git switch -c feature/v3-wrapped origin/feature/v3-wrapped
     VITE_WRAPPED=review bash scripts/publish-v3.sh --update
 
 5. Later updates need only the last command from this checkout. It checks the API and authentication challenges before replacing files. Navigate to https://nonamepickup.servehalflife.com/v3/wrapped.html and sign in. Return to Home or a player profile in that tab. Use a private window and close it to end the review.
@@ -39,7 +37,7 @@ The data reflects the snapshot's privacy preferences. Regenerate if they change.
 
 ## Refresh the installed password-protected 2026 preview
 
-From /root/noname-v3 on feature/v3-wrapped, use git pull --ff-only origin feature/v3-wrapped. Rebuild the UI with VITE_WRAPPED=review bash scripts/publish-v3.sh after frontend changes. An isolated Node runtime from the installer may be needed in PATH for the build. Data-only refreshes do not need Node 24, npm, an API restart or an Nginx reload.
+From /root/noname-v3 on v3, use git pull --ff-only origin v3. Rebuild the UI with VITE_WRAPPED=review bash scripts/publish-v3.sh after frontend changes. An isolated Node runtime from the installer may be needed in PATH for the build. Data-only refreshes do not need Node 24, npm, an API restart or an Nginx reload.
 
 On Ubuntu with Python 3.10+, install python3-pil and fonts-dejavu-core. Run as the owner of the PM2 services (root on this host).
 
@@ -63,7 +61,7 @@ After a code update, regenerate the JSON and cards with scripts/refresh_wrapped.
 
 ## Automatic private updates
 
-From the existing /root/noname-v3 review checkout run `bash scripts/install-wrapped-live.sh` once as root after pulling feature/v3-wrapped. This installs Gunicorn if needed, seeds /var/lib/noname-wrapped/live.db, verifies socket access as www-data, upgrades the existing authenticated Nginx snippet and republishes the review UI. No PM2 changes. Keep the static review files for rollback. Do not run refresh_wrapped.py for live updates.
+From the existing /root/noname-v3 review checkout run `bash scripts/install-wrapped-live.sh` once as root after pulling v3. This installs Gunicorn if needed, seeds /var/lib/noname-wrapped/live.db, verifies socket access as www-data, upgrades the existing authenticated Nginx snippet and republishes the review UI. No PM2 changes. Keep the static review files for rollback. Do not run refresh_wrapped.py for live updates.
 
 The timer runs one minute after the previous run completes. The worker reads /root/tfcbot/elo.db in a single read-only transaction. It checks completed matches, import and parser markers, event high-water marks, identity links, MVPs, ratings and preferences. Only affected match summaries need event processing. Annual rankings and stories are recomputed together and published after validation. An in-place manual SQL correction without a changed marker can require a rebuild. To invalidate the private cache after such repairs, while the worker is idle, run `python3 -c "import sqlite3; c=sqlite3.connect('/var/lib/noname-wrapped/live.db'); c.executescript('DELETE FROM builds; DELETE FROM contributions;')"` and start noname-wrapped.service. This leaves the last published recaps intact.
 

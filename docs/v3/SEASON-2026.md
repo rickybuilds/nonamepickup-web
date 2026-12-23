@@ -36,7 +36,7 @@ The current updates-channel teaser stays in place. All review URLs use the exist
 - [Ricky](https://nonamepickup.servehalflife.com/v3/wrapped.html?year=2026&id=255834576742645761&journey=1&invite=1)
 - [Ghosty](https://nonamepickup.servehalflife.com/v3/wrapped.html?year=2026&id=1096314509565640724&journey=1&invite=1)
 
-On the Vultr host, check the current branch is feature/v3-wrapped, the existing timer and API are healthy, and the two intended reviewers are the only accounts on the password file. Do not share the password file or hashes.
+On the Vultr host, check the website checkout is on v3, the existing timer and API are healthy, and the two intended reviewers are the only accounts on the password file. Do not share the password file or hashes.
 
 ```bash
 cd /root/noname-v3

@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 conf=/etc/nginx/snippets/noname-wrapped-review.conf
 sock=/run/noname-wrapped/api.sock
-[[ $EUID == 0 && $(pwd -P) == /root/noname-v3 && $(git branch --show-current) == feature/v3-wrapped ]]
+[[ $EUID == 0 && $(pwd -P) == /root/noname-v3 && $(git branch --show-current) == v3 ]]
 [[ -s /root/tfcbot/elo.db && -s /etc/nginx/noname-wrapped.htpasswd ]]
 grep -Fq 'location ^~ /v3/wrapped-data/' "$conf"
 grep -Fq 'auth_basic_user_file /etc/nginx/noname-wrapped.htpasswd;' "$conf"

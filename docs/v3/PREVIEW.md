@@ -6,13 +6,15 @@ The separate checkout belongs outside the public directory. Use a server account
 
 The publisher checks the public match index for previewMatch=true before installing any static files. If the API is older, leave the current preview in place. No preview command upgrades the production API. Use the [isolated staging instructions](RELEASE.md) to review the new version privately. Local proxy requests allow GET and HEAD only. Public preview builds disable tag posting and use the dedicated read-only match route. They still share public feeds with production.
 
+The current preview requires the [Wrapped authentication gate](WRAPPED-REVIEW.md) and review mode before publication.
+
 ## First publication
 
 ```bash
 git clone --depth 1 --single-branch --branch v3 --sparse "$(git -C /var/www/tfcbot remote get-url origin)" "$HOME/noname-v3" &&
 cd "$HOME/noname-v3" &&
 git sparse-checkout set apps/web assets/images assets/js assets/css scripts &&
-bash scripts/publish-v3.sh
+VITE_WRAPPED=review bash scripts/publish-v3.sh
 ```
 
 ## Refresh after a push
@@ -20,7 +22,7 @@ bash scripts/publish-v3.sh
 Run this from any directory as the user who created the clone. The script checks the checkout location and branch before pulling. If the script is missing, use the first publication commands above. Never pull v3 in /var/www/tfcbot. For clones created before --update was added, first run `git -C "$HOME/noname-v3" pull --ff-only origin v3` after confirming that checkout is on v3.
 
 ```bash
-bash "$HOME/noname-v3/scripts/publish-v3.sh" --update
+VITE_WRAPPED=review bash "$HOME/noname-v3/scripts/publish-v3.sh" --update
 ```
 
 Open [the preview](https://nonamepickup.servehalflife.com/v3/). Anyone who can access that URL can see it. The production homepage stays at /. A pull alone updates source only. Publishing builds into dist-v3, copies the hashed assets first and switches leaderboard.html, player.html, compare.html, matches.html, match.html, map.html, analytics.html, mvp-breakdown.html, live.html, round-playback.html, the five speedrun pages and the four community pages before index.html. It preserves older assets for cached pages. The local development and preview commands still use /.
