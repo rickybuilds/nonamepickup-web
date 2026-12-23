@@ -28,7 +28,14 @@ class ReportCache {
       this.entries.set(kind, entry);
       if (this.store) {
         entry.loading = this.store.load(kind).then(saved => {
-          if (saved) Object.assign(entry, { bodies: saved.bodies, generatedAt: saved.generatedAt });
+          if (saved) {
+            Object.assign(entry, { bodies: saved.bodies, generatedAt: saved.generatedAt });
+            // Only trust a deployment snapshot after comparing its database revision below.
+            if (saved.revision && now >= saved.generatedAt && now - saved.generatedAt < 60000) {
+              entry.revision = "0:" + saved.revision;
+              entry.generation = 0;
+            }
+          }
         }).catch(() => {}).finally(() => { delete entry.loading; });
       }
     }

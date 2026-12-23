@@ -120,6 +120,10 @@ async function startApi() {
       new Promise(resolve => { timer = setTimeout(resolve, 1000); })
     ]);
     clearTimeout(timer);
+    if (pageSnapshots) {
+      try { await app.locals.prepareMatches(); }
+      catch (error) { console.warn("[startup-matches]", error.message); }
+    }
   }
   if (shuttingDown) return;
   server.listen(config.PORT, "0.0.0.0", () => {

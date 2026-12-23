@@ -66,7 +66,7 @@ app.get("/api/leaderboard", leaderboardHandler);
 app.use("/api", createDefenseIqRouter({ db, cleanString, sendError, logRouteError }));
 
 // Matches
-app.use("/api", createMatchesRouter({
+const matchesRouter = createMatchesRouter({
   db,
   cachedFor,
   positiveInt,
@@ -79,7 +79,13 @@ app.use("/api", createMatchesRouter({
   serializeMatch,
   sendError,
   logRouteError
-}));
+});
+app.use("/api", matchesRouter);
+app.locals.prepareMatches = async () => {
+  const render = require("../lib/renderPublicRead");
+  await render(matchesRouter, "/matches?limit=20");
+  await render(matchesRouter, "/matches?limit=50&includePending=1");
+};
 app.use("/api", createPlayersRouter({
   db,
   cleanString,

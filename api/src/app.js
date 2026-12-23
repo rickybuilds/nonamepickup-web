@@ -161,7 +161,7 @@ function createApp({
 
   app.use(["/api/leaderboard", "/api/matches", "/api/stats/capture-ratings"], compression({ level: 1 }));
   if (pageSnapshots) {
-    for (const path of ["home", "leaderboard", "stats/capture-ratings", "stats/mostGamesAndTies",
+    for (const path of ["home", "topplayers", "mapaverages", "leaderboard", "stats/capture-ratings", "stats/mostGamesAndTies",
       "stats/players", "stats/streaks", "stats/mvps", "stats/matchOutcomes"]) {
       app.get("/api/" + path, pageSnapshots.serve);
     }

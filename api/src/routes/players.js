@@ -1363,50 +1363,7 @@ router.get("/topplayers", (req, res) => {
     const cutoff = Math.floor(Date.now() / 1000) - (days * 86400);
     const cacheKey = `topplayers_${days}`;
 
-    const out = cached(cacheKey, () => {
-      const rows = db.prepare(`
-        WITH top_delta AS (
-          SELECT r.player_id,
-                 COUNT(*) AS games,
-                 SUM(r.delta) AS delta
-          FROM rating_changes r
-          JOIN matches m ON m.match_id = r.match_id
-          LEFT JOIN user_prefs prefs ON prefs.player_id = r.player_id
-          WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ? AND COALESCE(prefs.hide_elo,0)=0
-          GROUP BY r.player_id
-          HAVING games > 0
-          ORDER BY delta DESC
-          LIMIT 20
-        )
-        SELECT td.player_id,
-               MAX(rt.display_name) as display_name,
-               MAX(rt.rating)       as current_rating,
-               up.hide_elo,
-               td.games as games,
-               ${records.player},
-               td.delta as delta
-        FROM top_delta td
-        JOIN rating_changes r ON r.player_id = td.player_id
-        JOIN matches m ON m.match_id = r.match_id
-        LEFT JOIN ratings rt ON rt.player_id = td.player_id
-        LEFT JOIN user_prefs up ON up.player_id = td.player_id
-        WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ?
-        GROUP BY td.player_id
-        ORDER BY td.delta DESC
-        LIMIT 20
-      `).all(cutoff, cutoff);
-
-      // ✅ current_rating comes from the JOIN above — no extra query per row
-      return rows.map((r, i) => ({
-        rank: i + 1,
-        id: String(r.player_id),
-        player: r.display_name || String(r.player_id),
-        record: `${r.wins}-${r.losses}-${r.ties}`,
-        delta: r.hide_elo ? null : (r.delta || 0),
-        current: r.hide_elo ? null : (r.current_rating ?? null),
-        hidden: !!r.hide_elo
-      }));
-    });
+    const out = cached(cacheKey, () => topPlayers(db, cutoff));
 
     res.json({ ok: true, data: out });
   } catch (e) {
@@ -1419,4 +1376,49 @@ router.get("/topplayers", (req, res) => {
   return router;
 }
 
-module.exports = { createPlayersRouter };
+function topPlayers(db, cutoff) {
+  const rows = db.prepare(`
+    WITH top_delta AS (
+      SELECT r.player_id,
+             COUNT(*) AS games,
+             SUM(r.delta) AS delta
+      FROM rating_changes r
+      JOIN matches m ON m.match_id = r.match_id
+      LEFT JOIN user_prefs prefs ON prefs.player_id = r.player_id
+      WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ? AND COALESCE(prefs.hide_elo,0)=0
+      GROUP BY r.player_id
+      HAVING games > 0
+      ORDER BY delta DESC
+      LIMIT 20
+    )
+    SELECT td.player_id,
+           MAX(rt.display_name) as display_name,
+           MAX(rt.rating)       as current_rating,
+           up.hide_elo,
+           td.games as games,
+           ${records.player},
+           td.delta as delta
+    FROM top_delta td
+    JOIN rating_changes r ON r.player_id = td.player_id
+    JOIN matches m ON m.match_id = r.match_id
+    LEFT JOIN ratings rt ON rt.player_id = td.player_id
+    LEFT JOIN user_prefs up ON up.player_id = td.player_id
+    WHERE m.status='completed' AND m.match_type='pickup' AND m.created_at >= ?
+    GROUP BY td.player_id
+    ORDER BY td.delta DESC
+    LIMIT 20
+  `).all(cutoff, cutoff);
+
+  // ✅ current_rating comes from the JOIN above — no extra query per row
+  return rows.map((r, i) => ({
+    rank: i + 1,
+    id: String(r.player_id),
+    player: r.display_name || String(r.player_id),
+    record: `${r.wins}-${r.losses}-${r.ties}`,
+    delta: r.hide_elo ? null : (r.delta || 0),
+    current: r.hide_elo ? null : (r.current_rating ?? null),
+    hidden: !!r.hide_elo
+  }));
+}
+
+module.exports = { createPlayersRouter, topPlayers };

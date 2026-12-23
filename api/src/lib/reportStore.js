@@ -42,7 +42,7 @@ class ReportStore {
       if (saved.version !== VERSION || saved.databaseKey !== this.databaseKey ||
           !Number.isFinite(saved.generatedAt) || saved.generatedAt > this.now() + 60_000 ||
           this.now() - saved.generatedAt > this.maxAgeMs || !validBodies(kind, saved.bodies)) return null;
-      return { generatedAt: saved.generatedAt, bodies: saved.bodies };
+      return { generatedAt: saved.generatedAt, bodies: saved.bodies, revision: saved.revision };
     } catch { return null; } // Missing, unreadable or incomplete snapshots are cold starts.
     finally { if (handle) await handle.close(); }
   }

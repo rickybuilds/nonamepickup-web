@@ -103,24 +103,7 @@ function createMapsRouter({
 
   router.get("/mapaverages", (req, res) => {
     try {
-      const data = cached('mapaverages', () => {
-        const rows = db.prepare(`
-        SELECT
-          map_name,
-          COUNT(*) AS games,
-          ROUND(AVG((score_blue + score_red) / 2.0), 1) AS avg_score_per_team
-        FROM matches
-        WHERE status='completed' AND match_type='pickup'
-        GROUP BY map_name
-        ORDER BY games DESC
-      `).all();
-
-        return rows.map(r => ({
-          map: r.map_name,
-          games: r.games,
-          avgScorePerTeam: r.avg_score_per_team
-        }));
-      });
+      const data = cached('mapaverages', () => mapAverages(db));
 
       res.json({ ok: true, data });
     } catch (e) {
@@ -132,4 +115,23 @@ function createMapsRouter({
   return router;
 }
 
-module.exports = { createMapsRouter };
+function mapAverages(db) {
+  const rows = db.prepare(`
+  SELECT
+    map_name,
+    COUNT(*) AS games,
+    ROUND(AVG((score_blue + score_red) / 2.0), 1) AS avg_score_per_team
+  FROM matches
+  WHERE status='completed' AND match_type='pickup'
+  GROUP BY map_name
+  ORDER BY games DESC
+`).all();
+
+  return rows.map(r => ({
+    map: r.map_name,
+    games: r.games,
+    avgScorePerTeam: r.avg_score_per_team
+  }));
+}
+
+module.exports = { createMapsRouter, mapAverages };

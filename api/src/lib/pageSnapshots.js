@@ -20,7 +20,7 @@ function buildStartupPages(path) {
     worker.on("message", page => pages.push(page));
     worker.once("error", reject);
     worker.once("exit", code => {
-      if (code || pages.length !== 10) return reject(new Error("Incomplete page preparation"));
+      if (code || pages.length !== 12) return reject(new Error("Incomplete page preparation"));
       resolve(pages);
     });
   });
@@ -36,7 +36,7 @@ function startPageSnapshots(db) {
     for (const page of saved) {
       if (!page || typeof page.body !== "string" || !Number.isFinite(page.started) ||
           page.started > Date.now() || Date.now() - page.started > 15000 || pages.has(page.key)) continue;
-      if (["leaderboard", "leaderboard:7", "home"].includes(page.key) && typeof page.hidden !== "string") continue;
+      if (["topplayers", "leaderboard", "leaderboard:7", "home"].includes(page.key) && typeof page.hidden !== "string") continue;
       if (JSON.parse(page.body)?.ok !== true) continue;
       install(page);
     }
@@ -50,6 +50,7 @@ function startPageSnapshots(db) {
 
   function serve(req, res, next) {
     let key = req.route.path.slice(5);
+    if (key === "topplayers" && positiveInt(req.query.days, 30, 1, 3650) !== 30) return next();
     if (key === "leaderboard") {
       if (positiveInt(req.query.limit, 50, 1, 2000) !== 2000) return next();
       const days = nonNegativeInt(req.query.days, 30, 3650);

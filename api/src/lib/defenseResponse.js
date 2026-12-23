@@ -16,6 +16,9 @@ function prepareDefense(body, parsed) {
   const summary = JSON.stringify({ ...payload, data: { ...payload.data, maps } });
   const view = { body, payload, summary };
   latest = view;
+  gzip(body, { level: 1 }, (error, bytes) => {
+    if (!error) view.fullGzip = bytes;
+  });
   gzip(summary, { level: 1 }, (error, bytes) => {
     if (!error) view.gzip = bytes;
   });
@@ -24,7 +27,13 @@ function prepareDefense(body, parsed) {
 
 function sendDefense(req, res, body, sendError) {
   const { detail, map, class: classId } = req.query;
-  if (detail !== "summary" && detail !== "selected") return res.send(body);
+  if (detail !== "summary" && detail !== "selected") {
+    res.vary("Accept-Encoding");
+    if (latest?.body === body && latest.fullGzip && req.acceptsEncodings("gzip", "identity") === "gzip") {
+      return res.set("Content-Encoding", "gzip").send(latest.fullGzip);
+    }
+    return res.send(body);
+  }
   const view = prepareDefense(body);
   if (detail === "summary") {
     res.vary("Accept-Encoding");

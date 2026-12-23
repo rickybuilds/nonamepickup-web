@@ -51,7 +51,9 @@ function createMatchesRouter({
     }
   });
 
-  // FIXED: default limit of 100 instead of unbounded
+  // Keep only common first-page rosters. Refresh on SQLite changes and
+  // attach transient live-server associations separately on every read.
+  const firstPages = new Map();
   router.get("/matches", (req, res) => {
     try {
       const rawLimit = positiveInt(req.query.limit, 100, 1, maxMatchLimit);
@@ -65,7 +67,6 @@ function createMatchesRouter({
       const cacheKey = `matches:${rawLimit}:${offset}:${includePending ? 1 : 0}`;
 
       const load = () => {
-        const matchServers = readMatchServers(dataDir);
         // Search expands both JSON rosters. Count its matches in the same pass.
         const search = archive && !!String(req.query.q || "").trim();
         const sql = `
@@ -79,21 +80,30 @@ function createMatchesRouter({
         const total = rows[0]?.match_count ?? (search && !offset ? 0 :
           db.prepare(`SELECT COUNT(*) AS c FROM matches AS m ${where}`).get(...args).c);
         const playersByMatch = loadMatchPlayers(rows);
-        const out = rows.map(row => {
-          const match = serializeMatch(row, playersByMatch);
-          const server = matchServers.get(String(row.match_id));
-          return {
-            ...match,
-            serverKey: server?.serverKey || null,
-            serverIp: server?.serverIp || null
-          };
-        });
+        const out = rows.map(row => serializeMatch(row, playersByMatch));
         return { ok: true, ...(archive ? { archive: true, previewMatch: true } : {}), data: out, count: out.length, total, offset, limit: rawLimit };
       };
-      const payload = archive ? load() : cachedFor(cacheKey, 1000, load);
+      let payload;
+      if (!archive && !offset && (rawLimit === 20 || rawLimit === 50)) {
+        const version = db.pragma("data_version", { simple: true });
+        const changes = db.prepare("SELECT total_changes()").pluck().get();
+        let entry = firstPages.get(cacheKey);
+        if (!entry || entry.version !== version || entry.changes !== changes || Date.now() >= entry.until) {
+          entry = { version, changes, until: Date.now() + 10000, payload: load() };
+          firstPages.set(cacheKey, entry);
+        }
+        payload = entry.payload;
+      } else {
+        payload = archive ? load() : cachedFor(cacheKey, 1000, load);
+      }
+      const servers = readMatchServers(dataDir);
+      const data = payload.data.map(match => {
+        const server = servers.get(String(match.id));
+        return { ...match, serverKey: server?.serverKey || null, serverIp: server?.serverIp || null };
+      });
 
       res.setHeader("Cache-Control", "public, max-age=1, stale-while-revalidate=2");
-      res.json(payload);
+      res.json({ ...payload, data });
     } catch (e) {
       logRouteError("[/api/matches]", e);
       sendError(res, 500, "matches_failed");

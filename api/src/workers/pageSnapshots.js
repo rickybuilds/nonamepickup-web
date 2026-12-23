@@ -18,6 +18,8 @@ const read = db.transaction((build, checkPrivacy) => ({
 function refresh() {
   const cycleStart = Date.now();
   for (const [key, build, checkPrivacy] of [
+    ["topplayers", () => ({ ok: true, data: require("../routes/players").topPlayers(db, Math.floor(Date.now() / 1000) - 30 * 86400) }), true],
+    ["mapaverages", () => ({ ok: true, data: require("../routes/maps").mapAverages(db) })],
     ["leaderboard", () => buildLeaderboard(db, 2000, 0, parseIdList), true],
     ["leaderboard:7", () => buildLeaderboard(db, 2000, 7, parseIdList), true],
     ["home", () => ({ ok: true, data: buildHome(db) }), true],

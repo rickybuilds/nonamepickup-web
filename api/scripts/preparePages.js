@@ -4,16 +4,24 @@
 // atomic rename, so the existing API can continue serving during preparation.
 const { ELO_DB } = require("../src/config");
 const { storeFor } = require("../src/lib/reportStore");
-const { runReport } = require("../src/lib/reportCache");
+const { runReport, createRevisionReader } = require("../src/lib/reportCache");
 const { buildStartupPages } = require("../src/lib/pageSnapshots");
 
 async function prepare() {
   const store = storeFor(ELO_DB);
+  const Database = require("better-sqlite3");
+  function readRevision() {
+    const db = new Database(ELO_DB, { readonly: true, fileMustExist: true });
+    try { return createRevisionReader(db)(); }
+    finally { db.close(); }
+  }
   for (const kind of ["analytics", "defense"]) {
     const saved = await store.load(kind);
-    if (!saved || Date.now() - saved.generatedAt > 60000) {
+    const revision = readRevision();
+    if (!saved || saved.revision !== revision || Date.now() - saved.generatedAt > 60000) {
       const bodies = await runReport(ELO_DB, kind);
-      await store.save(kind, { generatedAt: Date.now(), bodies });
+      await store.save(kind, { generatedAt: Date.now(), bodies,
+        revision: revision === readRevision() ? revision : undefined });
       if (!await store.load(kind)) throw new Error("Cannot restore " + kind);
     }
     console.log("[prepared]", kind);
