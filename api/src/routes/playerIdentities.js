@@ -32,7 +32,7 @@ const PLAYER_IDENTITIES_SQL = `
       WHERE sip.steam_id = pi.steam_id
     ) AS ip_count
   FROM player_identities pi
-  LEFT JOIN ratings r ON CAST(r.player_id AS TEXT) = CAST(pi.discord_id AS TEXT)
+  LEFT JOIN ratings r ON r.player_id = CAST(pi.discord_id AS TEXT)
   ORDER BY pi.last_seen DESC
 `;
 
@@ -51,7 +51,7 @@ const PLAYER_IDENTITY_SQL = `
     last_seen,
     connection_count
   FROM player_identities pi
-  LEFT JOIN ratings r ON CAST(r.player_id AS TEXT) = CAST(pi.discord_id AS TEXT)
+  LEFT JOIN ratings r ON r.player_id = CAST(pi.discord_id AS TEXT)
   LEFT JOIN steam_profiles sp ON sp.steam_id = pi.steam_id
   WHERE pi.steam_id = ?
 `;
@@ -102,7 +102,7 @@ const PLAYERS_BY_IP_SQL = `
     MAX(sip.last_seen) AS last_seen
   FROM steam_ip_history sip
   LEFT JOIN player_identities pi ON pi.steam_id = sip.steam_id
-  LEFT JOIN ratings r ON CAST(r.player_id AS TEXT) = CAST(pi.discord_id AS TEXT)
+  LEFT JOIN ratings r ON r.player_id = CAST(pi.discord_id AS TEXT)
   WHERE sip.ip = ?
   GROUP BY sip.steam_id, pi.current_name, pi.discord_id, r.display_name
   ORDER BY last_seen DESC, times_seen DESC
@@ -145,7 +145,7 @@ const PLAYER_IDENTITIES_PAGE_SELECT = `
       WHERE sip.steam_id = pi.steam_id
     ) AS ip_count
   FROM player_identities pi
-  LEFT JOIN ratings r ON CAST(r.player_id AS TEXT) = CAST(pi.discord_id AS TEXT)
+  LEFT JOIN ratings r ON r.player_id = CAST(pi.discord_id AS TEXT)
   LEFT JOIN steam_profiles sp ON sp.steam_id = pi.steam_id
 `;
 
@@ -191,7 +191,8 @@ function playerIdentityPageQuery({ query, filter, page, limit }) {
     where,
     params,
     offset,
-    countSql: `SELECT COUNT(*) AS total FROM player_identities pi LEFT JOIN ratings r ON CAST(r.player_id AS TEXT) = CAST(pi.discord_id AS TEXT) ${where}`,
+    countSql: `SELECT COUNT(*) AS total FROM player_identities pi
+      ${normalizedQuery ? "LEFT JOIN ratings r ON r.player_id = CAST(pi.discord_id AS TEXT)" : ""} ${where}`,
     rowsSql: `${PLAYER_IDENTITIES_PAGE_SELECT} ${where} ORDER BY pi.last_seen DESC LIMIT ? OFFSET ?`
   };
 }

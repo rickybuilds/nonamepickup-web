@@ -57,7 +57,7 @@ async function pages({ get, skip, count, all, v3 }) {
     await get("player search", "players/search?limit=8&q=" + enc(players[0]));
     await get("directory search", "players/search?directory=1&limit=13&q=" + enc(players[0]));
   }
-  if (players.length > 1) await get("player comparison", "compare?p1=" + enc(players[0]) + "&p2=" + enc(players[1]));
+  if (players.length > 1) await get("player comparison", "compare?p1=" + enc(players[0]) + "&p2=" + enc(players[1]) + (v3 ? "&offset=0" : ""));
   else skip("player comparison", "Two players required");
   if (linked) await get("Steam profile", "steam/profile/" + enc(linked.id));
   else skip("Steam profile", "No linked Steam account");

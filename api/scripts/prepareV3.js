@@ -25,6 +25,10 @@ async function prepare() {
   };
   const store = writer(db);
   const active = require("../src/routes/players").createPlayersRouter(options);
+  const pairs = require("../src/routes/compare").createCompareRouter({
+    ...options, ...require("../src/helpers/urls"),
+    ...require("../src/db/statements").createCompareStatements(db, options.matchColumns)
+  });
   const maps = require("../src/routes/maps").createMapsRouter(options);
   const matches = require("../src/routes/matches").createMatchesRouter(options);
   const carries = require("../src/routes/pickupFlagCarry").createPickupFlagCarryRouter(options);
@@ -59,6 +63,15 @@ async function prepare() {
         }
       }
     }
+    // Cap quadratic work even when the site prepares a larger player directory.
+    const frequent = ids.slice(0, 8);
+    for (const p1 of frequent) {
+      for (const p2 of frequent) {
+        if (p1 !== p2) await put(pairs, "/compare?p1=" + enc(p1) + "&p2=" + enc(p2));
+      }
+    }
+    const analytics = require("../src/routes/analytics").createAnalyticsRouter(options);
+    await put(analytics, "/analytics/rounds");
     for (const id of ids) {
       const base = "/player/" + enc(id);
       const url = base + "/granular?includeSample=1&limit=20";
@@ -96,6 +109,9 @@ async function prepare() {
     for (const { match_id: id } of recent) {
       await put(matches, "/match/" + enc(id) + "/preview");
       for (const round of [1, 2]) {
+        const clock = "/match/" + enc(id) + "/round/" + round + "/replay-clock";
+        const alignment = await render(matches, clock);
+        if (Number.isFinite(alignment.offsetSeconds)) store.save(clock, alignment);
         try { await replays.read(id, round); }
         catch (error) { console.warn("[v3-reads] replay unavailable", error.message); }
       }

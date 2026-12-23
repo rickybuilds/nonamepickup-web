@@ -15,13 +15,19 @@ module.exports = function speedrunFeeds(router, comparisons) {
       async function fill(url) {
         if (stopped) return;
         const replay = url.startsWith("/replay/");
+        const fixedRun = url.startsWith("/replay/run/");
         const existing = entries.get(url);
-        if (replay && existing?.until > Date.now() + 30000) return;
+        if (fixedRun && existing?.until > Date.now() + 30000) return;
         const body = await render(router, url);
         const bytes = Buffer.from(JSON.stringify(body));
-        if (bytes.length <= (replay ? 4 : 1) * 1024 * 1024 && (entries.has(url) || entries.size < 24)) {
+        if (bytes.length <= (replay ? 4 : 1) * 1024 * 1024 && (entries.has(url) || entries.size < 32)) {
           const compressed = bytes.length > 8192 ? await gzip(bytes, { level: 1 }) : null;
-          if (!stopped) entries.set(url, { bytes, compressed, until: Date.now() + (replay ? 120000 : 30000) });
+          const size = bytes.length + (compressed?.length || 0);
+          let total = size;
+          for (const [key, item] of entries) if (key !== url) total += item.size;
+          if (!stopped && total <= 32 * 1024 * 1024) {
+            entries.set(url, { bytes, compressed, size, until: Date.now() + (fixedRun ? 120000 : 30000) });
+          }
         }
         return body;
       }
@@ -40,6 +46,21 @@ module.exports = function speedrunFeeds(router, comparisons) {
       }
       for (const run of (summary?.recentRuns || []).filter(r => r.hasReplay).slice(0, 3)) {
         if (/^[0-9]+$/.test(run.runId)) await fill("/replay/run/" + run.runId).catch(() => {});
+      }
+      // Only follow public records from the three most recently played maps.
+      // A record can change owners, so these replays use the short feed TTL.
+      const maps = new Set((summary.recentRuns || []).map(run => run.map).filter(Boolean));
+      for (const map of [...maps].slice(0, 3)) {
+        if (map === "." || map === "..") continue;
+        const name = encodeURIComponent(map);
+        const detail = await safeFill("/maps/" + name);
+        if (!detail) continue;
+        await safeFill("/maps/" + name + "/progression");
+        const record = detail.leaderboard?.find(row => row.hasReplay && row.classId && row.steamId);
+        if (record) {
+          await safeFill("/replay/" + name + "/" + encodeURIComponent(record.classId) + "/" +
+            encodeURIComponent(record.steamId));
+        }
       }
     } catch (error) {
       console.warn("[speedrun-feeds]", error.message);

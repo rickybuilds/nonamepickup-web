@@ -24,6 +24,9 @@ function key(url) {
   const pos = url.indexOf("?");
   if (pos === -1) return url;
   const query = new URLSearchParams(url.slice(pos + 1));
+  if (url.slice(0, pos) === "/compare" && query.getAll("offset").length === 1 && query.get("offset") === "0") {
+    query.delete("offset");
+  }
   query.sort();
   return url.slice(0, pos) + (query.toString() ? "?" + query : "");
 }
@@ -32,6 +35,7 @@ function revision(db) {
   return digest(JSON.stringify(db.prepare(`
     SELECT COUNT(*), MAX(created_at), (SELECT MAX(id) FROM main.match_kill_events),
       (SELECT MAX(id) FROM main.match_flag_events),
+      (SELECT MAX(processed_at) FROM pickup_kill_rounds),
       (SELECT MAX(imported_at) FROM match_stat_imports WHERE status='ok'),
       (SELECT group_concat(quote(discord_id)||quote(steam_id)||quote(is_primary)) FROM player_steam_ids),
       (SELECT group_concat(quote(player_id)||quote(display_name)||quote(rating)) FROM ratings)
