@@ -1,3 +1,41 @@
+// A player at the tunnel entrance, looking out across the two bases.
+export const personalCover = `<figure aria-hidden="true"><svg viewBox="0 0 700 750">
+  <defs>
+    <linearGradient id="wrapped-sky" x2="0" y2="1">
+      <stop stop-color="#294575"/><stop offset=".62" stop-color="#90565e"/><stop offset="1" stop-color="#ff9e51"/>
+    </linearGradient>
+    <clipPath id="wrapped-horizon"><circle cx="350" cy="396" r="305"/></clipPath>
+  </defs>
+  <g clip-path="url(#wrapped-horizon)">
+    <path fill="url(#wrapped-sky)" d="M0 0h700v720H0z"/>
+    <circle cx="350" cy="390" r="222" fill="#ff9e51"/>
+    <path fill="#ffcd79" d="M137 326a222 222 0 0 1 426 0z"/>
+    <path stroke="#b55848" stroke-width="8" d="M111 362h480m-480 24h480m-480 26h480m-480 28h480m-480 32h480"/>
+    <path fill="#363551" d="M0 390l99-40 84 66 55-32 135 53 104-68 60 29 83-69 80 49v310H0z"/>
+    <path stroke="#fff3d7" stroke-width="5" d="M156 424V246m384 178V246"/>
+    <g class="flag" stroke="#101320" stroke-width="5">
+      <path fill="#ff5845" d="M154 253l-97 12 22 25-25 32 100-14z"/>
+      <path fill="#559aff" d="M543 253l97 12-22 25 25 32-100-14z"/>
+    </g>
+    <path fill="#151729" d="M0 399h179v41h50v250H0zm700 0H521v41h-50v250h229z"/>
+    <path stroke="#ff5845" stroke-width="15" d="M0 417h179"/>
+    <path stroke="#559aff" stroke-width="15" d="M521 417h179"/>
+    <path stroke="#ffcf73" stroke-dasharray="25 14" stroke-width="11" d="M68 450h110m345 0h110"/>
+  </g>
+  <g stroke="#090e1b" stroke-linejoin="round" stroke-width="9">
+    <path fill="#191e31" d="M289 329h122l-6 75 81 46 81 31 56 207H77l56-207 81-31 81-46z"/>
+    <path fill="#353b50" d="M257 315l12-57 37-34h88l37 34 12 57-10 49-54 14h-58l-54-14z"/>
+    <path fill="#171c2c" d="M258 307l92 9 92-9 8 28-100 11-100-11z"/>
+    <path fill="#30364b" d="M229 447l27-48 94 13 94-13 27 48-27 232H256z"/>
+    <path fill="#151a29" d="M223 454l127 22 127-22-21 216H244z"/>
+    <path fill="#42465a" d="M239 447l-82 8-44 32-27 82 117 30 50-103zm222 0 82 8 44 32 27 82-117 30-50-103z"/>
+  </g>
+  <path fill="#ffb566" d="M263 299l11-40 34-30h84l34 30 11 40-23-35-31-21h-66l-31 21zM264 405l86 13 86-13-16 14-70 11-70-11z"/>
+  <path fill="#ff6952" d="M95 559l23-69 42-30 74-7-67 23-33 27-13 63z"/>
+  <path fill="#68acff" d="M605 559l-23-69-42-30-74-7 67 23 33 27 13 63z"/>
+  <path fill="#fff3d7" fill-rule="evenodd" d="M276 518l13-13h43l12 12v39l-40 25v7h40v20h-68v-38l43-27v-18h-19v13h-24zm81 0 13-13h50v20h-39v18h32l12 12v40l-13 13h-42l-13-13zm24 44v26h20v-26z"/>
+</svg></figure>`;
+
 export function fortress(i, headline, award) {
   const icon = award
     ? 4

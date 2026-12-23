@@ -27,7 +27,7 @@ import {
   useYears,
 } from "./WrappedLaunch";
 import { names as weaponNames } from "./weaponNames";
-import { story, fortress, type Recap } from "./wrappedStory";
+import { story, fortress, personalCover, type Recap } from "./wrappedStory";
 import h from "./home.module.css";
 import s from "./wrapped.module.css";
 
@@ -480,9 +480,10 @@ function Player({
       >
         <div
           className={s.art}
+          data-dense={i > 0 && Boolean(slide.extra || streak)}
           data-paused={!playing}
           dangerouslySetInnerHTML={{
-            __html: fortress(
+            __html: i === 0 && !community ? personalCover : fortress(
               i,
               slide.headline,
               slide.tag.startsWith("NoName Awards"),

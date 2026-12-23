@@ -35,6 +35,7 @@ export function story(
     extra: string;
   }[];
 };
+export const personalCover: string;
 export function fortress(
   index: number,
   headline: string,

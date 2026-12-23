@@ -489,6 +489,9 @@
     opacity: 0.2;
     width: min(85%, 40vh);
   }
+  .art[data-dense="true"] {
+    opacity: 0.09;
+  }
   .scene[data-cover="true"] .art {
     opacity: 0.94;
     width: min(94%, 40vh);
@@ -715,6 +718,11 @@
   .scene[data-cover="true"] .art {
     mask-image: linear-gradient(transparent, black 45%, black 80%, transparent);
   }
+  .scene[data-cover="true"] .art:has(:global(#wrapped-horizon)) {
+    bottom: 26px;
+    width: min(94%, 36vh);
+    mask-image: linear-gradient(transparent 8%, black 45%, black 82%, transparent 96%);
+  }
   .scene article {
     text-shadow: 0 2px 6px #080d14;
   }
@@ -724,6 +732,12 @@
   }
   .extra p + p {
     margin-top: 8px;
+  }
+}
+@media (max-width: 800px) and (max-height: 700px) {
+  .scene[data-cover="true"] .art:has(:global(#wrapped-horizon)) {
+    width: min(70%, 24vh);
+    bottom: 72px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
