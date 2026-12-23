@@ -111,10 +111,6 @@ async function queryTimeleft(serverIp,serverPort){
         return res.json(queueSnapshot);
       }
 
-      const raw=await fs.promises.readFile(queueFile,"utf8");
-      const queue=JSON.parse(raw||"[]");
-      if (!Array.isArray(queue)) throw new Error("queue_not_array");
-
       async function readLiveStates(){
         let files=[];
         try{
@@ -147,8 +143,12 @@ async function queryTimeleft(serverIp,serverPort){
           .sort((a,b)=>Number(b.updated_at||0)-Number(a.updated_at||0));
       }
 
-      const servers=await readServers();
-		const liveMatches=await Promise.all((await readLiveStates()).map(async live=>{
+      const [raw,servers,states]=await Promise.all([
+        fs.promises.readFile(queueFile,"utf8"),readServers(),readLiveStates()
+      ]);
+      const queue=JSON.parse(raw||"[]");
+      if (!Array.isArray(queue)) throw new Error("queue_not_array");
+      const liveMatches=await Promise.all(states.map(async live=>{
 		  const server=servers[live.serverKey]||{};
 		  const serverIp=server.host||null;
 		  const serverPort=Number(server.port||27015);
