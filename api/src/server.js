@@ -70,7 +70,10 @@ const pickupLive = new PickupLiveService({
   maxBatchBytes: config.PICKUP_LIVE_MAX_BATCH_BYTES
 });
 
+const pageSnapshots = process.env.API_PAGE_SNAPSHOTS === "0" || db.memory
+  ? null : require("./lib/pageSnapshots").startPageSnapshots(db);
 const app = createApp({
+  pageSnapshots,
   db,
   fs,
   config,
@@ -194,6 +197,7 @@ function shutdown(signal) {
       app.locals.closePredictions?.();
       app.locals.closeHltv?.();
       pickupLive.close();
+      await pageSnapshots?.close();
       db.close();
       await closePickupPool();
     } finally {

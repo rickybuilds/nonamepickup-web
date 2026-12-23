@@ -26,7 +26,8 @@ function createApp({
   statements,
   pickupIngestion,
   pickupReplayViewer,
-  pickupLive
+  pickupLive,
+  pageSnapshots
 }) {
   const {
     PUBLIC_DIR,
@@ -68,6 +69,7 @@ function createApp({
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", TRUST_PROXY);
+  app.use("/api", require("./middleware/apiTiming").apiTiming);
   app.use("/api/speedruns/replay", compression({ threshold: 0 }));
 
   app.use(securityHeaders);
@@ -146,6 +148,14 @@ function createApp({
 
   // static
   registerStaticFiles(app, PUBLIC_DIR);
+
+  app.use(["/api/leaderboard", "/api/matches", "/api/stats/capture-ratings"], compression({ level: 1 }));
+  if (pageSnapshots) {
+    for (const path of ["home", "leaderboard", "stats/capture-ratings", "stats/mostGamesAndTies",
+      "stats/players", "stats/streaks", "stats/mvps", "stats/matchOutcomes"]) {
+      app.get("/api/" + path, pageSnapshots.serve);
+    }
+  }
 
   const leaderboardHandler = createLeaderboardHandler({ db, positiveInt, nonNegativeInt, parseIdList, logRouteError, sendError });
 
