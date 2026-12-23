@@ -354,7 +354,7 @@ function createDashboard({
       if(active==="vision"&&!replays.some(r=>String(r.round)===roundFilter))roundFilter=String(replays[0]?.round||1);
       if(active!=="vision"&&roundFilter!=="all"&&!data.roundIds.includes(Number(roundFilter)))roundFilter="all";
     }
-    function scoreboard(view) {
+    function roundSides(view) {
       const normalize=value=>String(value||"").trim().toLowerCase();
       const round=view.rounds[0];
       const offense=normalize(round?.offense_team),defense=normalize(round?.defense_team);
@@ -365,8 +365,12 @@ function createDashboard({
         if(names.has(defense))return "Defense";
         return "";
       }
-      const teams=view.teams.filter(t=>filter==="both"||filter===t.color)
-        .map(team=>({team,role:side(team)}));
+      return view.teams.map(side);
+    }
+    function scoreboard(view) {
+      const roles=roundSides(view);
+      const teams=view.teams.map((team,i)=>({team,role:roles[i]}))
+        .filter(({team})=>filter==="both"||filter===team.color);
       const order={Offense:0,"":1,Defense:2};
       teams.sort((a,b)=>order[a.role]-order[b.role]);
       const columns=fields.length+(renderRatings?3:2);
@@ -399,11 +403,26 @@ function createDashboard({
       const classes=breakdown(view,"class",filter);
       return players+`<div class="analytics-support">${classes}${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div>`;
     }
-    function roundSection(id) {
-      const view=roundView(data,id);
+    let compareRoles=false;
+    function damageRounds() {
+      const views=data.roundIds.map(id=>roundView(data,id));
+      const normal=()=>views.map(view=>roundSection(view.selectedRound,view)).join("");
+      if(views.length!==2)return normal();
+      const sides=views.map(roundSides);
+      const roles=["Defense","Offense"];
+      // Both teams must have recorded one round on each side.
+      if(!sides.every(pair=>roles.every(role=>pair.includes(role)))||sides[0][0]===sides[1][0])return normal();
+      const toggle=`<div class="analytics-filter"><button type="button" data-compare-roles aria-pressed="${compareRoles}">Compare by role</button></div>`;
+      if(!compareRoles)return toggle+normal();
+      return toggle+roles.map(role=>{
+        const teams=data.teams.map((_,i)=>views[sides[0][i]===role?0:1].teams[i]);
+        return roundSection(role,{teams});
+      }).join("");
+    }
+    function roundSection(id,view=roundView(data,id)) {
       const teams=view.teams.filter(t=>filter==="both"||filter===t.color);
       return `<section class="report-round" aria-labelledby="report-round-${id}">
-        <h2 id="report-round-${id}">Round ${id}</h2>
+        <h2 id="report-round-${id}">${view.selectedRound?`Round ${id}`:id}</h2>
         <div class="analytics-summaries ${filter!=="both"?"single-team":""}">${teams.map(summary).join("")}</div>
         ${stats(view)}
       </section>`;
@@ -435,7 +454,8 @@ function createDashboard({
         content.innerHTML=views.map(scoreboard).join("")+extras+(stacked?
           `<section class="report-round"><h2>Full match</h2>${breakdown(data,"class",filter,true)}</section>`:"");
         renderRatings?.();
-      }else if(stacked)content.innerHTML=data.roundIds.map(roundSection).join("");
+      }else if(stacked&&active==="damage")content.innerHTML=damageRounds();
+      else if(stacked)content.innerHTML=data.roundIds.map(id=>roundSection(id)).join("");
       else if(statsTab)content.innerHTML=stats(viewData);
       if(active==="timeline")content.innerHTML=timeline(viewData,filter,timelineState);
       if(active==="pace")content.innerHTML=pace(viewData,filter);
@@ -447,6 +467,12 @@ function createDashboard({
       }
     }
     root.addEventListener("click",event=>{
+      if(event.target.closest("[data-compare-roles]")){
+        compareRoles=!compareRoles;
+        render();
+        content.querySelector("[data-compare-roles]")?.focus({preventScroll:true});
+        return;
+      }
       if(event.target.closest(".nn-round-meter"))return;
       const detail=event.target.closest(".round-player")?.querySelector("[data-round-detail]");
       if(detail){
