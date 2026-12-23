@@ -46,7 +46,7 @@ async function storePlayback(file, gzip) {
   finally { await fs.unlink(temp).catch(() => {}); }
 }
 
-function createGameDetailsReader(filename, { disk = false } = {}) {
+function createGameDetailsReader(filename, { disk = false, offline = false } = {}) {
   const cache = new Map(), pending = new Map();
   let cacheBytes = 0;
 
@@ -87,7 +87,7 @@ function createGameDetailsReader(filename, { disk = false } = {}) {
     }
     if (pending.has(key)) return pending.get(key);
     const work = (async () => {
-      const etag = `"tactical-db-v${VERSION}-conc3-${row.revision}-${row.payload_sha256}"`;
+      const etag = `"tactical-db-v${VERSION}-conc3-gzip2-${row.revision}-${row.payload_sha256}"`;
       const file = path.join(playbackDir, hash(JSON.stringify([key, etag, row.source_sha256, row.map])) + ".bin");
       if (disk) {
         const gzip = await loadPlayback(file);
@@ -120,7 +120,7 @@ function createGameDetailsReader(filename, { disk = false } = {}) {
           playback.concPositionVersion = 2;
         }
       }
-      const result = { gzip: await encode(JSON.stringify(playback), { level: 1 }), etag };
+      const result = { gzip: await encode(JSON.stringify(playback), { level: offline ? 6 : 1 }), etag };
       if (disk && result.gzip.length <= MAX_CACHE_BYTES) await storePlayback(file, result.gzip);
       return result;
     })().then(result => {

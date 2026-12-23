@@ -198,7 +198,7 @@ function syncNnMvps() {
 }
 
 const nnMvpStartupTimer = config.NN_MVP_SYNC_INTERVAL_MS > 0
-  ? setTimeout(syncNnMvps, 500)
+  ? setTimeout(syncNnMvps, Math.min(10000, config.NN_MVP_SYNC_INTERVAL_MS / 2))
   : null;
 nnMvpStartupTimer?.unref();
 const nnMvpSyncTimer = nnMvpStartupTimer

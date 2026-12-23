@@ -38,8 +38,8 @@ module.exports = function speedrunFeeds(router, comparisons) {
       await render(comparisons, "/summary").catch(() => {});
       await safeFill("/server-maps");
       await safeFill("/recent");
-      await safeFill("/records?limit=100");
-      await safeFill("/maps?limit=10&sort=name&with_records=1&paginated=1");
+      const records = await safeFill("/records?limit=100");
+      const cards = await safeFill("/maps?limit=10&sort=name&with_records=1&paginated=1");
       const runners = await safeFill("/players?limit=50");
       for (const runner of (runners || []).slice(0, 6)) {
         if (/^[0-9]+$/.test(runner.discordId)) await fill("/players/" + runner.discordId).catch(() => {});
@@ -47,9 +47,11 @@ module.exports = function speedrunFeeds(router, comparisons) {
       for (const run of (summary?.recentRuns || []).filter(r => r.hasReplay).slice(0, 3)) {
         if (/^[0-9]+$/.test(run.runId)) await fill("/replay/run/" + run.runId).catch(() => {});
       }
-      // Only follow public records from the three most recently played maps.
+      // Recent runs can all be on one map. Include the record and map listings.
       // A record can change owners, so these replays use the short feed TTL.
-      const maps = new Set((summary.recentRuns || []).map(run => run.map).filter(Boolean));
+      const maps = new Set([
+        ...(summary.recentRuns || []), ...(Array.isArray(records) ? records : []), ...(cards?.items || [])
+      ].map(row => row.map).filter(Boolean));
       for (const map of [...maps].slice(0, 3)) {
         if (map === "." || map === "..") continue;
         const name = encodeURIComponent(map);

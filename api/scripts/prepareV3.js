@@ -43,7 +43,7 @@ async function prepare() {
     WHERE m.status='completed' AND m.match_type='pickup' GROUP BY rc.player_id
     ORDER BY COUNT(DISTINCT rc.match_id) DESC, rc.player_id LIMIT ?`).pluck().all(limit);
   const raw = new Database(config.ELO_DB, { readonly: true, fileMustExist: true });
-  const replays = createGameDetailsReader(config.GAME_DETAILS_DB, { disk: true });
+  const replays = createGameDetailsReader(config.GAME_DETAILS_DB, { disk: true, offline: true });
   const put = async (router, url) => store.save(url, await render(router, url));
   try {
     db.pragma("temp_store = MEMORY");

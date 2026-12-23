@@ -146,7 +146,8 @@ function createPickupReplayViewerRouter({ viewer, gameDetailsDb, legacyFilesEnab
         if (req.fresh) return res.status(304).end();
         if (req.acceptsEncodings("gzip")) {
           res.set("Content-Encoding", "gzip");
-          await pipeline(Readable.from([imported.gzip]), res);
+          res.set("Content-Length", String(imported.gzip.length));
+          res.end(imported.gzip);
         } else await pipeline(Readable.from([imported.gzip]), createGunzip(), res);
         return;
       }

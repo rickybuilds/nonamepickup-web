@@ -2,7 +2,7 @@
 
 function render(router, url) {
   return new Promise((resolve, reject) => {
-    const req = { method: "GET", url, query: Object.fromEntries(new URL(url, "http://localhost").searchParams) };
+    const req = { preparing: true, method: "GET", url, query: Object.fromEntries(new URL(url, "http://localhost").searchParams) };
     const res = {
       statusCode: 200,
       status(code) { this.statusCode = code; return this; },

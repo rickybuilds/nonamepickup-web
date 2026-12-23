@@ -83,11 +83,11 @@ function createMatchesRouter({
         const out = rows.map(row => serializeMatch(row, playersByMatch));
         return { ok: true, ...(archive ? { archive: true, previewMatch: true } : {}), data: out, count: out.length, total, offset, limit: rawLimit };
       };
-      let payload;
+      let payload, entry;
       if (!archive && !offset && (rawLimit === 20 || rawLimit === 50)) {
         const version = db.pragma("data_version", { simple: true });
         const changes = db.prepare("SELECT total_changes()").pluck().get();
-        let entry = firstPages.get(cacheKey);
+        entry = firstPages.get(cacheKey);
         if (!entry || entry.version !== version || entry.changes !== changes || Date.now() >= entry.until) {
           entry = { version, changes, until: Date.now() + 10000, payload: load() };
           firstPages.set(cacheKey, entry);
@@ -103,7 +103,23 @@ function createMatchesRouter({
       });
 
       res.setHeader("Cache-Control", "public, max-age=1, stale-while-revalidate=2");
-      res.json({ ...payload, data });
+      const response = { ...payload, data };
+      if (entry) {
+        const associations = JSON.stringify(data.map(row => [row.serverKey, row.serverIp]));
+        if (associations !== entry.associations) {
+          entry.associations = associations;
+          entry.gzip = null;
+          // Compress during startup preparation, outside the first visitor's request.
+          if (req.preparing) entry.gzip = require("node:zlib").gzipSync(JSON.stringify(response), { level: 1 });
+        }
+        if (entry.gzip && !req.preparing) {
+          res.vary("Accept-Encoding");
+          if (req.acceptsEncodings("gzip", "identity") === "gzip") {
+            return res.type("json").set("Content-Encoding", "gzip").send(entry.gzip);
+          }
+        }
+      }
+      res.json(response);
     } catch (e) {
       logRouteError("[/api/matches]", e);
       sendError(res, 500, "matches_failed");

@@ -32,6 +32,15 @@ function startPageSnapshots(db) {
     if (page.gzip) page.gzip = Buffer.from(page.gzip, "base64");
     pages.set(page.key, page);
   }
+  let worker, timer, closed = false;
+  function startWorker() {
+    if (closed) return;
+    worker = new Worker(workerPath, { workerData: { path: db.name } });
+    worker.on("message", install);
+    worker.on("error", error => console.error("[page-snapshots]", error.message));
+    worker.on("exit", () => pages.clear());
+    worker.unref();
+  }
   const ready = storeFor(db.name).loadPages().then(saved => {
     for (const page of saved) {
       if (!page || typeof page.body !== "string" || !Number.isFinite(page.started) ||
@@ -42,11 +51,14 @@ function startPageSnapshots(db) {
     }
     if (pages.size) console.log("[startup-pages] restored", pages.size);
   }).catch(error => console.warn("[startup-pages]", error.message));
-  const worker = new Worker(workerPath, { workerData: { path: db.name } });
-  worker.on("message", install);
-  worker.on("error", error => console.error("[page-snapshots]", error.message));
-  worker.on("exit", () => pages.clear());
-  worker.unref();
+  ready.then(() => {
+    if (closed) return;
+    // Avoid competing with the first visitors when all 12 startup pages are fresh.
+    const oldest = Math.min(...Array.from(pages.values(), page => page.started));
+    const delay = pages.size === 12 ? Math.min(5000, oldest + 6000 - Date.now()) : 0;
+    if (delay > 0) timer = setTimeout(startWorker, delay).unref();
+    else startWorker();
+  });
 
   function serve(req, res, next) {
     let key = req.route.path.slice(5);
@@ -78,7 +90,7 @@ function startPageSnapshots(db) {
     return res.send(page.body);
   }
 
-  return { serve, ready, close: () => worker.terminate() };
+  return { serve, ready, close() { closed = true; clearTimeout(timer); return worker?.terminate(); } };
 }
 
 module.exports = { startPageSnapshots, buildStartupPages, hiddenPlayers };
