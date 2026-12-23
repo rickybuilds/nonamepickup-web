@@ -4,13 +4,26 @@ export const personalCover = `<figure aria-hidden="true"><svg viewBox="0 0 700 7
     <linearGradient id="wrapped-sky" x2="0" y2="1">
       <stop stop-color="#294575"/><stop offset=".62" stop-color="#90565e"/><stop offset="1" stop-color="#ff9e51"/>
     </linearGradient>
-    <clipPath id="wrapped-horizon"><circle cx="350" cy="396" r="305"/></clipPath>
+    <radialGradient id="wrapped-hot">
+      <stop stop-color="#ff4520" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#ff4520" stop-opacity="0"/>
+    </radialGradient>
+    <g id="wrapped-tower">
+      <path fill="#151628" d="M30 400L58 152H82L98 400Z"/>
+      <path fill="#ffedb5" opacity=".22" d="M60 145L475 433L211 376Z"/>
+      <g transform="translate(41 121) rotate(16)">
+        <rect width="93" height="50" fill="#181825"/>
+        <path stroke="#fff5cc" stroke-width="14" stroke-dasharray="15 5" d="M9 14h76M9 35h76"/>
+      </g>
+    </g>
   </defs>
-  <g clip-path="url(#wrapped-horizon)">
+  <g id="wrapped-horizon">
     <path fill="url(#wrapped-sky)" d="M0 0h700v720H0z"/>
     <circle cx="350" cy="390" r="222" fill="#ff9e51"/>
     <path fill="#ffcd79" d="M137 326a222 222 0 0 1 426 0z"/>
     <path stroke="#b55848" stroke-width="8" d="M111 362h480m-480 24h480m-480 26h480m-480 28h480m-480 32h480"/>
+    <use href="#wrapped-tower"/>
+    <use href="#wrapped-tower" transform="translate(700 0) scale(-1 1)"/>
     <path fill="#363551" d="M0 390l99-40 84 66 55-32 135 53 104-68 60 29 83-69 80 49v310H0z"/>
     <path stroke="#fff3d7" stroke-width="5" d="M156 424V246m384 178V246"/>
     <g class="flag" stroke="#101320" stroke-width="5">
@@ -34,6 +47,11 @@ export const personalCover = `<figure aria-hidden="true"><svg viewBox="0 0 700 7
   <path fill="#ff6952" d="M95 559l23-69 42-30 74-7-67 23-33 27-13 63z"/>
   <path fill="#68acff" d="M605 559l-23-69-42-30-74-7 67 23 33 27 13 63z"/>
   <path fill="#fff3d7" fill-rule="evenodd" d="M276 518l13-13h43l12 12v39l-40 25v7h40v20h-68v-38l43-27v-18h-19v13h-24zm81 0 13-13h50v20h-39v18h32l12 12v40l-13 13h-42l-13-13zm24 44v26h20v-26z"/>
+  <circle cx="64" cy="537" r="220" fill="url(#wrapped-hot)"/>
+  <circle cx="644" cy="537" r="220" fill="url(#wrapped-hot)" style="filter:hue-rotate(200deg)"/>
+  <g stroke="#ffcb74">${Array.from({ length: 85 }, (_, i) =>
+    `<path stroke-width="${1 + i % 4}" d="M${i * 137 % 697} ${160 + i * 73 % 487}l4 -7"/>`
+  ).join("")}</g>
 </svg></figure>`;
 
 export function fortress(i, headline, award) {
