@@ -338,6 +338,11 @@ function createDashboard({
     const tabs=[["overview","Player Overview"],["comparison","Team Comparison"],["timeline","Round Timeline"],["pace","Flag Pace"],["weapons","Weapon Usage"],["damage","Damage"],["vision","Map Vision"],["downloads","Downloads"]];
     const enabled=id=>(id!=="vision"||replays.length>0)&&(id!=="timeline"||data.roundIds.length>0)&&(id!=="weapons"||data.teams.some(t=>t.players.some(p=>p.weapons.length||p.roundWeapons.length)));
     root.innerHTML=`<div class="analytics-nav"><div class="analytics-navigation-links"><div class="analytics-tabs" role="tablist" aria-label="Match analytics">${tabs.map(([id,label])=>`<button type="button" id="analytics-tab-${id}" data-analytics-tab="${id}" role="tab" ${id==="vision"?"hidden":""} aria-controls="analytics-content" aria-selected="${id===active}" tabindex="${id===active?0:-1}" ${enabled(id)?"":`disabled title="${id==="vision"?"Match statistics contain no positions. Checking recorded replays.":"No recorded data for this view."}"`}>${label}</button>`).join("")}</div><a class="analytics-back-link" href="matches.html">Back to Matches</a></div><div class="analytics-filter" role="group" aria-label="Team view"><span>View:</span>${[["both","Both"],["blue","Team 1"],["red","Team 2"]].map(([id,label])=>`<button type="button" data-team-filter="${id}" aria-pressed="${id===filter}">${label}</button>`).join("")}</div><div class="analytics-filter" role="group" aria-label="Round view"><span>Round:</span>${[["all","All rounds"],...[...new Set([...data.roundIds,1,2])].sort((a,b)=>a-b).map(id=>[String(id),`Round ${id}`])].map(([id,label])=>`<button type="button" data-round-filter="${id}" aria-pressed="${id===roundFilter}">${label}</button>`).join("")}</div></div><div class="analytics-summaries">${data.teams.map(summary).join("")}</div><div id="analytics-content" role="tabpanel" aria-labelledby="analytics-tab-overview" tabindex="0"></div>`;
+    const roleFilter=document.createElement("div");
+    roleFilter.className="analytics-filter";
+    roleFilter.hidden=true;
+    roleFilter.innerHTML='<button type="button" data-compare-roles aria-controls="analytics-content" aria-pressed="false">Compare by role</button>';
+    root.querySelector(".analytics-nav").append(roleFilter);
     const content=root.querySelector("#analytics-content");
     function renderReplays() {
       const holder=content.querySelector("[data-replay-links]");if(!holder)return;
@@ -405,16 +410,17 @@ function createDashboard({
       return players+`<div class="analytics-support">${classes}${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div>`;
     }
     let compareRoles=false;
-    function comparisonRounds(views,renderRound) {
-      const normal=()=>views.map(renderRound).join("");
+    function comparisonRounds(views) {
+      const normal=()=>views.map(scoreboard).join("");
       if(views.length!==2)return normal();
       const sides=views.map(roundSides);
       const roles=["Defense","Offense"];
       // Both teams must have recorded one round on each side.
       if(!sides.every(pair=>roles.every(role=>pair.includes(role)))||sides[0][0]===sides[1][0])return normal();
-      const toggle=`<div class="analytics-filter"><button type="button" data-compare-roles aria-pressed="${compareRoles}">Compare by role</button></div>`;
-      if(!compareRoles)return toggle+normal();
-      return toggle+roles.map(role=>{
+      roleFilter.hidden=false;
+      roleFilter.firstElementChild.setAttribute("aria-pressed",String(compareRoles));
+      if(!compareRoles)return normal();
+      return roles.map(role=>{
         const teams=data.teams.map((_,i)=>views[sides[0][i]===role?0:1].teams[i]);
         return scoreboard({role,teams});
       }).join("");
@@ -448,19 +454,15 @@ function createDashboard({
       root.querySelectorAll(".analytics-team-summary").forEach(p=>p.hidden=filter!=="both"&&p.dataset.analyticsTeam!==filter);
       root.querySelector(".analytics-summaries").classList.toggle("single-team",filter!=="both");
       content.setAttribute("aria-labelledby",`analytics-tab-${active}`);
+      roleFilter.hidden=true;
       if(overview){
         const views=viewData.roundIds.map(id=>roundView(data,id));
         const extras=views.map(view=>`<details class="report-round"><summary>Round ${view.selectedRound} · Weapons, damage and captures</summary>
           <div class="analytics-support">${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div></details>`).join("");
-        content.innerHTML=comparisonRounds(views,scoreboard)+extras+(stacked?
+        content.innerHTML=comparisonRounds(views)+extras+(stacked?
           `<section class="report-round"><h2>Full match</h2>${breakdown(data,"class",filter,true)}</section>`:"");
         renderRatings?.();
-      }else if(stacked&&(active==="damage"||active==="comparison")){
-        const views=data.roundIds.map(id=>roundView(data,id));
-        content.innerHTML=comparisonRounds(views,roundSection);
-        if(content.querySelector(".round-board"))renderRatings?.();
-      }
-      else if(stacked)content.innerHTML=data.roundIds.map(id=>roundSection(roundView(data,id))).join("");
+      }else if(stacked)content.innerHTML=data.roundIds.map(id=>roundSection(roundView(data,id))).join("");
       else if(statsTab)content.innerHTML=stats(viewData);
       if(active==="timeline")content.innerHTML=timeline(viewData,filter,timelineState);
       if(active==="pace")content.innerHTML=pace(viewData,filter);
@@ -475,7 +477,6 @@ function createDashboard({
       if(event.target.closest("[data-compare-roles]")){
         compareRoles=!compareRoles;
         render();
-        content.querySelector("[data-compare-roles]")?.focus({preventScroll:true});
         return;
       }
       if(event.target.closest(".nn-round-meter"))return;
