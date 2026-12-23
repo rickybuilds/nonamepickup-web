@@ -368,30 +368,31 @@ function createDashboard({
       return view.teams.map(side);
     }
     function scoreboard(view) {
-      const roles=roundSides(view);
+      const heading=view.role||`Round ${view.selectedRound}`;
+      const roles=view.role?view.teams.map(()=>view.role):roundSides(view);
       const teams=view.teams.map((team,i)=>({team,role:roles[i]}))
         .filter(({team})=>filter==="both"||filter===team.color);
       const order={Offense:0,"":1,Defense:2};
       teams.sort((a,b)=>order[a.role]-order[b.role]);
       const columns=fields.length+(renderRatings?3:2);
       const cells=metrics=>fields.map(([key])=>`<td class="metric-${key}">${metric(metrics,key)}</td>`).join("");
-      function row(p) {
+      function row(p,roundLabel) {
         const name=p.player.name||p.player.display_name||"Player";
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
-        return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="Round ${view.selectedRound} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
+        return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="${roundLabel} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
           <td>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>
           ${renderRatings?`<td data-nn-row="${p.rounds.length===1?match.round_player_stats.indexOf(p.rounds[0]):-1}">—</td>`:""}${cells(p.metrics)}</tr>
-          <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>Round ${view.selectedRound} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${roundDetails(p)}</td></tr>`;
+          <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>${roundLabel} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${roundDetails(p)}</td></tr>`;
       }
-      return `<section class="report-round"><h2>Round ${view.selectedRound}</h2>
-        <div class="round-scroll" tabindex="0" role="region" aria-label="Round ${view.selectedRound} player statistics">
+      return `<section class="report-round"><h2>${heading}</h2>
+        <div class="round-scroll" tabindex="0" role="region" aria-label="${heading} player statistics">
         <table class="round-board"><thead><tr><th>Player</th><th>Class</th>
           ${renderRatings?'<th title="Historical round rating out of 10 for this map, class and side">NN Rating</th>':""}
           ${fields.map(([,label,title])=>`<th title="${attr(title)}">${label}</th>`).join("")}</tr></thead>
         ${teams.map(({team,role})=>`<tbody class="${team.color}">
-          <tr class="side-heading"><th scope="rowgroup" colspan="${columns}">${role?role+" · ":""}${team.label} · Score ${format(team.score)}</th></tr>
-          ${team.players.map(row).join("")}
-          <tr class="side-total"><th colspan="${columns-fields.length}">${role||team.label} totals</th>${cells(team.totals)}</tr>
+          <tr class="side-heading"><th scope="rowgroup" colspan="${columns}">${role?role+" · ":""}${team.label}${view.role?` · ${team.context}`:""} · Score ${format(team.score)}</th></tr>
+          ${team.players.map(p=>row(p,team.context)).join("")}
+          ${view.role?"":`<tr class="side-total"><th colspan="${columns-fields.length}">${role||team.label} totals</th>${cells(team.totals)}</tr>`}
         </tbody>`).join("")}</table></div></section>`;
     }
     function stats(view) {
@@ -404,9 +405,8 @@ function createDashboard({
       return players+`<div class="analytics-support">${classes}${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div>`;
     }
     let compareRoles=false;
-    function damageRounds() {
-      const views=data.roundIds.map(id=>roundView(data,id));
-      const normal=()=>views.map(view=>roundSection(view.selectedRound,view)).join("");
+    function comparisonRounds(views,renderRound) {
+      const normal=()=>views.map(renderRound).join("");
       if(views.length!==2)return normal();
       const sides=views.map(roundSides);
       const roles=["Defense","Offense"];
@@ -416,13 +416,14 @@ function createDashboard({
       if(!compareRoles)return toggle+normal();
       return toggle+roles.map(role=>{
         const teams=data.teams.map((_,i)=>views[sides[0][i]===role?0:1].teams[i]);
-        return roundSection(role,{teams});
+        return scoreboard({role,teams});
       }).join("");
     }
-    function roundSection(id,view=roundView(data,id)) {
+    function roundSection(view) {
+      const id=view.selectedRound;
       const teams=view.teams.filter(t=>filter==="both"||filter===t.color);
       return `<section class="report-round" aria-labelledby="report-round-${id}">
-        <h2 id="report-round-${id}">${view.selectedRound?`Round ${id}`:id}</h2>
+        <h2 id="report-round-${id}">Round ${id}</h2>
         <div class="analytics-summaries ${filter!=="both"?"single-team":""}">${teams.map(summary).join("")}</div>
         ${stats(view)}
       </section>`;
@@ -451,11 +452,15 @@ function createDashboard({
         const views=viewData.roundIds.map(id=>roundView(data,id));
         const extras=views.map(view=>`<details class="report-round"><summary>Round ${view.selectedRound} · Weapons, damage and captures</summary>
           <div class="analytics-support">${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div></details>`).join("");
-        content.innerHTML=views.map(scoreboard).join("")+extras+(stacked?
+        content.innerHTML=comparisonRounds(views,scoreboard)+extras+(stacked?
           `<section class="report-round"><h2>Full match</h2>${breakdown(data,"class",filter,true)}</section>`:"");
         renderRatings?.();
-      }else if(stacked&&active==="damage")content.innerHTML=damageRounds();
-      else if(stacked)content.innerHTML=data.roundIds.map(id=>roundSection(id)).join("");
+      }else if(stacked&&(active==="damage"||active==="comparison")){
+        const views=data.roundIds.map(id=>roundView(data,id));
+        content.innerHTML=comparisonRounds(views,roundSection);
+        if(content.querySelector(".round-board"))renderRatings?.();
+      }
+      else if(stacked)content.innerHTML=data.roundIds.map(id=>roundSection(roundView(data,id))).join("");
       else if(statsTab)content.innerHTML=stats(viewData);
       if(active==="timeline")content.innerHTML=timeline(viewData,filter,timelineState);
       if(active==="pace")content.innerHTML=pace(viewData,filter);
