@@ -39,12 +39,6 @@ function createMatchPlayerLoader(db) {
 
     for (const matchIdChunk of chunks(matchIds)) {
       const sql = `
-      WITH primary_steam AS (
-        SELECT discord_id, MIN(steam_id) AS steam_id
-        FROM player_steam_ids
-        WHERE is_primary = 1
-        GROUP BY discord_id
-      )
       SELECT
         rc.match_id,
         rc.player_id,
@@ -53,16 +47,10 @@ function createMatchPlayerLoader(db) {
         rc.delta,
         COALESCE(r.display_name, rc.player_id) AS name,
         r.rating AS current_elo,
-        COALESCE(up.hide_elo, 0) AS hide_elo,
-        sp.profileurl,
-        sp.avatar,
-        sp.avatarmedium,
-        sp.avatarfull
+        COALESCE(up.hide_elo, 0) AS hide_elo
       FROM rating_changes rc
       LEFT JOIN ratings r ON r.player_id = rc.player_id
       LEFT JOIN user_prefs up ON up.player_id = rc.player_id
-      LEFT JOIN primary_steam ps ON CAST(ps.discord_id AS TEXT) = CAST(rc.player_id AS TEXT)
-      LEFT JOIN steam_profiles sp ON sp.steam_id = ps.steam_id
       WHERE rc.match_id IN (${placeholders(matchIdChunk.length)})
     `;
 
@@ -80,10 +68,6 @@ function createMatchPlayerLoader(db) {
           before: player.hide_elo && !revealHidden ? null : player.before,
           after: player.hide_elo && !revealHidden ? null : player.after,
           delta: player.hide_elo && !revealHidden ? null : player.delta,
-          profileurl: player.profileurl || null,
-          avatar: player.avatar || null,
-          avatarmedium: player.avatarmedium || null,
-          avatarfull: player.avatarfull || null,
           ...(includeRatings ? {
             current_elo: player.hide_elo ? null : (player.current_elo ?? null),
             hidden: !!player.hide_elo
@@ -107,35 +91,19 @@ function createMatchPlayerLoader(db) {
       const ids = [...missingIds];
       for (const idChunk of chunks(ids)) {
         const fallbackSql = `
-        WITH primary_steam AS (
-          SELECT discord_id, MIN(steam_id) AS steam_id
-          FROM player_steam_ids
-          WHERE is_primary = 1
-          GROUP BY discord_id
-        )
         SELECT
           r.player_id,
           r.display_name,
           r.rating AS current_elo,
-          COALESCE(up.hide_elo, 0) AS hide_elo,
-          sp.profileurl,
-          sp.avatar,
-          sp.avatarmedium,
-          sp.avatarfull
+          COALESCE(up.hide_elo, 0) AS hide_elo
         FROM ratings r
         LEFT JOIN user_prefs up ON up.player_id = r.player_id
-        LEFT JOIN primary_steam ps ON CAST(ps.discord_id AS TEXT) = CAST(r.player_id AS TEXT)
-        LEFT JOIN steam_profiles sp ON sp.steam_id = ps.steam_id
         WHERE r.player_id IN (${placeholders(idChunk.length)})
       `;
         for (const row of db.prepare(fallbackSql).all(...idChunk)) {
           fallbackPlayers.set(String(row.player_id), {
             id: String(row.player_id),
             name: row.display_name || String(row.player_id),
-            profileurl: row.profileurl || null,
-            avatar: row.avatar || null,
-            avatarmedium: row.avatarmedium || null,
-            avatarfull: row.avatarfull || null,
             ...(includeRatings ? {
               current_elo: row.hide_elo ? null : (row.current_elo ?? null),
               hidden: !!row.hide_elo
@@ -143,6 +111,33 @@ function createMatchPlayerLoader(db) {
           });
         }
       }
+    }
+
+    // Look up each distinct player once, instead of joining the entire
+    // primary Steam directory against every historical roster appearance.
+    const targets = [...fallbackPlayers.values()];
+    for (const players of byMatch.values()) targets.push(...players);
+    const ids = new Set(targets.map(player => player.id));
+    const profiles = new Map();
+    for (const group of chunks([...ids])) {
+      const rows = db.prepare(`
+        WITH links AS (
+          SELECT CAST(discord_id AS TEXT) AS id, MIN(steam_id) AS steam_id
+          FROM player_steam_ids
+          WHERE is_primary = 1 AND CAST(discord_id AS TEXT) IN (${placeholders(group.length)})
+          GROUP BY discord_id
+        )
+        SELECT links.id, sp.profileurl, sp.avatar, sp.avatarmedium, sp.avatarfull
+        FROM links JOIN steam_profiles sp ON sp.steam_id = links.steam_id
+      `).all(...group);
+      for (const row of rows) profiles.set(row.id, row);
+    }
+    for (const player of targets) {
+      const profile = profiles.get(player.id);
+      player.profileurl = profile?.profileurl || null;
+      player.avatar = profile?.avatar || null;
+      player.avatarmedium = profile?.avatarmedium || null;
+      player.avatarfull = profile?.avatarfull || null;
     }
 
     for (const row of rows) {

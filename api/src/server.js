@@ -99,9 +99,34 @@ const app = createApp({
   pickupLive
 });
 
-const server = app.listen(config.PORT, "0.0.0.0", () => {
-  console.log(`API running on http://0.0.0.0:${config.PORT}/`);
-});
+// Restore validated disk snapshots before accepting requests. On an empty
+// cache, let the existing single-child queue keep building in the background
+// rather than holding unrelated routes offline for a full report rebuild.
+const server = http.createServer(app);
+async function startApi() {
+  if (!db.memory) {
+    const reports = require("./lib/reportCache").reportsFor(db);
+    const ready = Promise.all([["analytics", 5], ["defense", "default"]].map(async ([kind, variant]) => {
+      try {
+        const report = await reports.get(kind, variant);
+        console.log("[startup-report]", kind, report.status);
+      } catch (error) {
+        console.warn("[startup-report]", kind, error.message);
+      }
+    }));
+    let timer;
+    await Promise.race([
+      Promise.all([ready, pageSnapshots?.ready]),
+      new Promise(resolve => { timer = setTimeout(resolve, 1000); })
+    ]);
+    clearTimeout(timer);
+  }
+  if (shuttingDown) return;
+  server.listen(config.PORT, "0.0.0.0", () => {
+    console.log("API running on http://0.0.0.0:" + config.PORT + "/");
+    setTimeout(warmAnalytics, 250).unref();
+  });
+}
 
 function warmLocalApi(path) {
   return new Promise(resolve => {
@@ -144,10 +169,6 @@ async function warmAnalytics() {
     analyticsWarmInFlight = false;
   }
 }
-
-setTimeout(() => {
-  void warmAnalytics();
-}, 250).unref();
 
 if (config.ANALYTICS_WARM_INTERVAL_MS > 0) {
   setInterval(() => {
@@ -193,7 +214,6 @@ function shutdown(signal) {
 
   server.close(async () => {
     try {
-      liveRelay.close();
       app.locals.closePredictions?.();
       app.locals.closeHltv?.();
       pickupLive.close();
@@ -210,4 +230,5 @@ function shutdown(signal) {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
+void startApi();
 module.exports = { app, server };

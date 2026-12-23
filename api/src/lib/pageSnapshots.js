@@ -10,9 +10,35 @@ function hiddenPlayers(db) {
   ).pluck().all());
 }
 
+const workerPath = require.resolve("../workers/pageSnapshots");
+const { storeFor } = require("./reportStore");
+
+function buildStartupPages(path) {
+  return new Promise((resolve, reject) => {
+    const pages = [];
+    const worker = new Worker(workerPath, { workerData: { path, once: true } });
+    worker.on("message", page => pages.push(page));
+    worker.once("error", reject);
+    worker.once("exit", code => {
+      if (code || pages.length !== 8) return reject(new Error("Incomplete page preparation"));
+      resolve(pages);
+    });
+  });
+}
+
 function startPageSnapshots(db) {
   const pages = new Map();
-  const worker = new Worker(require.resolve("../workers/pageSnapshots"), { workerData: db.name });
+  const ready = storeFor(db.name).loadPages().then(saved => {
+    for (const page of saved) {
+      if (!page || typeof page.body !== "string" || !Number.isFinite(page.started) ||
+          page.started > Date.now() || Date.now() - page.started > 15000 || pages.has(page.key)) continue;
+      if (["leaderboard", "home"].includes(page.key) && typeof page.hidden !== "string") continue;
+      if (JSON.parse(page.body)?.ok !== true) continue;
+      pages.set(page.key, page);
+    }
+    if (pages.size) console.log("[startup-pages] restored", pages.size);
+  }).catch(error => console.warn("[startup-pages]", error.message));
+  const worker = new Worker(workerPath, { workerData: { path: db.name } });
   worker.on("message", page => pages.set(page.key, page));
   worker.on("error", error => console.error("[page-snapshots]", error.message));
   worker.on("exit", () => pages.clear());
@@ -32,7 +58,7 @@ function startPageSnapshots(db) {
     res.type("json").send(page.body);
   }
 
-  return { serve, close: () => worker.terminate() };
+  return { serve, ready, close: () => worker.terminate() };
 }
 
-module.exports = { startPageSnapshots, hiddenPlayers };
+module.exports = { startPageSnapshots, buildStartupPages, hiddenPlayers };

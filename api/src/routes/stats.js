@@ -1,5 +1,6 @@
 "use strict";
 
+const { sendDefense } = require("../lib/defenseResponse");
 const express = require("express");
 const compression = require("compression");
 const { loadDiscordDisplayNames } = require("../lib/discordDisplayNames");
@@ -12,22 +13,7 @@ function createStatsRouter({ db, cached, cachedFor, statsSummaryStmt, sendError,
     try {
       const report = await coldWait((reports || reportsFor(db)).get("defense"));
       reportHeaders(res, report, "Defense");
-      if (req.query.detail === "summary" || req.query.detail === "selected") {
-        const payload = JSON.parse(report.body);
-        const selected = req.query.detail === "selected";
-        const classId = req.query.class;
-        if (selected && (!payload.data.classes.some(item => item.id === classId) ||
-            !payload.data.maps.some(item => item.map === req.query.map))) {
-          return sendError(res, 400, "invalid_defense_selection");
-        }
-        payload.data.maps = payload.data.maps.filter(map => !selected || map.map === req.query.map).map(map => ({
-          ...map, classes: map.classes && Object.fromEntries(Object.entries(map.classes)
-            .filter(([id]) => !selected || id === classId)
-            .map(([id, bucket]) => [id, { ...bucket, observations: selected ? bucket.observations : [] }]))
-        }));
-        return res.json(payload);
-      }
-      res.send(report.body);
+      return sendDefense(req, res, report.body, sendError);
     } catch (error) {
       if (error.code !== "REPORT_WARMING") logRouteError("[/api/stats/defense-ratings]", error);
       res.setHeader("Retry-After", error.code === "REPORT_WARMING" ? "5" : "60");

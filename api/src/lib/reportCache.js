@@ -172,7 +172,15 @@ const services = new WeakMap();
 function reportsFor(db) {
   if (!services.has(db)) {
     if (!db.name || db.name === ":memory:") throw new Error("Report refresh requires a file-backed database");
-    services.set(db, new ReportCache({ revision: createRevisionReader(db), run: kind => runReport(db.name, kind), store: storeFor(db.name) }));
+    services.set(db, new ReportCache({
+      revision: createRevisionReader(db),
+      store: storeFor(db.name),
+      async run(kind) {
+        const bodies = await runReport(db.name, kind);
+        if (kind === "defense") require("./defenseResponse").prepareDefense(bodies.default);
+        return bodies;
+      }
+    }));
   }
   return services.get(db);
 }
