@@ -64,7 +64,7 @@ export default defineConfig({
       input: [
         ...speedPages,
         "defense-iq.html",
-        "wrapped.html",
+        ...(process.env.VITE_WRAPPED === "false" ? [] : ["wrapped.html"]),
         "tracker.html",
         "kicked.html",
         "coolest-dude.html",

@@ -15,7 +15,7 @@ import { Results } from "./Results";
 import s from "./home.module.css";
 
 import { WrappedLaunch, enabled as wrappedEnabled } from "./WrappedLaunch";
-const Wrapped = lazy(() => import("./Wrapped"));
+const Wrapped = import.meta.env.VITE_WRAPPED === "false" ? null : lazy(() => import("./Wrapped"));
 const Club = lazy(() => import("./Club"));
 const Tracker = lazy(() => import("./Tracker"));
 const LivePage = lazy(() => import("./LivePage"));
@@ -367,7 +367,7 @@ createRoot(root).render(
       <Support floating />}
     <RouteBoundary>
     <Suspense fallback={createPortal(<p className={s.wrap} role="status">Loading NoName…</p>, document.body)}>
-      {speedruns || defense ? null : page === "wrapped.html" ? (
+      {speedruns || defense ? null : page === "wrapped.html" && Wrapped ? (
         <Wrapped />
       ) : runner ? (
         <Runner />

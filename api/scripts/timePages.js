@@ -11,14 +11,15 @@ const args = process.argv.slice(3);
 const option = name => args.find(arg => arg.startsWith(name + "="))?.slice(name.length + 1);
 const all = args.includes("--all");
 const count = Number(option("--sample") ?? 3);
-const v3 = args.includes("--v3");
+const root = args.includes("--root");
+const v3 = root || args.includes("--v3");
 const expanded = v3 || all || args.includes("--pages") || option("--sample") != null;
 const site = option("--site") && new URL(option("--site")).origin;
 const custom = args.filter(arg => !arg.startsWith("--"));
 if (!Number.isInteger(count) || count < 1 || count > 100 ||
-    args.some(x => x.startsWith("--") && !/^(--v3|--pages|--all|--sample=\d+|--site=https?:\/\/.+)$/.test(x)) ||
+    args.some(x => x.startsWith("--") && !/^(--root|--v3|--pages|--all|--sample=\d+|--site=https?:\/\/.+)$/.test(x)) ||
     (expanded && custom.length) || (all && option("--sample") != null)) {
-  throw new Error("Use --v3, --pages, --sample=1..100, --all, or API paths. Optionally add --site=https://host");
+  throw new Error("Use --root, --v3, --pages, --sample=1..100, --all, or API paths. Optionally add --site=https://host");
 }
 
 const agents = new Map();
@@ -158,13 +159,14 @@ function report(kind) {
 
 async function run() {
   try {
-    if (expanded || site) console.log(JSON.stringify({ started: new Date().toISOString(), v3, mode: all ? "all" : expanded ? "sample" : "paths",
+    if (expanded || site) console.log(JSON.stringify({ started: new Date().toISOString(), v3, root, mode: all ? "all" : expanded ? "sample" : "paths",
       sample: expanded && !all ? count : undefined, html: Boolean(site) }));
     if (expanded) await pages({ get: request, skip, all, count, v3 });
     else for (const path of custom.length ? custom : core) await request(path, path);
     if (site) {
-      for (const [base, names] of [["/", classic], ["/v3/", preview]]) {
-        if (v3 && base === "/") continue;
+      const targets = root ? [["/", preview.filter(name => name !== "wrapped")]] : [["/", classic], ["/v3/", preview]];
+      for (const [base, names] of targets) {
+        if (v3 && !root && base === "/") continue;
         for (const name of names) {
           const path = base + (name === "index" ? "" : name + ".html");
           await request("HTML " + path, path, [401,403], true);
