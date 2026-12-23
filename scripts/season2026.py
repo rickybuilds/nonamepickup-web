@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import sqlite3
@@ -90,9 +91,23 @@ def digest():
 
 def rules(site):
     pages = sorted(p.name for p in site.glob("*.html"))
-    require(len(pages) >= 21 and {"index.html","wrapped.html","round-playback.html"} <= set(pages), "Incomplete website")
+    public = {name + ".html" for name in """
+        admin-elo analytics compare coolest-dude defense-iq index kicked leaderboard live
+        map-vision-compare map match matches mvp-breakdown mvp-comparison pickup-live
+        pickup-replay ping player prediction-rules predictions replay-v2 round-playback
+        speedrun-map speedrun-maps speedrun-player speedrun-replay speedruns tracker
+        vegasodds wrapped
+    """.split()}
+    require(public == set(pages), f"Unexpected or missing public pages: {sorted(public ^ set(pages))}")
+    for page in pages:
+        html = (site / page).read_text(encoding="utf8")
+        require(not re.search(r'["\x27]/?assets/[a-f0-9]{12}-', html),
+                f"{page} references generated assets outside /nn2026/")
+        assets = re.findall(r'["\x27]/?nn2026/([\w.-]+)', html)
+        require(assets, f"No release assets in {page}")
+        for asset in assets:
+            require((site / "nn2026" / asset).is_file(), f"Missing {asset} for {page}")
     require(len(list((site/"nn2026").glob("*.mp3"))) == 2, "Missing music")
-    require(all(set(p) <= set("abcdefghijklmnopqrstuvwxyz0123456789-.") for p in pages), "Invalid page")
     lines = [
         "location ^~ /v3/assets/ { root /var/www/tfcbot; }",
         "location ^~ /v3/ { return 302 /; }",

@@ -57,14 +57,18 @@ function render(name, asset) {
 }
 
 export function directPages() {
+  let assetsDir;
   return {
     name: "noname-direct-pages",
+    configResolved(config) {
+      assetsDir = config.build.assetsDir;
+    },
     generateBundle() {
       const files = new Map();
       const asset = (file, source) => {
         if (!files.has(file)) {
           const hash = createHash("sha256").update(source).digest("hex").slice(0, 12);
-          const fileName = "assets/" + hash + "-" + file;
+          const fileName = assetsDir + "/" + hash + "-" + file;
           this.emitFile({ type: "asset", fileName, source });
           files.set(file, fileName);
         }

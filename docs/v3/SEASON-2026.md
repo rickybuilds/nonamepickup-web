@@ -1,5 +1,33 @@
 # NoName Wrapped 2026 • operator guide
 
+## Release candidate · December 2026
+
+Keep the site in review until the live release checklist below is complete. Pin the
+website revision containing this update or a reviewed successor. The website
+baseline was `f8d2c3e`. The bot's release module and terminal preview were
+checked at `rickybuilds/tfcbot` branch `feature/v3-wrapped`, revision `9319268`.
+The separate `feature/wrapped-private-rehearsal` branch lacks the release module.
+
+Local builds passed in default, review and root release modes. Staging checks the
+31 public HTML files and their generated assets. All 37 direct-page font and
+script references resolved in each build. The offline bot preview used records
+through November 27. Anonymous checks found the protected story and community
+JSON returning 401, the public recap API returning 404 and the match API
+advertising preview support. Repeat these checks on the pinned deployment.
+
+Before approval, record the following evidence with the deployment operator.
+
+- [ ] Restore fresh host backups in isolation and check database integrity.
+  Exclude the damaged November 28 local game-details.db from recovery.
+- [ ] Compare 3YUSFM, XKKAWQ, RWG9LK and B2FYGH with original score and roster
+  logs. Document any unresolved discrepancies before freezing the archive.
+- [ ] Rehearse Nginx routing and rollback on an isolated host. Check predictions,
+  replay and Admin Elo scripts and fonts under /nn2026/ and retain Classic /assets/.
+- [ ] Verify real phone playback, shared links, card downloads and the private
+  Discord flow with delivery disabled. Confirm the deployed bot revision and permissions.
+- [ ] After the Eastern cutoff, reconcile final imports, privacy, counts and cards
+  against the host before authorizing any public switch or delivery.
+
 ## Private weekend rehearsal
 
 The current updates-channel teaser stays in place. All review URLs use the existing HTTP Basic protection. The first three links below work after installing the new **review** build. Each reviewer should use their own existing login.
