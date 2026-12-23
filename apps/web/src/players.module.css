@@ -1031,3 +1031,34 @@
     margin-right: 6px;
   }
 }
+
+.mapRecord {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  margin: 20px 0;
+  padding: 16px 20px;
+  background: #111a23;
+  border: 1px solid var(--line);
+  border-left: 3px solid #ff9e51;
+}
+.mapRecord label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 200px;
+  max-width: 320px;
+  font-weight: 600;
+}
+.mapRecord output {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 20px;
+  font-variant-numeric: tabular-nums;
+}
+.mapRecord strong {
+  color: #ff9e51;
+  font-size: 1.4rem;
+}

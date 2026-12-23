@@ -140,11 +140,41 @@ function Trend({ history }: { history: Point[] }) {
   );
 }
 
+function MapRecord({ ratings, map, select }: {
+  ratings: PlayerData["ratings"];
+  map: string;
+  select: (map: string) => void;
+}) {
+  const record = ratings.mapRecords?.find(row => row.map === map) ?? ratings;
+  const { games, wins, losses, ties } = record;
+  const unknown = games - wins - losses - ties;
+  return (
+    <div className={s.mapRecord}>
+      <label>
+        Record by map
+        <select className={s.field} value={map} onChange={event => select(event.target.value)}>
+          <option value="">All maps</option>
+          {ratings.mapRecords?.map(row => (
+            <option key={row.map} value={row.map}>{row.map}</option>
+          ))}
+        </select>
+      </label>
+      <output aria-live="polite">
+        <strong>{wins}W &middot; {losses}L &middot; {ties}T</strong>
+        <span>{games.toLocaleString()} {games === 1 ? "game" : "games"}</span>
+        <span>{wins + losses ? Math.round(wins * 100 / (wins + losses)) + "%" : "–"} win rate</span>
+        {unknown > 0 && <span>{unknown} unconfirmed</span>}
+      </output>
+    </div>
+  );
+}
+
 function Overview({ data }: { data: PlayerData }) {
   const { ratings: r, hampalyzer: c, classes } = data;
   const unknown = r.games - r.wins - r.losses - r.ties;
   return (
     <>
+      <h2>Career totals</h2>
       <Metrics
         items={{
           Games: r.games,
@@ -231,6 +261,7 @@ export default function Profile() {
     ? board.data?.ranks.get(id)
     : data?.ratings.standings_rank;
   const medal = medals[`../../../assets/images/icons/webp/nn-rank-${rank}.webp`];
+  const [map, setMap] = useState("");
   const controls = useProfileTab(tabs);
   const { tab } = controls;
   useEffect(() => {
@@ -322,11 +353,12 @@ export default function Profile() {
       }
     >
       {tab === 0 && <TrophyCabinet id={id} />}
+      {tab <= 2 && !!r.mapRecords?.length && <MapRecord ratings={r} map={map} select={setMap} />}
       {tab === 0 && <Overview data={data} />}
       {tab === 4 ? (
         <Events path={path} />
       ) : (
-        <HistoryPanel key={tab} id={id} hidden={r.hidden} tab={tab} />
+        <HistoryPanel key={tab + map} selectedMap={tab === 1 || tab === 2 ? map : ""} id={id} hidden={r.hidden} tab={tab} />
       )}
     </ProfileFrame>
   );

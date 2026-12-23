@@ -82,6 +82,7 @@ export type PlayerData = {
     hidden: boolean;
     standings_rank?: number | null;
     peak_elo: number | null;
+    mapRecords?: { map: string; games: number; wins: number; losses: number; ties: number }[];
     history: Point[];
     elo_window: { games: number; delta: number | null };
     games: number;

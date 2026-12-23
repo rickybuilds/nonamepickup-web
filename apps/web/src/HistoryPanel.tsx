@@ -185,12 +185,14 @@ function Activity({ games }: { games: Game[] }) {
   );
 }
 export function HistoryPanel({
+  selectedMap,
   id,
   hidden,
   tab,
 }: {
   id: string;
   hidden: boolean;
+  selectedMap: string;
   tab: number;
 }) {
   const [result, setResult] = useState("");
@@ -208,8 +210,9 @@ export function HistoryPanel({
     ) : (
       <p>Loading matches…</p>
     );
-  const games = data.filter((m) => m.status === "completed");
-  if (!games.length) return <p>No completed matches.</p>;
+  const games = data.filter(m => m.status === "completed" &&
+    (!selectedMap || m.map_name?.trim().toLowerCase() === selectedMap.toLowerCase()));
+  if (!games.length) return <p>No completed matches{selectedMap && " on " + selectedMap} in the latest {data.length.toLocaleString()} records.</p>;
   if (tab >= 2)
     return (
       <>
@@ -300,7 +303,7 @@ export function HistoryPanel({
   );
   return (
     <section>
-      <h2>{tab === 0 ? "Recent matches" : "Match history"}</h2>
+      <h2>{tab === 0 ? "Recent matches" : "Match history"}{selectedMap && " on " + selectedMap}</h2>
       {tab === 1 && (
         <>
         <select className={s.field} aria-label="Match outcome" value={result} onChange={e => { setResult(e.target.value); more(20); }}>

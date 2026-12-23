@@ -967,6 +967,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
         rc.after,
         rc.delta,
         rc.ts,
+        m.map_name,
         UPPER(m.winner) AS winner,
         m.blue_ids,
         m.red_ids
@@ -985,6 +986,8 @@ router.get("/player/:discordId/v3",(req,res)=>{
     let firstMatchTs=null;
     let lastMatchTs=null;
 
+    const mapRecords = new Map();
+    const counted = new Set();
     for(const row of historyRows){
       peakElo=Math.max(peakElo,Number(row.after||row.before||0));
 
@@ -992,6 +995,18 @@ router.get("/player/:discordId/v3",(req,res)=>{
       lastMatchTs=Number(row.ts||0)||lastMatchTs;
 
       const team = teamFor(row, discordId, parseIdList);
+
+      const map = row.map_name?.trim();
+      if (map && map !== "(unknown)" && !counted.has(row.match_id)) {
+        counted.add(row.match_id);
+        const key = map.toLowerCase();
+        const stats = mapRecords.get(key) || { map, games: 0, wins: 0, losses: 0, ties: 0 };
+        stats.games++;
+        if (row.winner === "TIE") stats.ties++;
+        else if (team && row.winner === team) stats.wins++;
+        else if (team && ["BLUE", "RED"].includes(row.winner)) stats.losses++;
+        mapRecords.set(key, stats);
+      }
 
       if(team&&row.winner===team){
         currentStreak++;
@@ -1168,6 +1183,7 @@ router.get("/player/:discordId/v3",(req,res)=>{
           losses,
           ties,
           games,
+          mapRecords: [...mapRecords.values()].sort((a, b) => a.map.localeCompare(b.map)),
           history:player.hide_elo?[]:historyRows.map(row=>({
             elo:row.after,
             delta:row.delta,
