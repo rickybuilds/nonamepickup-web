@@ -1,0 +1,17 @@
+"use strict";
+
+const { workerData, parentPort } = require("node:worker_threads");
+const Database = require("better-sqlite3");
+const db = new Database(workerData, { readonly: true, fileMustExist: true });
+const repository = require("./repository").createPredictionRepository(db);
+let version, rows;
+function refresh() {
+  const next = db.pragma("data_version", { simple: true });
+  if (next !== version) {
+    rows = repository.publicRows();
+    version = next;
+  }
+  parentPort.postMessage({ rows, updatedAt: Date.now() });
+}
+refresh();
+setInterval(refresh, 10000);

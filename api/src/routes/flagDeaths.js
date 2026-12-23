@@ -110,7 +110,8 @@ function createFlagDeathRouter({ db }) {
       const truncated = rows.length > 100000;
       if (truncated) rows.pop();
       addMatchTeams(rows, map);
-      return res.json({ ok: true, rounds, matches, truncated, ...coverage, kills: rows });
+      const payload = { ok: true, rounds, matches, truncated, ...coverage, kills: rows };
+      return res.json(req.query.format === "columns" ? require("../lib/killColumns")(payload) : payload);
     } catch (error) {
       console.error("[map kills] query failed", error);
       return res.status(500).json({ ok: false, error: "map_kills_unavailable" });

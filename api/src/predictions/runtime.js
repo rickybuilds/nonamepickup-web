@@ -31,8 +31,28 @@ function predictionRuntime(env = process.env) {
       return unavailable();
     }
   }
-  return { router: createPredictionsRouter({ mode, getRepository }),
-    close() { repository = null; db?.close(); db = null; } };
+  // Refresh public aggregates independently of HTTP traffic. A failed worker
+  // or a missed refresh falls back to the original read-only repository.
+  let worker, snapshot;
+  if (mode === "live" && env.API_V3_READS !== "0") {
+    try {
+      const { Worker } = require("node:worker_threads");
+      worker = new Worker(require.resolve("./warmStandings"), {
+        workerData: env.ELO_DB || require("../config").ELO_DB
+      });
+      worker.on("message", value => { snapshot = value; });
+      worker.on("error", err => console.warn("[standings]", err.message));
+      worker.on("exit", () => { snapshot = null; });
+      worker.unref();
+    } catch (error) { console.warn("[standings]", error.message); }
+  }
+  function current() {
+    if (!snapshot || Date.now() - snapshot.updatedAt >= 15000) return getRepository();
+    const { rows, updatedAt } = snapshot;
+    return { publicRows: () => rows, updatedAt };
+  }
+  return { router: createPredictionsRouter({ mode, getRepository: current }),
+    close() { worker?.terminate(); repository = null; db?.close(); db = null; } };
 }
 
 module.exports = { predictionRuntime };

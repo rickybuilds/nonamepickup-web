@@ -107,7 +107,7 @@ async function pages({ get, skip, count, all, v3 }) {
     const base = "map/" + enc(name) + "/";
     for (const suffix of ["players", "matches", "matches?limit=5000", "flag-deaths", "kills?role=offense", "kills?role=defense"]) {
       if (v3 && suffix === "matches") continue;
-      await get("map " + suffix, base + suffix);
+      await get("map " + suffix, base + suffix + (v3 && suffix.startsWith("kills?") ? "&format=columns" : ""));
     }
   }
 

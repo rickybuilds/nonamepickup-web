@@ -364,10 +364,24 @@
         try {
           let next = cache.get(layer);
           if (!next) {
-            const endpoint = layer === "flags" ? "flag-deaths" : "kills?role=" + layer;
+            const endpoint = layer === "flags" ? "flag-deaths" : "kills?role=" + layer + "&format=columns";
             const result = await fetch(`/api/map/${encodeURIComponent(name)}/${endpoint}`);
             if (!result.ok) throw Error("Kill data unavailable");
             const data = await result.json();
+            if (layer !== "flags" && data.columns) {
+              const kills = Array.from({ length: data.count }, () => ({}));
+              for (const [key, column] of Object.entries(data.columns)) {
+                if (key === "__proto__") continue;
+                if (Array.isArray(column)) {
+                  for (let i = 0; i < kills.length; i++) kills[i][key] = column[i];
+                } else {
+                  const { dictionary, indices } = column;
+                  for (let i = 0; i < kills.length; i++) kills[i][key] = dictionary[indices[i]];
+                }
+              }
+              delete data.columns;
+              data.kills = kills;
+            }
             if (!data.ok || !Array.isArray(layer === "flags" ? data.deaths : data.kills)) throw Error("Kill data unavailable");
             next = layer === "flags" ? data : { ...data, deaths: data.kills };
             cache.set(layer, next);
