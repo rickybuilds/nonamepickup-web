@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Publish the main build while preserving the Basic-authenticated /v3/ review."""
+"""Publish the main build while preserving the current Wrapped release state."""
+import fcntl
 import hashlib
 import os
 import re
@@ -95,12 +96,45 @@ def rollback(folder):
     print("Restored", old, "and previous routing. Checkout may be detached.")
 
 
+def build_variant(app, env, release, wrapped):
+    directory = "nn2026" if wrapped else "nn-assets"
+    target_dir = release / "with-wrapped" if wrapped else release
+    target_dir.mkdir(mode=0o755, exist_ok=True)
+    # Vite clears dist on each build. Install each variant before the next build.
+    run("npm", "run", "build", "--", "--mode", "release", "--base=/",
+        "--assetsDir=" + directory, "--outDir=dist", cwd=app,
+        env={**env, "VITE_WRAPPED": "true" if wrapped else "false"})
+    dist = app / "dist"
+    assets = base / directory
+    assets.mkdir(mode=0o755, exist_ok=True)
+    files = sorted((dist / directory).iterdir())
+    if wrapped:
+        require(sum(p.suffix == ".mp3" for p in files) == 2, "Missing Wrapped music")
+        (target_dir / "assets.list").write_text("".join(p.name + "\n" for p in files))
+    for path in files:
+        require(path.is_file() and not path.is_symlink(), "Unexpected asset")
+        target = assets / path.name
+        if target.exists():
+            require(path.read_bytes() == target.read_bytes(), "Asset collision")
+        else:
+            run("install", "-m", "644", path, target)
+    for html in dist.glob("*.html"):
+        run("install", "-m", "644", html, target_dir)
+
+
 def publish():
     require(Path.cwd().resolve() == source and not gate.is_symlink(), "Check source and Nginx paths")
     original = gate.read_text()
     require("location = /v3/wrapped.html" in original and "location ^~ /v3/wrapped-data/" in original,
             "Expected Wrapped review snippet missing")
     require(str(gate) in run("nginx", "-T", capture=True), "Review config is not active")
+    state = Path("/srv/noname-2026/private")
+    active = (state / "active").exists()
+    if active:
+        require(original == (state / "public.conf").read_text() and
+                f"alias {current}/with-wrapped/;" in original, "Unexpected public Wrapped routing")
+    else:
+        require("/run/noname-season/api.sock" not in original, "Incomplete Wrapped transition")
     old = git("rev-parse", "HEAD")
     rev = git("rev-parse", "HEAD", cwd=source)
     branch = git("branch", "--show-current")
@@ -117,15 +151,17 @@ def publish():
     require(not base.is_symlink(), "Invalid release directory")
     base.mkdir(mode=0o755, exist_ok=True)
     changed = git("diff", "--name-only", "--no-renames", old, rev).splitlines()
-    routed = f"alias {current}/;" in original
+    routed = active or f"alias {current}/;" in original
     if routed:
         require(current.is_symlink() and current.resolve().parent == base and current.is_dir(),
                 "Invalid live release")
-    if routed and old == rev:
+    paired = routed and (current / "with-wrapped/wrapped.html").is_file()
+    if paired and old == rev:
         print("Already deployed", rev[:12])
         return
-    check_review()
-    frontend = not routed or any(
+    if not active:
+        check_review()
+    frontend = not paired or any(
         path.startswith(("apps/web/", "assets/")) or path.endswith(".html")
         for path in changed)
     api_deps = any(path in ("api/package.json", "api/package-lock.json", "api/.npmrc")
@@ -134,7 +170,7 @@ def publish():
     print(f"Deploying {rev[:12]}: frontend build={frontend}, API restart={backend}", flush=True)
     if frontend:
         app = source / "apps/web"
-        build_env = {**os.environ, "VITE_WRAPPED": "false"}
+        build_env = os.environ.copy()
         node_bin = Path("/root/noname-build-node24/node_modules/node/bin")
         if (node_bin / "node").is_file():
             build_env["PATH"] = str(node_bin) + os.pathsep + os.environ["PATH"]
@@ -147,29 +183,16 @@ def publish():
         if not stamp.exists() or stamp.read_text() != digest.hexdigest() or not (app / "node_modules/.bin/vite").exists():
             run("npm", "ci", "--include=dev", cwd=app, env=build_env)
             stamp.write_text(digest.hexdigest())
-        run("npm", "run", "build", "--", "--mode", "release", "--base=/",
-            "--assetsDir=nn-assets", "--outDir=dist", cwd=app,
-            env=build_env)
-        dist = app / "dist"
-        assets = base / "nn-assets"
-        assets.mkdir(mode=0o755, exist_ok=True)
-        release = base / (rev[:12] + "-" + str(time.time_ns()))
-        release.mkdir(mode=0o755)
-        for path in (dist / "nn-assets").iterdir():
-            require(path.is_file() and not path.is_symlink(), "Unexpected asset")
-            target = assets / path.name
-            if target.exists():
-                require(path.read_bytes() == target.read_bytes(), "Asset collision")
-            else:
-                run("install", "-m", "644", path, target)
+        dist = base / (rev[:12] + "-" + str(time.time_ns()))
+        build_variant(app, build_env, dist, False)
+        build_variant(app, build_env, dist, True)
     else:
         dist = current
     pages = sorted(p.stem for p in dist.glob("*.html"))
     require(len(pages) == 30 and "index" in pages and "wrapped" not in pages and
             all(re.fullmatch(r"[a-z0-9-]+", p) for p in pages), "Unexpected public pages")
-    if frontend:
-        for page in pages:
-            run("install", "-m", "644", dist / (page + ".html"), release)
+    require({p.stem for p in (dist / "with-wrapped").glob("*.html")} == set(pages) | {"wrapped"},
+            "Wrapped variant does not match main")
     # Server-level rewrites retain query strings. Only allowlisted HTML goes
     # through this internal location. Existing API, websocket and asset rules remain.
     end = "# END NONAME PUBLIC ROOT\n"
@@ -190,6 +213,11 @@ location ^~ /nn-assets/ {{
     autoindex off;
 }}
 """ + end
+    if active:
+        # Activation owns the include until rollback. Both variants follow current.
+        require(config == (state / "review.conf").read_text(),
+                "Routing changed since launch. Migrate both Wrapped configurations together.")
+        config = original
     archive = Path("/root/archive/noname")
     archive.mkdir(mode=0o700, parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="noname-rollback-", dir=archive))
@@ -220,32 +248,41 @@ location ^~ /nn-assets/ {{
                 run("node", "scripts/" + script, cwd=web / "api")
             restart()
         if frontend:
-            activate(release)
+            activate(dist)
         require(run("curl", "-sS", "--max-time", "8", "-o", "/dev/null", "-w", "%{http_code}",
                     "http://127.0.0.1:4000/api/wrapped/years.json", capture=True) == "404",
                 "Wrapped API must remain unpublished")
         if config != original:
             reload_config(config)
-        check_review()
-        for path, expected in [("/wrapped.html", "302"), ("/wrapped-data/2026/community.json", "404"),
-                               ("/api/wrapped/years.json", "404")]:
+        if not active:
+            check_review()
+        for path, expected in [("/wrapped.html", "200" if active else "302"),
+                               ("/wrapped-data/2026/community.json", "404"),
+                               ("/api/wrapped/years.json", "200" if active else "404")]:
             require(run("curl", "-sS", "--max-time", "12", "-o", "/dev/null", "-w", "%{http_code}",
                         site + path, capture=True) == expected, "Unexpected access for " + path)
-        for path in ["/", "/player.html?id=1", "/matches.html", "/match.html", "/map.html"]:
+        variant = current / "with-wrapped" if active else current
+        directory = "nn2026" if active else "nn-assets"
+        paths = ["/", "/player.html?id=1", "/matches.html", "/match.html", "/map.html"]
+        if active:
+            paths.append("/wrapped.html")
+        for path in paths:
             html = run("curl", "-fsS", "--max-time", "15", site + path, capture=True)
-            asset = re.search(r'src="(/nn-assets/[^"]+\.js)"', html)
+            asset = re.search(rf'src="(/{directory}/[^"]+\.js)"', html)
             page = path.split("?")[0].lstrip("/") or "index.html"
             require(asset and (base / asset[1][1:]).is_file() and
-                    asset[1] in (current / page).read_text(), "Unexpected live build on " + path)
+                    asset[1] in (variant / page).read_text(), "Unexpected live build on " + path)
             run("curl", "-fsS", "--max-time", "15", "-o", "/dev/null", site + asset[1])
     except BaseException:
         rollback(folder)
         raise
-    print("Main is live at", site, "with password-protected Wrapped.")
+    print("Main is live at", site, "with public Wrapped." if active else "with password-protected Wrapped.")
 
 
 if __name__ == "__main__":
     require(os.geteuid() == 0, "Run as the server owner")
+    lock = Path("/run/noname-website.lock").open("w")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     git("diff", "--quiet", "HEAD", "--")
     if sys.argv[1:] == ["--rollback"]:
         rollback(Path(__file__).resolve().parent)

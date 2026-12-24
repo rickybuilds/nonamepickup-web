@@ -13,7 +13,9 @@ import fcntl
 from urllib.request import urlopen
 
 root = Path(__file__).resolve().parents[1]
-web = root / "apps/web"
+public_root = Path("/var/www/noname-public")
+current = public_root / "current"
+web = current / "with-wrapped"
 base = Path("/srv/noname-2026")
 state = base / "private"
 live = Path("/root/tfcbot/elo.db")
@@ -79,7 +81,8 @@ def reconcile():
 
 def digest():
     h = hashlib.sha256()
-    for folder in [base/"site", state/"archive", new, old, state/"backup.db"]:
+    assets = [public_root / "nn2026" / name for name in (web / "assets.list").read_text().splitlines()]
+    for folder in [web.resolve(), *assets, state/"archive", new, old, state/"backup.db"]:
         for path in sorted(folder.rglob("*")) if folder.is_dir() else [folder]:
             if path.is_file():
                 h.update(str(path).encode())
@@ -90,6 +93,14 @@ def digest():
 
 
 def rules(site):
+    deployed = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd="/var/www/tfcbot", text=True
+    ).strip()
+    require(deployed == git("rev-parse", "HEAD"), "Publish this main revision before staging Wrapped")
+    manifest = (site / "assets.list").read_text().splitlines()
+    require(all(Path(name).name == name and (public_root / "nn2026" / name).is_file()
+                for name in manifest), "Missing release assets")
+    require(sum(name.endswith(".mp3") for name in manifest) == 2, "Missing music")
     pages = sorted(p.name for p in site.glob("*.html"))
     public = {name + ".html" for name in """
         admin-elo analytics compare coolest-dude defense-iq index kicked leaderboard live
@@ -106,24 +117,33 @@ def rules(site):
         assets = re.findall(r'["\x27]/?nn2026/([\w.-]+)', html)
         require(assets, f"No release assets in {page}")
         for asset in assets:
-            require((site / "nn2026" / asset).is_file(), f"Missing {asset} for {page}")
-    require(len(list((site/"nn2026").glob("*.mp3"))) == 2, "Missing music")
-    lines = [
-        "location ^~ /v3/assets/ { root /var/www/tfcbot; }",
-        "location ^~ /v3/ { return 302 /; }",
-        "location ^~ /v3/wrapped-data/ { return 404; }",
-        "location ^~ /nn2026/ { root /srv/noname-2026/site; }",
-        "location ^~ /api/wrapped/ { if ($https != on) { return 403; } proxy_cache off; proxy_pass http://unix:/run/noname-season/api.sock:/; }",
-    ]
-    for page in pages:
-        for path in ([page, ""] if page == "index.html" else [page]):
-            if not path:
-                lines.append("location = / { rewrite ^ /index.html last; }")
-                lines.append("location = /v3/ { return 302 /$is_args$args; }")
-                continue
-            lines.append("location = /"+path+" { if ($https != on) { return 302 https://nonamepickup.servehalflife.com$request_uri; } alias /srv/noname-2026/site/"+page+"; default_type text/html; }")
-            lines.append("location = /v3/"+path+" { return 302 /"+path+"$is_args$args; }")
-    return "\n".join(lines)+"\n"
+            require((public_root / "nn2026" / asset).is_file(), f"Missing {asset} for {page}")
+    # Keep the main publisher's routing and symlink. Only change the selected
+    # HTML variant, story links and archive access in the managed block.
+    prefix, marker, block = conf.read_text().partition("\n# BEGIN NONAME PUBLIC ROOT\n")
+    require(marker and block.endswith("# END NONAME PUBLIC ROOT\n"), "Publish main first")
+    changes = {
+        "apps/web|wrapped-data|api/wrapped": "apps/web|wrapped-data|v3/wrapped-data",
+        "rewrite ^/wrapped[.]html$ https://nonamepickup.servehalflife.com/v3/wrapped.html redirect;":
+            "rewrite ^/v3/wrapped[.]html$ https://nonamepickup.servehalflife.com/wrapped.html redirect;\n"
+            "rewrite ^/wrapped[.]html$ /_nn_public/wrapped.html last;",
+        f"alias {current}/;": f"alias {web}/;",
+    }
+    for before, after in changes.items():
+        require(block.count(before) == 1, "Unexpected main routing: " + before)
+        block = block.replace(before, after)
+    return prefix + marker + """location ^~ /nn2026/ {
+    root /var/www/noname-public;
+    autoindex off;
+}
+location ^~ /api/wrapped/ {
+    if ($https != on) { return 403; }
+    proxy_set_header Authorization "";
+    proxy_set_header Cookie "";
+    proxy_cache off;
+    proxy_pass http://unix:/run/noname-season/api.sock:/;
+}
+""" + block
 
 
 def check_nginx(candidate):
@@ -137,19 +157,14 @@ def check_nginx(candidate):
 def stage(rehearsal):
     require("noname-wrapped.htpasswd" in conf.read_text() and not conf.is_symlink(), "Expected the private review include")
     require(not git("status","--porcelain","--untracked-files=no"), "Use a clean release checkout")
-    site = base / ("rehearsal" if rehearsal else "site")
-    if rehearsal and site.exists():
-        site = base / ("rehearsal-" + str(time.time_ns()))
-    require(not (site.exists() and any(site.iterdir())), "Choose a fresh staging directory. Preserve the last candidate first.")
-    require(not site.is_symlink() and not (state/"active").exists(), "Already live or invalid target")
+    require(current.is_symlink() and current.resolve().parent == public_root and web.is_dir(),
+            "Deploy main with both frontend variants first")
+    require(not (state/"active").exists(), "Already live")
     if not rehearsal:
         require(time.time() >= end, "The year has not closed")
         require(not (state/"archive").exists(), "Archive exists. Preserve this candidate before restaging.")
         require(not arm.exists(), "Remove old approval before staging")
-    run("npm","ci","--include=dev",cwd=web)
-    run("npm","run","build","--","--base=/","--mode=release","--assetsDir=nn2026","--outDir="+str(site),
-        cwd=web,env={**os.environ,"VITE_WRAPPED":"true"})
-    candidate = rules(site)
+    candidate = rules(web)
     if rehearsal:
         (state/"proposed.conf").write_text(candidate)
         check_nginx(state/"proposed.conf")
@@ -173,6 +188,7 @@ def replace(path):
     os.replace(tmp,conf)
     run("nginx","-t")
     run("systemctl","reload","nginx")
+    time.sleep(2)  # Allow new workers to accept the verification requests.
 
 
 def verify():
@@ -196,6 +212,7 @@ def check():
     require(time.time() >= end and git("rev-parse","HEAD") == report["revision"], "Wrong candidate")
     require(not git("status","--porcelain","--untracked-files=no"), "Checkout changed")
     require(conf.read_bytes() == old.read_bytes(), "Review routing has changed")
+    require(new.read_text() == rules(web), "Restage after routing changes")
     require(report["digest"] == digest(), "Artifacts changed")
     require(all(report[k] == v for k,v in reconcile().items()), "Restage after imports")
     with urlopen(origin+"/api/matches?archive=1&limit=1",timeout=10) as response:
@@ -236,7 +253,10 @@ if __name__ == "__main__":
     require(command in [[c] for c in ("rehearse","stage","check","activate","rollback")], "Choose rehearse, stage, check, activate or rollback")
     base.mkdir(mode=0o755, exist_ok=True)
     state.mkdir(mode=0o700, exist_ok=True)
-    with (state/"lock").open("w") as lock:
+    # update.sh locks before fetching main. Direct publishes and restores
+    # also hold the website lock.
+    with Path("/run/noname-update.lock").open("w") as update, Path("/run/noname-website.lock").open("w") as lock:
+        fcntl.flock(update,fcntl.LOCK_EX | fcntl.LOCK_NB)
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
         if command[0] in ("rehearse","stage"):
             stage(command[0] == "rehearse")
