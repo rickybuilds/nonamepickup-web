@@ -220,6 +220,21 @@
   gap: 16px;
   margin: 22px 0 30px;
 }
+.rosterPlayer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rosterPlayer > img {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 4px;
+  background: #ffffff0d;
+}
 .teams > div {
   display: grid;
   align-content: start;

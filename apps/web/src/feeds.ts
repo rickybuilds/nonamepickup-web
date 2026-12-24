@@ -47,6 +47,7 @@ export type Live = Sides & {
   events?: Capture[];
   lastCap?: Capture;
   liveCaps?: number;
+  playerClasses?: Record<string, string>;
   match_id?: string;
   map?: string;
   serverKey?: string;

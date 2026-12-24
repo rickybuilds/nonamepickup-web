@@ -6,6 +6,7 @@ import { profile, query } from "./players";
 import { Gem, useSupporters, Failure } from "./PlayerUI";
 import { report, arena } from "./MatchList";
 import { MapImage } from "./Results";
+import { classArt } from "./ProfileFrame";
 import { Recordings } from "./Recordings";
 import s from "./watch.module.css";
 
@@ -131,7 +132,18 @@ function Scoreboard({ game }: { game: Session }) {
               <b>{scores[i] ?? "—"}</b>
             </h3>
             {team.length ? (
-              team.map((p, k) => <PlayerName p={p} key={k} />)
+              team.map((p, k) => {
+                const role = p.id && l.playerClasses?.[p.id];
+                const portrait = role && classArt(role);
+                return (
+                  <div className={s.rosterPlayer} key={p.id || k}>
+                    {portrait && (
+                      <img src={portrait} alt={role} title={role} />
+                    )}
+                    <PlayerName p={p} />
+                  </div>
+                );
+              })
             ) : (
               <small>Roster unavailable</small>
             )}
