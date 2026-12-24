@@ -25,6 +25,12 @@ body[data-nn] {
   body[data-nn] {
     --desktop-page-width: min(1800px, 94%);
   }
+  /* Match the desktop gutters applied to main by shared/layout.css. */
+  :is([data-nn="predictions"], [data-nn="prediction-rules"],
+      [data-nn="mvp-comparison"], [data-nn="admin-elo"]) .site-header-inner {
+    width: calc(100% - 2 * var(--page-gutter-desktop));
+    padding-inline: 0;
+  }
   body[data-nn="ping"],
   [data-nn] :is(.mva-main, .sel-main, .muted-shell) {
     width: var(--desktop-page-width);
