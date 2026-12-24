@@ -13,7 +13,9 @@ for bin in /root/wrapped-only-server/build-tools/node_modules/node-linux-*/bin; 
   if [[ -x $bin/node ]]; then export PATH="$bin:$PATH"; fi
 done
 node -e 'const [m,n]=process.versions.node.split(".").map(Number); if(!(m>22||m===22&&n>=12||m===20&&n>=19))throw Error("Use the V3 build Node runtime")'
-backup=$(mktemp -d /root/wrapped-live.XXXXXXXX)
+archive=/root/archive/wrapped
+install -d -m 700 "$archive"
+backup=$(mktemp -d "$archive/wrapped-live.XXXXXXXX")
 echo "Review config backup: $backup/review.conf"
 cp -p "$conf" "$backup/review.conf"
 python3 - "$conf" "$backup/live.conf" <<'PY'

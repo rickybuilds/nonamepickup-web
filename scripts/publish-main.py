@@ -135,7 +135,9 @@ location ^~ /nn-assets/ {{
     autoindex off;
 }}
 """ + end
-    folder = Path(tempfile.mkdtemp(prefix="noname-rollback-", dir="/root"))
+    archive = Path("/root/archive/noname")
+    archive.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="noname-rollback-", dir=archive))
     (folder / "before").write_text(original)
     (folder / "after").write_text(config)
     (folder / "revisions").write_text(old + " " + rev)
