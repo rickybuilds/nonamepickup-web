@@ -224,6 +224,14 @@ if (!db.memory && process.env.API_PICKUP_UPDATES !== "0") {
     updates.publish();
   };
   app.locals.pickupUpdates = updates;
+  // Local PM2 diagnostic only. Notify browsers without running pickup processing.
+  if (process.send) {
+    process.on("message", packet => {
+      if (packet?.type !== "process:msg" || packet.topic !== "noname:simulate-pickup") return;
+      updates.publish();
+      console.log("[pickup-refresh] simulated browser notification");
+    });
+  }
 }
 
 let shuttingDown = false;
