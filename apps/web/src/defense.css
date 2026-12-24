@@ -1,5 +1,5 @@
 #defense-main {
-  width: min(1320px, 92%);
+  width: var(--desktop-page-width, 92%);
   margin: 38px auto 68px;
   min-height: 60vh;
 }

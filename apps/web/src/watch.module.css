@@ -1,5 +1,5 @@
 .page {
-  width: min(1240px, 92%);
+  width: var(--desktop-page-width, 92%);
   margin: auto;
   padding: 36px 0 70px;
 }

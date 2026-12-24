@@ -55,8 +55,13 @@ button:hover {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+@media (min-width: 1021px) {
+  :root {
+    --desktop-page-width: min(1800px, 94%);
+  }
+}
 .wrap {
-  width: min(1140px, 92%);
+  width: var(--desktop-page-width, 92%);
   margin: auto;
 }
 header {

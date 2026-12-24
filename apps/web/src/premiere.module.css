@@ -70,7 +70,7 @@
 }
 .band {
   margin: 20px auto;
-  max-width: 1320px;
+  max-width: var(--desktop-page-width, 1320px);
   padding: 18px;
   justify-content: space-between;
 }

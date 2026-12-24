@@ -21,6 +21,19 @@ body[data-nn] {
   font-variant-numeric: tabular-nums;
   color-scheme: dark;
 }
+@media (min-width: 1021px) {
+  body[data-nn] {
+    --desktop-page-width: min(1800px, 94%);
+  }
+  body[data-nn="ping"],
+  [data-nn] :is(.mva-main, .sel-main, .muted-shell) {
+    width: var(--desktop-page-width);
+  }
+  [data-nn] .vegas-wrap,
+  [data-nn] main:has(> .prediction-shell) {
+    max-width: var(--desktop-page-width);
+  }
+}
 [data-nn] #queue-toast:not(.show),
 [data-nn].replay-page #queue-toast { display: none; }
 [data-nn] .site-header .site-nav a,

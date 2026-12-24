@@ -5,7 +5,7 @@
   --speedrun-player-inner-radius: 0;
 }
 .timed .speedrun-main {
-  width: min(1440px, 94%);
+  width: var(--desktop-page-width, 94%);
   margin: 32px auto 64px;
   padding: 0;
 }
