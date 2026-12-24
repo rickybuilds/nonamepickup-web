@@ -226,14 +226,27 @@
   gap: 6px;
   min-width: 0;
 }
-.rosterPlayer > img {
+.classPortrait {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #ffffff14;
+}
+.classPortrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: center top;
-  border-radius: 4px;
-  background: #ffffff0d;
+  transform-origin: center top;
+  transform: scale(1.4);
+  filter: brightness(1.35);
+}
+/* Scout's source portrait is narrower and the head sits right of center. */
+.classPortrait img[alt="Scout" i] {
+  transform: translateX(-7%) scale(1.15);
 }
 .teams > div {
   display: grid;

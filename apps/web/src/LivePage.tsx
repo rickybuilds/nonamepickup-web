@@ -138,7 +138,9 @@ function Scoreboard({ game }: { game: Session }) {
                 return (
                   <div className={s.rosterPlayer} key={p.id || k}>
                     {portrait && (
-                      <img src={portrait} alt={role} title={role} />
+                      <span className={s.classPortrait} title={role}>
+                        <img src={portrait} alt={role} />
+                      </span>
                     )}
                     <PlayerName p={p} />
                   </div>
