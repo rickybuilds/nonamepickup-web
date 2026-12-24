@@ -3,6 +3,8 @@ import { useYears } from "./WrappedLaunch";
 import { useState, type MouseEvent } from "react";
 import {
   ArrowRight,
+  CalendarDays,
+  Flame,
   ChevronLeft,
   ChevronRight,
   RadioTower,
@@ -251,28 +253,31 @@ export function Community() {
   ].filter(Boolean);
   const [story, setStory] = useState(0);
   const [tab, setTab] = useState(0);
+  const form = [
+    {
+      title: "Most active",
+      detail: "Last 30 days",
+      Icon: CalendarDays,
+      rows: players.map((p) => ({ p, value: p.games + " games" })),
+    },
+    {
+      title: "Win streaks",
+      detail: "Current",
+      Icon: Flame,
+      rows: winners.map((p) => ({
+        p,
+        value: p.wins + (p.wins === 1 ? " win" : " wins"),
+      })),
+    },
+    {
+      title: "MVP rate",
+      detail: "25+ games",
+      Icon: Trophy,
+      rows: rate ? [{ p: rate, value: rate.mvp_pct + "%" }] : [],
+    },
+  ].filter(({ rows }) => rows.length);
   const groups = [
-    [
-      ...players.map((p, i) => ({
-        label: i ? "Runner-up · 30d" : "Most active · 30d",
-        p,
-        value: p.games + " games",
-      })),
-      ...winners.map((p, i) => ({
-        label: i ? "Second streak" : "Win streak",
-        p,
-        value: p.wins + " wins",
-      })),
-      ...(rate
-        ? [
-            {
-              label: "MVP rate · 25+ games",
-              p: rate,
-              value: rate.mvp_pct + "%",
-            },
-          ]
-        : []),
-    ],
+    [],
     risers
       .slice(0, 10)
       .map((p) => ({ label: p.record, p, value: signed(p.delta) + " Elo" })),
@@ -338,13 +343,37 @@ export function Community() {
             ))}
           </div>
           {tab === 1 && <small>Wins–losses–ties · public ratings only</small>}
-          {!groups[tab].length && (
+          {!(tab === 0 ? form : groups[tab]).length && (
             <p>
               {sources.some((f) => f.isPending)
                 ? "Loading leaders…"
                 : "No leaders available."}
             </p>
           )}
+          {tab === 0 &&
+            form.map(({ title, detail, Icon, rows }) => (
+              <div className={s.category} key={title}>
+                <div className={s.metric}>
+                  <Icon size={20} aria-hidden="true" />
+                  <b>{title}</b>
+                  <small>{detail}</small>
+                </div>
+                <div>
+                  {rows.map(({ p, value }, i) => (
+                    <div className={s.result} key={p.id ?? p.player}>
+                      <small>#{i + 1}</small>
+                      <Player person={p} />
+                      <strong>
+                        {rate && p === rate && (
+                          <small>{rate.mvp_games} of {rate.games} games</small>
+                        )}
+                        {value}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           {groups[tab].map(({ label, p, value }) => (
             <div className={s.line} key={label + p.id}>
               <small>{label}</small>
