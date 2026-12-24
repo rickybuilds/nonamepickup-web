@@ -14,4 +14,5 @@ function refresh() {
   parentPort.postMessage({ rows, updatedAt: Date.now() });
 }
 refresh();
+parentPort.on("message", refresh);
 setInterval(refresh, 10000);

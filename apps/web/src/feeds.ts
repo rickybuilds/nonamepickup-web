@@ -77,7 +77,7 @@ export async function read<T>(url: string, signal: AbortSignal): Promise<T> {
     // A legacy match GET can write an MVP. Never fall back to it in preview.
     url += "/preview";
   }
-  const response = await fetch(url, { signal, credentials: "omit" });
+  const response = await fetch(url, { signal, credentials: "omit", cache: "no-store" });
   if (!response.ok) throw new Error("Feed unavailable");
   const body = await response.json();
   if (body?.ok !== true) throw new Error("Feed unavailable");

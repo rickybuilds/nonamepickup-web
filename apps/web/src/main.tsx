@@ -1,4 +1,5 @@
 import { SeasonBanner, Support, publicSeason, review } from "./Premiere";
+import "../../../assets/js/pickup-updates.js";
 import QuickFind from "./QuickFind";
 import { createPortal } from "react-dom";
 import { Component, lazy, Suspense, type ReactNode } from "react";
@@ -53,6 +54,24 @@ const players = ["leaderboard.html", "player.html", "compare.html"].includes(
 );
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+
+// Invalidate inactive views too, but only fetch data for mounted components.
+const pickupKeys = new Set([
+  "completed", "queue", "recent-with-live", "community", "standings", "players",
+  "archive", "legacy-archive", "award", "recentAwards", "report", "recordings",
+  "recorded-game", "recorded-pickups", "round-comparison", "history-ratings",
+  "identities", "identity", "directory", "missed-votes",
+]);
+function refreshPickup(reportsOnly: boolean) {
+  const filters = {
+    predicate: ({ queryKey: [key, path] }: { queryKey: readonly unknown[] }) =>
+      reportsOnly ? key === "report" && String(path).startsWith("/api/") : pickupKeys.has(String(key)),
+  };
+  // A response already in flight can describe the previous pickup.
+  void client.cancelQueries(filters).then(() => client.invalidateQueries(filters));
+}
+window.addEventListener("noname:pickup", () => refreshPickup(false));
+window.addEventListener("noname:reports", () => refreshPickup(true));
 
 function Navigation() {
   const [fonts, setFonts] = useState(false);

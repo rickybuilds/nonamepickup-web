@@ -4,6 +4,7 @@ const onHeaders = require("on-headers");
 const { performance } = require("node:perf_hooks");
 
 function apiTiming(req, res, next) {
+  if (req.path === "/pickup-updates") return next();
   const start = performance.now();
   let headersMs;
   onHeaders(res, function () {

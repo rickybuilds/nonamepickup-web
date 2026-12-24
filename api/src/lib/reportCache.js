@@ -18,6 +18,23 @@ class ReportCache {
 
   invalidate() { this.generation++; }
 
+  // A committed pickup should not wait for the next visitor. Keep the
+  // single-worker queue and cooldown even when imports arrive mid-build.
+  async refreshPickup(onReady) {
+    this.invalidate();
+    const generation = this.generation;
+    await Promise.all(["analytics", "defense"].map(async kind => {
+      const previous = this.pending.get(kind);
+      if (previous) await previous.catch(() => {});
+      if (generation !== this.generation) return;
+      const result = await this.get(kind, kind === "analytics" ? 5 : "default");
+      if (result.status === "BACKOFF") return;
+      const task = this.pending.get(kind);
+      if (task) await task;
+      if (generation === this.generation) onReady();
+    }));
+  }
+
   async get(kind, variant = "default") {
     if (!["analytics", "defense"].includes(kind)) throw new Error("Unknown report");
     if (kind === "analytics" && (!Number.isInteger(Number(variant)) || variant < 1 || variant > 10)) throw new Error("Invalid limit");

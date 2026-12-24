@@ -520,6 +520,7 @@ function createMatchesRouter({
     }
   }
 
+  router.invalidate = () => { firstPages.clear(); };
   return router;
 }
 

@@ -92,7 +92,7 @@ export default defineConfig({
       ],
     },
     proxy: {
-      "^/api/(defense-iq(/options)?|kicked|coolest-dude/tags|player-identities(/[^/?]+|/ip/[^/?]+/[^/?]+)?)([?]|$)":
+      "^/api/(pickup-updates|defense-iq(/options)?|kicked|coolest-dude/tags|player-identities(/[^/?]+|/ip/[^/?]+/[^/?]+)?)([?]|$)":
         apiFeed,
       // The public site redirects these requests to the map worker. Forward
       // the local fallback there directly so previews can display the geometry.

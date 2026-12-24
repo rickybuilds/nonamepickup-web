@@ -32,16 +32,17 @@ function startPageSnapshots(db) {
     if (page.gzip) page.gzip = Buffer.from(page.gzip, "base64");
     pages.set(page.key, page);
   }
-  let worker, timer, closed = false;
+  let worker, timer, closed = false, generation = 0;
   function startWorker() {
     if (closed) return;
     worker = new Worker(workerPath, { workerData: { path: db.name } });
-    worker.on("message", install);
+    worker.on("message", page => { if (page.generation === generation) install(page); });
     worker.on("error", error => console.error("[page-snapshots]", error.message));
-    worker.on("exit", () => pages.clear());
+    worker.on("exit", () => { worker = null; pages.clear(); });
     worker.unref();
   }
   const ready = storeFor(db.name).loadPages().then(saved => {
+    if (generation) return;
     for (const page of saved) {
       if (!page || typeof page.body !== "string" || !Number.isFinite(page.started) ||
           page.started > Date.now() || Date.now() - page.started > 15000 || pages.has(page.key)) continue;
@@ -52,7 +53,7 @@ function startPageSnapshots(db) {
     if (pages.size) console.log("[startup-pages] restored", pages.size);
   }).catch(error => console.warn("[startup-pages]", error.message));
   ready.then(() => {
-    if (closed) return;
+    if (closed || worker) return;
     // Avoid competing with the first visitors when all 12 startup pages are fresh.
     const oldest = Math.min(...Array.from(pages.values(), page => page.started));
     const delay = pages.size === 12 ? Math.min(5000, oldest + 6000 - Date.now()) : 0;
@@ -90,7 +91,13 @@ function startPageSnapshots(db) {
     return res.send(page.body);
   }
 
-  return { serve, ready, close() { closed = true; clearTimeout(timer); return worker?.terminate(); } };
+  function invalidate() {
+    pages.clear();
+    clearTimeout(timer);
+    if (!worker) startWorker();
+    worker?.postMessage(++generation);
+  }
+  return { serve, ready, invalidate, close() { closed = true; clearTimeout(timer); return worker?.terminate(); } };
 }
 
 module.exports = { startPageSnapshots, buildStartupPages, hiddenPlayers };

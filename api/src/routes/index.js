@@ -63,7 +63,8 @@ app.use("/api", createSystemRouter({
 
 // Leaderboard
 app.get("/api/leaderboard", leaderboardHandler);
-app.use("/api", createDefenseIqRouter({ db, cleanString, sendError, logRouteError }));
+const defense = createDefenseIqRouter({ db, cleanString, sendError, logRouteError });
+app.use("/api", defense);
 
 // Matches
 const matchesRouter = createMatchesRouter({
@@ -134,13 +135,14 @@ app.use("/api", createStatsRouter({
   sendError,
   logRouteError
 }));
-app.use("/api", createAnalyticsRouter({
+const analytics = createAnalyticsRouter({
   db,
   cachedFor,
   positiveInt,
   sendError,
   logRouteError
-}));
+});
+app.use("/api", analytics);
 app.use("/api", createHomeRouter({
   db,
   cached,
@@ -194,12 +196,16 @@ app.use("/api", createVegasOddsRouter({
   sendError,
   logRouteError
 }));
-app.use("/api", createShadowEloRouter({
+const shadow = createShadowEloRouter({
   db,
   positiveInt,
   sendError,
   logRouteError
-}));
+});
+app.use("/api", shadow);
+app.locals.invalidatePickupRoutes = () => {
+  for (const router of [matchesRouter, analytics, shadow, defense]) router.invalidate();
+};
 
 app.use("/api", createStatusRouter({
   db,

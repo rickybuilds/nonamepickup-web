@@ -41,6 +41,10 @@
       return `<div class="${className}">${escapeHtml(message)}</div>`;
     }
 
+    let displayedPlayer = "";
+    window.addEventListener("noname:pickup", () => {
+      if (displayedPlayer && document.getElementById("playerInput").value.trim() === displayedPlayer) lookupVegas();
+    });
     async function lookupVegas() {
       const input = document.getElementById("playerInput").value.trim();
       const result = document.getElementById("result");
@@ -51,7 +55,8 @@
       result.innerHTML = renderMessage("loading", "Calculating degeneracy...");
 
       try {
-        const res = await fetch(`/api/vegasodds/${encodeURIComponent(input)}`);
+        displayedPlayer = input;
+        const res = await fetch(`/api/vegasodds/${encodeURIComponent(input)}`, { cache: "no-store" });
         const data = await res.json();
 
         if (!data.ok) {

@@ -12,7 +12,7 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
   });
   const cache = new Map();
   let catalog;
-  let active;
+  let active, generation = 0;
   router.get("/analytics/rounds", compression({ level: 1 }), async (req, res) => {
     try {
       const map = req.query.map;
@@ -28,11 +28,12 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
       if (!maps.includes(map)) return sendError(res, 400, "invalid_map");
       let entry = cache.get(map);
       if (!entry || entry.expires <= Date.now()) {
-        if (active && active.map !== map) {
+        if (active && (active.map !== map || active.generation !== generation)) {
           res.setHeader("Retry-After", "3");
           return sendError(res, 503, "comparison_busy");
         }
         if (!active) {
+          const started = generation;
           const worker = new Worker(require.resolve("../workers/roundComparison"), {
             workerData: { path: db.name, map }, resourceLimits: { maxOldGenerationSizeMb: 256 }
           });
@@ -42,13 +43,13 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
               cache.delete(map);
               if (cache.size >= 6) cache.delete(cache.keys().next().value);
               const value = { body, profiles, expires: Date.now() + 300000 };
-              cache.set(map, value);
+              if (generation === started) cache.set(map, value);
               resolve(value);
             });
             worker.once("error", reject);
             worker.once("exit", () => reject(new Error("Comparison stopped before returning data")));
           }).finally(() => { clearTimeout(timer); active = null; });
-          active = { map, pending };
+          active = { map, pending, generation };
         }
         entry = await active.pending;
       }
@@ -59,6 +60,7 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
       sendError(res, 503, "comparison_unavailable");
     }
   });
+  router.invalidate = () => { catalog = null; cache.clear(); generation++; };
   return router;
 }
 module.exports = { createAnalyticsRouter };

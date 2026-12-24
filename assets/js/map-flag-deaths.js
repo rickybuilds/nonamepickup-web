@@ -384,6 +384,7 @@
             }
             if (!data.ok || !Array.isArray(layer === "flags" ? data.deaths : data.kills)) throw Error("Kill data unavailable");
             next = layer === "flags" ? data : { ...data, deaths: data.kills };
+            if (id !== requestId) return;
             cache.set(layer, next);
           }
           if (id !== requestId) return;
@@ -416,6 +417,10 @@
       layerButtons.forEach(button => {
         button.disabled = false;
         button.addEventListener("click", () => changeLayer(button.dataset.layer));
+      });
+      window.addEventListener("noname:pickup", () => {
+        cache.clear();
+        void changeLayer(activeLayer);
       });
       await changeLayer("flags");
     } catch (error) {

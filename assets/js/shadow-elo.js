@@ -315,4 +315,5 @@ document.getElementById("sel-matches")?.addEventListener("click", event => {
   selRenderMatches(selState.replay);
 });
 
+window.addEventListener("noname:pickup", selLoad);
 selLoad();

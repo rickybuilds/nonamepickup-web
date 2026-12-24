@@ -15,6 +15,7 @@ const read = db.transaction((build, checkPrivacy) => ({
 }));
 
 // No overlapping refreshes. Each payload and its visibility rules share a WAL snapshot.
+let timer, generation = 0;
 function refresh() {
   const cycleStart = Date.now();
   for (const [key, build, checkPrivacy] of [
@@ -37,10 +38,10 @@ function refresh() {
       // Compress once per refresh, off the request thread. Base64 survives
       // both worker messaging and the short-lived restart snapshot.
       const gzip = body.length > 32768 ? gzipSync(body, { level: 1 }).toString("base64") : undefined;
-      parentPort.postMessage({ key, started, hidden, body, gzip });
+      parentPort.postMessage({ generation, key, started, hidden, body, gzip });
       if (key === "stats/mvps:10") {
         const data = { ...payload.data, leaders: payload.data.leaders.slice(0, 5) };
-        parentPort.postMessage({ key: "stats/mvps", started, hidden, body: JSON.stringify({ ok: true, data }) });
+        parentPort.postMessage({ generation, key: "stats/mvps", started, hidden, body: JSON.stringify({ ok: true, data }) });
       }
     } catch (error) {
       console.error("[page-snapshots]", key, error.message);
@@ -51,7 +52,12 @@ function refresh() {
     console.log("[page-snapshots] refresh ms", elapsed);
   }
   if (workerData.once) { db.close(); return; }
-  setTimeout(refresh, Math.max(3000, 10000 - elapsed));
+  timer = setTimeout(refresh, Math.max(3000, 10000 - elapsed));
 }
 
+if (!workerData.once) parentPort.on("message", next => {
+  generation = next;
+  clearTimeout(timer);
+  timer = setTimeout(refresh, 50);
+});
 refresh();

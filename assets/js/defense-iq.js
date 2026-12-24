@@ -39,7 +39,7 @@
     status(optionsError || (options ? mode === "match" ? "Choose a match to compare both lineups." : "Choose a player and map to read their defensive habits." : "Loading available matches and players…"), Boolean(optionsError));
   }
   async function fetchData(path, signal) {
-    const response = await fetch(path, { signal, headers: { Accept: "application/json" } });
+    const response = await fetch(path, { signal, cache: "no-store", headers: { Accept: "application/json" } });
     let payload;
     try { payload = await response.json(); } catch { throw new Error("The server returned an unreadable response. Try again after the API is available."); }
     if (!response.ok || !payload.ok) {
@@ -138,6 +138,23 @@
       if (id === requestId) el("diq-results").setAttribute("aria-busy", "false");
     }
   }
+  let refreshId = 0;
+  window.addEventListener("noname:pickup", async () => {
+    const token = ++refreshId;
+    try {
+      const next = await fetchData("/api/defense-iq/options");
+      if (token !== refreshId) return;
+      options = next;
+      const match = el("match-select").value;
+      addOptions(el("match-select"), options.matches.map(row => ({ value: row.id,
+        label: (row.map || "Unknown map") + " \u00b7 " + date(row.createdAt) + (row.hasDefenseData ? "" : " \u00b7 no class records")
+      })), "Choose a recent match", match);
+      fillPlayers();
+      addOptions(el("map-select"), options.maps.map(map => ({ value: map, label: map })), "Choose a map", el("map-select").value);
+      const params = new URLSearchParams(location.search);
+      if (params.has("match") || (params.has("player") && params.has("map"))) await analyze(params, false);
+    } catch { /* Preserve the existing view during a transient outage. */ }
+  });
   async function initialize() {
     optionsError = "";
     el("diq-retry").hidden = true;

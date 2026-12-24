@@ -48,8 +48,10 @@ module.exports = function installEventIndex(db, filename, { once = false } = {})
   }
   let finish, fail;
   const ready = once ? new Promise((resolve, reject) => { finish = resolve; fail = reject; }) : null;
+  let requested = false;
   function refresh() {
-    if (busy || !db.open) return;
+    if (!db.open) return;
+    if (busy) { requested = true; return; }
     const now = clock.get().map(n => n || 0);
     const full = !high || Date.now() - refreshed > 86400000 || now.some((v,i) => v < high[i]);
     if (!full && now.every((v,i) => v === high[i])) return finish?.();
@@ -71,13 +73,17 @@ module.exports = function installEventIndex(db, filename, { once = false } = {})
             } catch (error) { console.warn("Cannot save offline audit", error.message); }
           }
           finish?.();
+          if (!once) db.onPickupAudit?.();
         } catch (error) {
           if (once) return fail(error);
           console.error("Event audit failed. Keeping previous exclusions.", error.message);
+        } finally {
+          if (requested) { requested = false; refresh(); }
         }
       });
   }
   refresh();
   if (once) return ready;
+  db.refreshPickupAudit = refresh;
   setInterval(refresh, 60000).unref();
 };

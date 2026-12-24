@@ -218,6 +218,7 @@ function createShadowEloRouter({ db, sendError, logRouteError }) {
     }
   });
 
+  router.invalidate = () => { poolCache = null; replayCache.clear(); };
   return router;
 }
 

@@ -52,6 +52,7 @@ function predictionRuntime(env = process.env) {
     return { publicRows: () => rows, updatedAt };
   }
   return { router: createPredictionsRouter({ mode, getRepository: current }),
+    refresh() { snapshot = null; worker?.postMessage("refresh"); },
     close() { worker?.terminate(); repository = null; db?.close(); db = null; } };
 }
 

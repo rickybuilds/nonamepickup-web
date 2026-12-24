@@ -91,6 +91,7 @@
       });
     }
   }
+  window.addEventListener("noname:pickup", () => load());
   refresh.addEventListener("click", () => load(true));
   content.addEventListener("click", event => {
     const button = event.target.closest("button[data-pool-page]");

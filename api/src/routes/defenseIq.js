@@ -60,6 +60,7 @@ function createDefenseIqRouter({ db, cleanString, sendError, logRouteError }) {
           ...analyzePlayer(source.observations, playerId, map, cutoff) }, modelVersion: "defense-iq-v1" } });
     } catch (error) { fail(res, error); }
   });
+  router.invalidate = () => { snapshot = null; };
   return router;
 }
 

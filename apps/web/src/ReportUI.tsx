@@ -91,7 +91,7 @@ export function useReport<T>(url: string, prefix: string) {
       const res = await fetch(url, {
         signal,
         credentials: "omit",
-        cache: analytics ? "no-store" : "default",
+        cache: "no-store",
       });
       if (!res.ok) throw Error("Report unavailable");
       const body = await res.json();

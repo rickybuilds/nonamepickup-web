@@ -89,6 +89,7 @@ function startV3Reads(db) {
   const dir = directory(db.name);
   const file = path.join(dir, "index.json");
   if (!fs.existsSync(file)) return null;
+  let generation = 0, rebuild;
   let index, child, lastCheck = 0, current, closed = false, retryAt = 0;
   function latest() {
     if (Date.now() - lastCheck > 1000) {
@@ -110,6 +111,7 @@ function startV3Reads(db) {
     try {
       if (index && Date.now() - index.created < ttl / 2 &&
           latest() === index.revision && privacy(db) === index.privacy) return;
+      const started = generation;
       child = fork(require.resolve("../../scripts/prepareV3"), [], {
         env: { ...process.env, ELO_DB: db.name }, windowsHide: true,
         execArgv: ["--max-old-space-size=384"], stdio: ["ignore", "ignore", "inherit", "ipc"]
@@ -117,6 +119,7 @@ function startV3Reads(db) {
       child.on("error", err => console.warn("[v3-reads]", err.message));
       child.once("close", code => {
         child = null;
+        if (!closed && started !== generation) { refresh(); return; }
         if (!closed && code === 0) load();
         else retryAt = Date.now() + 5 * 60_000;
       });
@@ -143,7 +146,7 @@ function startV3Reads(db) {
       if (digest(bytes) + ".gz" !== name) return next();
       const gzip = req.acceptsEncodings("gzip", "identity") === "gzip";
       if (!gzip) bytes = await inflate(bytes, { maxOutputLength: 64 * 1024 * 1024 });
-      if (saved.privacy !== privacy(db)) return next();
+      if (saved !== index || saved.privacy !== privacy(db)) return next();
       res.vary("Accept-Encoding");
       res.set("Cache-Control", "private, no-store");
       res.set("X-Page-Snapshot", "prepared");
@@ -155,7 +158,14 @@ function startV3Reads(db) {
       next();
     }
   }
-  return { serve, close() { closed = true; clearInterval(timer); child?.kill(); } };
+  function invalidate() {
+    generation++;
+    index = null;
+    lastCheck = retryAt = 0;
+    clearTimeout(rebuild);
+    rebuild = setTimeout(refresh, 1000).unref();
+  }
+  return { serve, invalidate, close() { closed = true; clearTimeout(rebuild); clearInterval(timer); child?.kill(); } };
 }
 
 module.exports = { startV3Reads, writer };

@@ -87,11 +87,17 @@ function createApp({
   // CORS
   app.use(createCorsMiddleware(CORS_ORIGIN));
 
+  app.get("/api/pickup-updates", (req, res) => {
+    if (!app.locals.pickupUpdates) return res.sendStatus(503);
+    app.locals.pickupUpdates.serve(req, res);
+  });
+
   if (config.ELO_DB && db.name) {
     const prepared = require("./lib/v3Reads").startV3Reads(db);
     if (prepared) {
       app.use("/api", prepared.serve);
       app.locals.closeV3Reads = prepared.close;
+      app.locals.refreshV3Reads = prepared.invalidate;
     }
   }
 
@@ -124,6 +130,7 @@ function createApp({
     const predictions = predictionRuntime();
     app.use("/api/predictions", predictions.router);
     app.locals.closePredictions = predictions.close;
+    app.locals.refreshPredictions = predictions.refresh;
   }
 
   // Website analytics logging

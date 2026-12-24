@@ -52,6 +52,10 @@ function render(name, asset) {
       .replaceAll('from "./', 'from "/assets/js/');
     return 'src="' + asset(file, js) + '"';
   });
+  if (["admin-elo", "predictions", "vegasodds"].includes(name)) {
+    const updates = asset("pickup-updates.js", source("assets/js/pickup-updates.js"));
+    page = page.replace("</head>", '<script defer src="' + updates + '"></script></head>');
+  }
   const head = '<meta name="robots" content="noindex,nofollow"><style>' + style + '</style>';
   return page.replace(/<\/head>|<body\b/i, match => head + match);
 }

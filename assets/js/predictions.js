@@ -118,6 +118,7 @@
     refreshTimer = setInterval(() => load({ background: true }), 15000);
   }
   startRefresh();
+  window.addEventListener("noname:pickup", () => load({ background: true }));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load({ background: true }); });
   window.addEventListener("pagehide", () => { clearInterval(refreshTimer); controller?.abort(); });
   window.addEventListener("pageshow", event => {

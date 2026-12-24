@@ -206,6 +206,26 @@ const nnMvpSyncTimer = nnMvpStartupTimer
   : null;
 nnMvpSyncTimer?.unref();
 
+if (!db.memory && process.env.API_PICKUP_UPDATES !== "0") {
+  const reports = require("./lib/reportCache").reportsFor(db);
+  const updates = require("./lib/pickupUpdates").pickupUpdates(db.name, () => {
+    require("./helpers/cache").invalidateCache();
+    app.locals.invalidatePickupRoutes();
+    pageSnapshots?.invalidate();
+    app.locals.refreshV3Reads?.();
+    app.locals.refreshPredictions?.();
+    db.refreshPickupAudit?.();
+    if (nnMvpStartupTimer) setImmediate(() => { if (!shuttingDown) syncNnMvps(); });
+    reports.refreshPickup(() => updates.publish(true))
+      .catch(error => console.warn("[pickup-reports]", error.message));
+  });
+  db.onPickupAudit = () => {
+    require("./helpers/cache").invalidateCache();
+    updates.publish();
+  };
+  app.locals.pickupUpdates = updates;
+}
+
 let shuttingDown = false;
 function shutdown(signal) {
   if (shuttingDown) return;
@@ -217,6 +237,7 @@ function shutdown(signal) {
   const forceTimer = setTimeout(() => process.exit(1), 10_000);
   forceTimer.unref();
 
+  app.locals.pickupUpdates?.close();
   app.locals.speedrunFeeds?.close();
   app.locals.closeV3Reads?.();
   server.close(async () => {
