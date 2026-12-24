@@ -76,7 +76,12 @@ function writer(db) {
       for (const file of fs.readdirSync(dir)) {
         if (/^[0-9a-f]{64}\.gz$/.test(file) && !retained.has(file)) {
           const target = path.join(dir, file);
-          if (fs.statSync(target).mtimeMs < Date.now() - ttl) fs.unlinkSync(target);
+          try {
+            if (fs.statSync(target).mtimeMs < Date.now() - ttl) fs.unlinkSync(target);
+          } catch (error) {
+            // A concurrent refresh can remove the stale file before stat or unlink.
+            if (error.code !== "ENOENT") throw error;
+          }
         }
       }
       console.log("[v3-reads] published", Object.keys(index.files).length, "responses,", bytes, "compressed bytes");
