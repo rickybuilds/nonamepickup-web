@@ -139,12 +139,13 @@ def publish():
     rev = git("rev-parse", "HEAD", cwd=source)
     branch = git("branch", "--show-current")
     require(branch in ("main", ""), "Production must be on main or detached after rollback")
+    git("diff", "--quiet", "HEAD", "--", cwd=source)
+    # After rollback, production may not have the build checkout's new commit yet.
+    git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main")
+    require(git("rev-parse", "origin/main") == rev, "Update build checkout to origin/main")
     if not branch:
         git("merge-base", "--is-ancestor", old, "main")
         git("merge-base", "--is-ancestor", "main", rev)
-    git("diff", "--quiet", "HEAD", "--", cwd=source)
-    git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main")
-    require(git("rev-parse", "origin/main") == rev, "Update build checkout to origin/main")
     git("merge-base", "--is-ancestor", old, rev)
     require(not (web / "wrapped.html").exists() and not (web / "wrapped-data").exists(),
             "Unexpected root Wrapped files")
