@@ -6,4 +6,4 @@ After=nginx.service
 Type=oneshot
 WorkingDirectory=/root/noname-v3
 ExecStart=/usr/bin/python3 scripts/season2026.py %i
-TimeoutStartSec=10min
+TimeoutStartSec=60min

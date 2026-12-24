@@ -63,7 +63,7 @@ An optional absolute archive directory after --preview uses local JSON instead. 
 
 ### Private Discord rehearsal
 
-The bot changes are in the separate tfcbot feature branch. Leave production alone until its code update is approved. For a preview before that update, use an isolated development bot and private guild with its own credentials and data, or use the terminal preview. Never run two copies of the production bot. The seasonal module needs access to the live review socket at /run/noname-wrapped/api.sock for live stats. Keep the private review channel invisible to @everyone. Allow only Ricky, Ghosty and the bot. Review replies are visible to everyone who can see that channel.
+Use the main branch of tfcbot. Never run two copies of the production bot. The seasonal module needs access to the live review socket at /run/noname-wrapped/api.sock for live stats. Keep the private review channel invisible to @everyone. Allow only Ricky, Ghosty and the bot. Review replies are visible to everyone who can see that channel.
 
 ```dotenv
 SEASON26_MODE=review
@@ -96,13 +96,10 @@ python3 scripts/season2026.py rehearse
 
 This inspects the deployed Wrapped variant under /var/www/noname-public/current/with-wrapped and checks the generated configuration through a transient systemd mount namespace. It does not replace an include or reload Nginx. If validation fails, investigate the conflict before release. Review /srv/noname-2026/private/proposed.conf. Use an isolated clone of the host to practice actual promotion and restoration. The private flow does not exercise real production writes.
 
-## Later only • live release checklist
+## One-time setup before January 1
 
-Stop here for private rehearsal. None of the following happens automatically.
-
-1. Deploy the reviewed main revision and keep /root/noname-v3 pinned through confirmation. Restage if the website changes before launch. Keep the existing bot production workflow on main in /root/tfcbot with `npm run deploy` after bot integration and configuration approval. Verify the configured environment actually reached PM2. Do not run a feature branch checkout over the production process. The Discord command never merges branches, installs packages or executes arbitrary user input.
-2. Only when invitations are authorized, set SEASON26_MODE=collect on the bot to accept explicit subscriptions. Players use !wrapped notify or the button in the !wrapped response and can cancel with !wrapped off. The review channel always simulates consent. No opt-in is inferred from participation, reactions to the existing teaser or membership. Do not send promotional DMs. Back up /var/lib/noname-season26/delivery.db with SQLite's backup API.
-3. Keep the current review timer and socket for rollback. Review RELEASE.md and verify the main API, privacy settings, worker ownership, permissions, CDN bypasses and recovery plan. The final read-only archive has its own Unix socket, separate from the private worker and normal API. The bot on this host needs access to the private status files and permission for the three fixed systemd operations. Do not grant broad sudo access. Install the reviewed unit files without activating them.
+1. Deploy main using the updater above. Verify the private site and the bot's review channel. Keep the review timer and socket for rollback. The public archive runs on its own Unix socket. Check free space for a full database backup and all cards. Retries retain previous candidates under /srv/noname-2026/private/superseded-*.
+2. Install the systemd units below without starting them. The existing root-run bot must be able to start the fixed stage, activate and rollback units and create a mode 600 approval in the root-only private directory. Do not grant broad sudo access. Verify Python 3.10+, timezone data, Pillow, DejaVu Sans Bold and the Node 24 path in the API unit.
 
 ```bash
 cd /root/noname-v3
@@ -110,7 +107,20 @@ install -m 644 scripts/noname-season-api.service scripts/noname-season@.service 
 systemctl daemon-reload
 ```
 
-4. After January 1, 2027 at 00:00 America/New_York, wait for late scores and imports. Use a clean pinned checkout. Allow space for the complete DB backup, site, JSON and cards. Under the same Node 24 PATH, run `python3 scripts/season2026.py stage` then `python3 scripts/season2026.py check`. Verify ready.json against the source, including latest match, unresolved games, historical missing stats, hidden ratings, PNGs and signup counts. Inspect import coverage manually. A late in-place log repair may not change the match row. Restage after any correction. Preserve a failed or stale candidate outside the web root before staging again. Never replace an active candidate.
-5. Configure the intended public WRAPPED_UPDATES_CHANNEL and SEASON26_MODE=live only after approval. Verify the channel IDs and permissions. On the host manually write the reviewed ready.json digest alone into /srv/noname-2026/private/approve as root, mode 600. This is the single-use authorization. The owner can then invoke !release2026 in the private control channel. Confirm within 90 seconds only if the presented revision, counts and destination are correct. Cancellation leaves the server approval in place until removed. Launch and rollback are restricted to Ricky. A changed candidate requires fresh approval.
-6. Activation starts the final archive service, atomically replaces the reviewed Nginx include and checks the public homepage, stories, archive, card, legacy redirect, match list and playback pages. Failed activation attempts restore the review include. A successful switch publishes the announcement and begins delivery at most once per consenting account. Use !release2026 status, pause or resume. A paused worker can finish one in-flight request. Interrupted, uncertain or closed DMs are never blindly resent. Use !wrapped for self-service. After a restart the queue needs manual resume. The optional guild /wrapped command still requires separate registration per WRAPPED.md.
-7. For recovery, pause delivery and confirm !release2026 rollback. If the bot is down, stop delivery and have the operator run `systemctl start noname-season@rollback.service`. Check the Nginx and unit journals, current homepage without Wrapped, private authentication, legacy routes and API. Return the bot to review mode. Rollback cannot recall messages, purge third-party caches or restore an overwritten database. The switch never overwrites the original database or classic site. Preserve the delivery ledger. If an announcement is pending, check the intended channel before reconciling its ID in the ledger. Never start a second campaign to work around uncertain sends.
+3. Set these values in /root/tfcbot/.env before launch day. Use the actual Discord IDs. The signup file alone only enables collection. The live setting permits preparation starting at midnight Eastern. It never publishes automatically. Existing Notify and Opt out buttons continue to work. Back up /var/lib/noname-season26/delivery.db with SQLite's online backup API.
+
+```dotenv
+SEASON26_MODE=live
+WRAPPED_GUILD_ID=YOUR_GUILD_ID
+WRAPPED_REVIEW_CHANNEL=PRIVATE_TEXT_CHANNEL_ID
+WRAPPED_UPDATES_CHANNEL=PUBLIC_ANNOUNCEMENT_CHANNEL_ID
+```
+
+4. On main in /root/tfcbot run `npm run deploy`. Verify PM2 picked up the settings and the bot can view and send messages in the updates channel. Check `!release2026 status` in the private channel. An early bare command reports the lock. Use `!release2026 preview` for a simulation.
+
+## January 1, 2027 at 12:00 AM EST (05:00 UTC) or later
+
+1. Once the last 2026 pickups and imports have settled, Ricky runs `!release2026` in the private control channel. This takes a fresh SQLite online backup, generates recaps and cards, and checks the deployed build, database, API and Nginx candidate. The password stays in place. Do not update the website during preparation or confirmation.
+2. Review the revision, games, last pickup, player count, missing historical stats, subscriptions and announcement channel. Confirm within 90 seconds to approve exactly that candidate. Cancellation or expiry leaves it private. A changed candidate or new player imports require running the command again. If preparation fails, check `journalctl -u noname-season@stage.service` and resolve missing imports before retrying.
+3. Activation starts the final archive service, atomically replaces the reviewed Nginx include and checks the public homepage, stories, archive, card, legacy redirect, match list and playback pages. Failed activation attempts restore the review include. A successful switch publishes the announcement and begins delivery at most once per consenting account. Use !release2026 status, pause or resume. A paused worker can finish one in-flight request. Interrupted, uncertain or closed DMs are never blindly resent. Use !wrapped for self-service. After a restart the queue needs manual resume. The optional guild /wrapped command still requires separate registration per WRAPPED.md.
+4. For recovery, pause delivery and confirm !release2026 rollback. If the bot is down, stop delivery and have the operator run `systemctl start noname-season@rollback.service`. Check the Nginx and unit journals, current homepage without Wrapped, private authentication, legacy routes and API. Return the bot to review mode. Rollback cannot recall messages, purge third-party caches or restore an overwritten database. The switch never overwrites the original database or classic site. Preserve the delivery ledger. If an announcement is pending, check the intended channel before reconciling its ID in the ledger. Never start a second campaign to work around uncertain sends.

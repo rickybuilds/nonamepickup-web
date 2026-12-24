@@ -4,7 +4,8 @@ import json
 import os
 import re
 from pathlib import Path
-import shutil
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import sqlite3
 import subprocess
 import sys
@@ -25,8 +26,9 @@ new = state / "public.conf"
 receipt = state / "ready.json"
 arm = state / "approve"
 origin = "https://nonamepickup.servehalflife.com"
-end = 1798779600
-start = 1767243600
+eastern = ZoneInfo("America/New_York")
+end = int(datetime(2027, 1, 1, tzinfo=eastern).timestamp())
+start = int(datetime(2026, 1, 1, tzinfo=eastern).timestamp())
 
 
 def require(ok, message):
@@ -68,9 +70,22 @@ def reconcile():
         with db(state / "backup.db") as previous:
             query = "select * from matches where match_type='pickup' and created_at>=? and created_at<? order by created_at,match_id"
             require(source.execute(query,(start,end)).fetchall() == previous.execute(query,(start,end)).fetchall(), "Match data changed")
+            # Imports can replace player rows without touching the match itself.
+            for table, keys in (("match_player_stats", "s.player_key"),
+                                ("match_player_round_stats", "s.player_key,s.round_num")):
+                query = f"""select s.* from {table} s join matches m using(match_id)
+                    where m.match_type='pickup' and m.status='completed'
+                    and m.created_at>=? and m.created_at<? order by m.match_id,{keys}"""
+                latest = source.execute(query, (start, end))
+                saved = previous.execute(query, (start, end))
+                while True:
+                    batch = latest.fetchmany(256)
+                    require(batch == saved.fetchmany(256), "Player imports changed. Prepare again.")
+                    if not batch:
+                        break
         missing = source.execute(
             "select match_id from matches m where match_type='pickup' and status='completed' and created_at>=? and created_at<? "
-            "and not exists(select 1 from match_player_stats s where s.match_id=m.match_id)", (start,end)
+            "and not exists(select 1 from match_player_stats s where s.match_id=m.match_id) order by match_id", (start,end)
         ).fetchall()
         require(not source.execute(
             "select 1 from matches m where match_type='pickup' and status='completed' and created_at>=? and created_at<? "
@@ -154,6 +169,17 @@ def check_nginx(candidate):
         "/usr/sbin/nginx","-t")
 
 
+def preserve_candidate():
+    # Keep incomplete builds and cancelled previews private. Never move live data.
+    require(not (state/"active").exists() and "/run/noname-season/api.sock" not in conf.read_text(),
+            "Cannot replace a published archive")
+    previous = state / ("superseded-" + str(time.time_ns()))
+    for item in (receipt, arm, old, new, state/"archive", *state.glob("backup.db*")):
+        if item.exists():
+            previous.mkdir(mode=0o700, exist_ok=True)
+            item.rename(previous / item.name)
+
+
 def stage(rehearsal):
     require("noname-wrapped.htpasswd" in conf.read_text() and not conf.is_symlink(), "Expected the private review include")
     require(not git("status","--porcelain","--untracked-files=no"), "Use a clean release checkout")
@@ -162,25 +188,25 @@ def stage(rehearsal):
     require(not (state/"active").exists(), "Already live")
     if not rehearsal:
         require(time.time() >= end, "The year has not closed")
-        require(not (state/"archive").exists(), "Archive exists. Preserve this candidate before restaging.")
-        require(not arm.exists(), "Remove old approval before staging")
     candidate = rules(web)
     if rehearsal:
         (state/"proposed.conf").write_text(candidate)
         check_nginx(state/"proposed.conf")
         print("Rehearsal only. No routing, archive, or service changes.")
         return
+    preserve_candidate()
     snapshot()
     run("python3","scripts/prepare_wrapped.py",state/"backup.db",state/"archive","2026",
         os.getenv("WRAPPED_FONT","/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"))
     old.write_bytes(conf.read_bytes())
     new.write_text(candidate)
-    check_nginx(new)
+    check_services()
     report = dict(reconcile(), revision=git("rev-parse","HEAD"), digest=digest(),
                   players=len(list((state/"archive/2026").glob("[0-9]*.json"))))
     require(report["players"] > 0, "No personal recaps")
-    receipt.write_text(json.dumps(report))
-    print(report)
+    pending = state / "ready.tmp"
+    pending.write_text(json.dumps(report))
+    pending.replace(receipt)
 
 def replace(path):
     tmp = conf.with_suffix(".next")
@@ -207,6 +233,12 @@ def verify():
         require(json.load(response)["ok"], "Match API unavailable")
 
 
+def check_services():
+    with urlopen(origin+"/api/matches?archive=1&limit=1",timeout=10) as response:
+        require(json.load(response).get("previewMatch") is True, "Missing match preview API")
+    check_nginx(new)
+
+
 def check():
     report = json.loads(receipt.read_text())
     require(time.time() >= end and git("rev-parse","HEAD") == report["revision"], "Wrong candidate")
@@ -215,17 +247,20 @@ def check():
     require(new.read_text() == rules(web), "Restage after routing changes")
     require(report["digest"] == digest(), "Artifacts changed")
     require(all(report[k] == v for k,v in reconcile().items()), "Restage after imports")
-    with urlopen(origin+"/api/matches?archive=1&limit=1",timeout=10) as response:
-        require(json.load(response).get("previewMatch") is True, "Missing match preview API")
-    check_nginx(new)
+    check_services()
     print(report)
     return report
 
 
 def activate():
-    report = check()
-    require(arm.stat().st_uid == 0 and not arm.is_symlink() and arm.read_text().strip() == report["digest"], "Approval missing")
+    require(time.time() >= end and not (state/"active").exists(), "Launch unavailable")
+    require(arm.is_file() and not arm.is_symlink() and arm.stat().st_uid == 0
+            and arm.stat().st_mode & 0o777 == 0o600 and 0 <= time.time() - arm.stat().st_mtime <= 90,
+            "Fresh owner confirmation required")
+    approved = arm.read_text().strip()
     arm.unlink()
+    report = check()
+    require(approved == report["digest"] and time.time() >= end, "Confirmation no longer valid")
     try:
         run("systemctl","restart","noname-season-api")
         run("curl","-fsS","--unix-socket","/run/noname-season/api.sock","http://localhost/2026/community.json",stdout=subprocess.DEVNULL)
