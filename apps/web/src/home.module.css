@@ -458,7 +458,7 @@ h4 {
   padding: 14px 18px;
 }
 .onAir {
-  width: clamp(300px, 30vw, 368px);
+  width: clamp(300px, 36vw, 424px);
 }
 .onAir a {
   display: block;
