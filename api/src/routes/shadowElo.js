@@ -179,10 +179,9 @@ function createShadowEloRouter({ db, sendError, logRouteError }) {
     }
   });
 
-  router.get(["/shadow-elo", "/admin/shadow-elo"], compression({ threshold: 1024 }), (req, res) => {
+  function sendReplay(req, res, includeHidden) {
     try {
       res.setHeader("Cache-Control", "private, no-store");
-      const admin = req.path.toLowerCase().startsWith("/admin/");
       const requested = Number.parseInt(req.query.limit, 10);
       const limit = [20, 50, 100].includes(requested) ? requested : 20;
       const cacheKey = String(limit);
@@ -196,7 +195,7 @@ function createShadowEloRouter({ db, sendError, logRouteError }) {
       }
 
       // The admin audit URL intentionally serves the full replay without authentication.
-      if (admin) return res.json({ ok: true, data });
+      if (includeHidden) return res.json({ ok: true, data });
 
       // Apply current preferences even on a replay cache hit. Never mutate the cached simulation.
       const hidden = new Set(db.prepare("SELECT player_id FROM user_prefs WHERE hide_elo<>0")
@@ -220,7 +219,11 @@ function createShadowEloRouter({ db, sendError, logRouteError }) {
       logRouteError("[/api/shadow-elo]", error);
       sendError(res, 500, "shadow_elo_failed");
     }
-  });
+  }
+
+  const compress = compression({ threshold: 1024 });
+  router.get("/shadow-elo", compress, (req, res) => sendReplay(req, res, false));
+  router.get("/admin/shadow-elo", compress, (req, res) => sendReplay(req, res, true));
 
   router.invalidate = () => { poolCache = null; replayCache.clear(); };
   return router;
