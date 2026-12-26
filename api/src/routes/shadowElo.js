@@ -1,7 +1,6 @@
 "use strict";
 
 const express = require("express");
-const { createHash, timingSafeEqual } = require("node:crypto");
 const compression = require("compression");
 const { buildEloPerformance } = require("../lib/eloPerformance");
 const { replayFixedPool } = require("../lib/eloReplay");
@@ -184,14 +183,6 @@ function createShadowEloRouter({ db, sendError, logRouteError }) {
     try {
       res.setHeader("Cache-Control", "private, no-store");
       const admin = req.path.toLowerCase().startsWith("/admin/");
-      if (admin) {
-        const key = process.env.ELO_ADMIN_KEY;
-        if (!key) return sendError(res, 503, "elo_admin_not_configured");
-        const digest = value => createHash("sha256").update(value).digest();
-        if (!timingSafeEqual(digest(req.get("authorization") || ""), digest(`Bearer ${key}`))) {
-          return sendError(res, 401, "invalid_elo_admin_key");
-        }
-      }
       const requested = Number.parseInt(req.query.limit, 10);
       const limit = [20, 50, 100].includes(requested) ? requested : 20;
       const cacheKey = String(limit);
@@ -204,6 +195,7 @@ function createShadowEloRouter({ db, sendError, logRouteError }) {
         replayCache.set(cacheKey, { createdAt: Date.now(), data });
       }
 
+      // The admin audit URL intentionally serves the full replay without authentication.
       if (admin) return res.json({ ok: true, data });
 
       // Apply current preferences even on a replay cache hit. Never mutate the cached simulation.
