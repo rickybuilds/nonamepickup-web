@@ -270,6 +270,17 @@ function selRender(replay) {
   selRenderValidation(replay);
 }
 
+const selAccess = document.getElementById("sel-access");
+const selKey = document.getElementById("sel-key");
+const selMessage = document.getElementById("sel-access-message");
+let selAdminKey = "";
+selAccess.addEventListener("submit", event => {
+  event.preventDefault();
+  selAdminKey = selKey.value;
+  selKey.value = "";
+  selLoad();
+});
+
 async function selLoad() {
   if (selState.request) selState.request.abort();
   const controller = new AbortController();
@@ -283,15 +294,31 @@ async function selLoad() {
   selContent.hidden = true;
   selStatus.className = "sel-status";
   try {
-    const response = await fetch(`api/shadow-elo?limit=${selState.limit}`, {
+    const endpoint = selAdminKey ? "api/admin/shadow-elo" : "api/shadow-elo";
+    const response = await fetch(`${endpoint}?limit=${selState.limit}`, {
+      headers: selAdminKey ? { Authorization: `Bearer ${selAdminKey}` } : {},
+      redirect: "error",
       cache: "no-store",
       signal: controller.signal
     });
+    if (requestId !== selState.requestId) return;
+    if (selAdminKey && !response.ok) {
+      selAdminKey = "";
+      selMessage.textContent = response.status === 401 ? "Invalid admin key." :
+        response.status === 503 ? "Set ELO_ADMIN_KEY on the API server." : "Admin replay unavailable.";
+      return selLoad();
+    }
     const payload = await response.json();
     if (!response.ok || !payload.ok) throw new Error(payload.error === "shadow_elo_unavailable" ? "Historical simulation data is not available yet." : (payload.error || "The replay could not be loaded."));
     const replay = payload.data;
     if (!replay?.games?.length) throw new Error("No replayable historical matches were found in this window.");
-    if (requestId === selState.requestId) selRender(replay);
+    if (requestId === selState.requestId) {
+      selRender(replay);
+      if (selAdminKey) {
+        selAccess.innerHTML = '<button type="button" class="sel-refresh">Hide private Elo</button> Full replay includes hidden Elo.';
+        selAccess.querySelector("button").onclick = () => location.reload();
+      }
+    }
   } catch (error) {
     if (requestId !== selState.requestId) return;
     selStatus.className = "sel-status error";
