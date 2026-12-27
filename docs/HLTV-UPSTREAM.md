@@ -35,7 +35,7 @@ Pull the website repository in `/var/www/tfcbot`. Append to **`/var/www/tfcbot/a
 HLTV_UPSTREAM_ENABLED=false
 HLTV_UPSTREAM_ROOT=/opt/noname-hltv-tools
 HLTV_UPSTREAM_PYTHON=python3
-HLTV_UPSTREAM_MEMORY_BYTES=2147483648
+HLTV_UPSTREAM_MEMORY_BYTES=805306368
 HLTV_UPSTREAM_TIMEOUT_SECONDS=3600
 HLTV_PARSER_LOG_ROOT=/var/lib/noname-parser
 HLTV_VIEWER_ENABLED=false
@@ -84,9 +84,26 @@ Every user-requested upstream run adds an explicit hold. That hold persists afte
 
 ## Resource and recovery controls
 
-On Linux each Python/Node analysis stage runs as the current worker UID through a transient systemd service with a whole-process memory cap (default 2 GiB), no swap, one-CPU quota, a bounded runtime, five-second stop timeout, task limit, no new privileges, private network/tmp and read-only system mounts except its generated scratch directory. `HLTV_UPSTREAM_TIMEOUT_SECONDS` sets the per-stage deadline (default 3600, allowed 180–14400). The worker bounds stdout at 2 MiB and records the stage, limit, and elapsed milliseconds when either limit fires. Python adds address-space and CPU limits. The installer verifies memory enforcement before activation.
+On Linux each Python/Node analysis stage runs as the current worker UID through a transient systemd service with a whole-process memory cap (default 768 MiB), no swap, one-CPU quota, a bounded runtime, five-second stop timeout, task limit, no new privileges, private network/tmp and read-only system mounts except its generated scratch directory. `HLTV_UPSTREAM_MEMORY_BYTES` supplies the same budget to systemd `MemoryMax`, Python's address-space limit and Node's heap sizing. `HLTV_UPSTREAM_TIMEOUT_SECONDS` sets the per-stage deadline (default 3600, allowed 180–14400). The worker bounds stdout at 2 MiB and records the stage, limit, and elapsed milliseconds when either limit fires. Python adds address-space and CPU limits. The installer verifies memory enforcement before activation. Large demos may still exceed this cap and fail with a resource-limit error; increasing it requires corresponding host headroom.
 
-The worker checks `/proc/meminfo` for at least the configured budget plus 256 MiB available before starting, as well as normal storage headroom. Adjust the budget only after measuring; too small a budget produces a held failed run. Do not disable resource isolation to force large inputs through a busy match server. Actual jobs require Linux/systemd; Windows compatibility checks cover imports and the algorithm/transport contract only.
+The worker checks `/proc/meminfo` for at least the configured budget plus 256 MiB available before starting, as well as normal storage headroom. For the shared 1 vCPU / 2 GiB host, use `HLTV_UPSTREAM_MEMORY_BYTES=805306368` (768 MiB), leaving the existing 256 MiB reserve and more room for the OS, tfcbot, API and SQLite. This keeps the one-CPU quota and all existing isolation. Large demos may still exceed the cap; a failure is retained for deliberate review. Apply safely by pulling the code, setting that value in `/var/www/tfcbot/api/.env`, then restarting only the website API and HLTV worker between analyses:
+
+```sh
+cd /var/www/tfcbot
+git pull --ff-only origin main
+# Set HLTV_UPSTREAM_MEMORY_BYTES=805306368 in api/.env
+pm2 restart tfcapi --update-env
+systemctl restart noname-hltv-worker.service
+```
+
+Do not restart the worker during an active analysis. To retry one failed demo, use its demo ID from the review page and queue only that demo, then run the worker with the returned run ID:
+
+```sh
+node /var/www/tfcbot/api/scripts/analyzeHltvDemo.js --match MATCH_ID
+flock -n /var/lib/noname-hltv-worker/worker.lock node /var/www/tfcbot/api/scripts/hltv-worker.js --run RUN_UUID
+```
+
+The match command queues available demos for that match, so use a match with exactly one failed demo to keep this retry to one recording. Copy its returned run ID into the locked worker command. Avoid the batch retry command. Adjust the budget only after measuring; too small a budget produces a held failed run. Do not disable resource isolation to force large inputs through a busy match server. Actual jobs require Linux/systemd; Windows compatibility checks cover imports and the algorithm/transport contract only.
 
 Decoded meta/binary data is temporary under `/srv/noname-hltv/cache/ghosty-<run UUID>`. It is removed after the run. A killed worker leaves its raw-source hold intact; processing rows older than ten minutes become failed on recovery. Known scratch files for completed/failed jobs are reaped on subsequent enabled passes, so crash retries do not accumulate large decoded caches. Cleanup is scoped to those job UUID directories and fixed temporary filenames; it never recurses through raw demos or source logs. Unexpected files/symlinks are retained for investigation. Original demo cleanup still uses its existing checksum/hold/lease safeguards.
 

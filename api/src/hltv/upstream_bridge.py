@@ -99,7 +99,7 @@ def write_export(output, meta, binary):
 def main(request):
     if os.name != 'nt':
         import resource
-        memory = int(request.get('memory_bytes', 2147483648))
+        memory = int(request.get('memory_bytes', 805306368))
         resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
         cpu_seconds = int(request.get('cpu_seconds', 150))
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))

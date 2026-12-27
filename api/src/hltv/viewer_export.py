@@ -31,7 +31,7 @@ def regular_file(filename, maximum):
 def export(request):
     if os.name != "nt":
         import resource
-        memory = int(request.get("memory_bytes", 2147483648))
+        memory = int(request.get("memory_bytes", 805306368))
         resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
         resource.setrlimit(resource.RLIMIT_CPU, (150, 150))
     sys.dont_write_bytecode = True

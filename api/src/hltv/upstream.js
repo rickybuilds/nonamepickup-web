@@ -2,6 +2,9 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), { spawn } = require("child_process");
 const { Storage } = require("./storage");
 const { activeRelease } = require("./upstreamRelease");
+const DEFAULT_MEMORY_BYTES = 805306368;
+const MEMORY_RESERVE_BYTES = 268435456;
+const DEFAULT_NODE_HEAP_MIB = Math.floor(DEFAULT_MEMORY_BYTES / 2097152);
 const DIAGNOSTICS={
   missing_map_asset:["scanner","Required private map or model assets are unavailable.",false,"Provision or verify the private BSP/model asset root before retrying."],
   missing_private_asset:["assets","Required private map or model assets are unavailable.",false,"Provision or verify the private BSP/model asset root before retrying."],
@@ -53,7 +56,7 @@ function analysisNotificationPayload({demo,run,result,diagnostic,gapThreshold=7}
   return {...base,...comparison,outcome:candidates.length?"candidates_found":"completed_empty",wall_track_count:candidates.filter(f=>f.kind==="wall_track").length,snap_count:candidates.filter(f=>f.kind==="snap").length,candidate_count:candidates.length,candidates:candidates.slice(0,200)};
 }
 function upstreamConfig(env = process.env) {
-  const memoryBytes = Number(env.HLTV_UPSTREAM_MEMORY_BYTES || 2147483648);
+  const memoryBytes = Number(env.HLTV_UPSTREAM_MEMORY_BYTES || DEFAULT_MEMORY_BYTES);
   if (!Number.isSafeInteger(memoryBytes) || memoryBytes < 268435456 || memoryBytes > 4294967296) throw new Error("Invalid HLTV_UPSTREAM_MEMORY_BYTES");
   const timeoutSeconds = Number(env.HLTV_UPSTREAM_TIMEOUT_SECONDS || 3600);
   if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 180 || timeoutSeconds > 14400) throw new Error("Invalid HLTV_UPSTREAM_TIMEOUT_SECONDS");
@@ -67,7 +70,7 @@ function resolveBinary(bin) {
   for (const candidate of candidates) { try { fs.accessSync(candidate, fs.constants.X_OK); return fs.realpathSync(candidate); } catch {} }
   throw new Error("upstream_executable_unavailable");
 }
-function sandboxCommand(bin, args, directory, memoryBytes = 2147483648, timeoutSeconds = 180) {
+function sandboxCommand(bin, args, directory, memoryBytes = DEFAULT_MEMORY_BYTES, timeoutSeconds = 180) {
   if (process.platform !== "linux") throw new Error("upstream_worker_requires_linux_systemd");
   return { bin: "systemd-run", args: ["--quiet", "--pipe", "--wait", "--collect", "--service-type=exec",
     "--uid=" + process.getuid(), "--property=MemoryMax=" + memoryBytes, "--property=MemorySwapMax=0",
@@ -225,7 +228,7 @@ async function runPending(registry, options) {
     if (registry.storage.freeBytes() < registry.minFreeBytes) throw new Error("insufficient_storage_headroom");
     if (process.platform === "linux") {
       const available = Number(/^MemAvailable:\s+(\d+)/m.exec(fs.readFileSync("/proc/meminfo", "utf8"))?.[1]) * 1024;
-      if (!Number.isFinite(available) || available < (options.memoryBytes || 2147483648) + 268435456) throw new Error("insufficient_memory_headroom");
+      if (!Number.isFinite(available) || available < (options.memoryBytes || DEFAULT_MEMORY_BYTES) + MEMORY_RESERVE_BYTES) throw new Error("insufficient_memory_headroom");
     }
     const release = activeRelease(options.root), demo = registry.get(run.demo_id);
     if (demo.file_status !== "available") throw new Error("demo_unavailable");
@@ -247,10 +250,10 @@ async function runPending(registry, options) {
     const decodeInput = {
       upstream_root: release.root, demo_path: source.path, demo_sha256: demo.sha256,
       max_demo_bytes: registry.storage.maxBytes, match_id: demo.match_id, map: demo.map, output_dir: directory,
-      memory_bytes: options.memoryBytes || 2147483648, cpu_seconds: timeoutSeconds + 5,
+      memory_bytes: options.memoryBytes || DEFAULT_MEMORY_BYTES, cpu_seconds: timeoutSeconds + 5,
     };
     const bridge = ["-I", path.join(__dirname,"upstream_bridge.py")];
-    const heapMiB = Math.floor((options.memoryBytes || 2147483648) / 2097152);
+    const heapMiB = Math.floor((options.memoryBytes || DEFAULT_MEMORY_BYTES) / 2097152);
     const collectPipes = options.statisticsEnabled && release.hasPipeTiming;
     if (collectPipes) {
       const decoded=await runStage("demo_decode",options.python,bridge,{...decodeInput,decode_only:true});
@@ -347,4 +350,4 @@ async function runPending(registry, options) {
     }
   }
 }
-module.exports = { upstreamConfig, queueRun, runPending, child, reapScratch, sandboxCommand, resolveParserLogs, diagnosticForError, analysisNotificationPayload };
+module.exports = { DEFAULT_MEMORY_BYTES, DEFAULT_NODE_HEAP_MIB, MEMORY_RESERVE_BYTES, upstreamConfig, queueRun, runPending, child, reapScratch, sandboxCommand, resolveParserLogs, diagnosticForError, analysisNotificationPayload };

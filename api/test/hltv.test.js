@@ -129,6 +129,11 @@ test("feature and cleanup default off; cleanup preview defaults on",()=>{
   assert.equal(c.manualRetentionEnabled,false);
   const { upstreamConfig } = require("../src/hltv/upstream");
   const defaults = upstreamConfig({});
+  assert.equal(defaults.memoryBytes,805306368);
+  assert.equal(require("../src/hltv/upstream").MEMORY_RESERVE_BYTES,268435456);
+  assert.equal(require("../src/hltv/upstream").DEFAULT_NODE_HEAP_MIB,384);
+  assert.equal(upstreamConfig({HLTV_UPSTREAM_MEMORY_BYTES:"805306368"}).memoryBytes,805306368);
+  assert.throws(()=>upstreamConfig({HLTV_UPSTREAM_MEMORY_BYTES:"not-a-number"}),/Invalid HLTV_UPSTREAM_MEMORY_BYTES/);
   assert.equal(defaults.enabled,false);
   assert.equal(defaults.statisticsEnabled,false);
   const { queueAutomaticStatistics } = require("../src/hltv/statisticsQueue");
