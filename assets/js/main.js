@@ -130,6 +130,7 @@ function reportMeta(response, url) {
   const prefix = url.startsWith("/api/analytics") ? "Analytics" : "Defense";
   const header = name => response.headers?.get?.(name);
   return { etag: header("ETag"), cache: header(`X-${prefix}-Cache`),
+    refresh: header(`X-${prefix}-Refresh`),
     validatedAt: Number(header(`X-${prefix}-Validated-At`)) || null };
 }
 

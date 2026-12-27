@@ -662,7 +662,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   function showFreshness(status) {
     if (lastGenerated == null) return;
     const generated = new Date(lastGenerated * 1000).toLocaleString();
-    const state = status?.cache === "ERROR" ? "Connection interrupted" : status?.cache === "BACKOFF" ? "Refresh delayed"
+    const state = status?.refresh === "failed" ? "Refresh failed · serving saved stats"
+      : status?.cache === "ERROR" ? "Connection interrupted" : status?.cache === "BACKOFF" ? "Refresh delayed"
       : status?.cache === "STALE" ? "Refreshing stats" : status?.validatedAt
         ? `Checked ${new Date(status.validatedAt * 1000).toLocaleTimeString()}` : "Stats loaded";
     finishAnalyticsLoading(`${state} · Stats generated ${generated}`);

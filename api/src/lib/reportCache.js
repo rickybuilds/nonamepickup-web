@@ -126,6 +126,7 @@ class ReportCache {
       const entry = task.entry;
       if (error) {
         this.failed(entry);
+        this.warn(`[report-cache] ${task.kind} refresh failed: ${error.message || error}`);
         task.reject(error);
       } else {
         Object.assign(entry, { bodies, revision: task.revision, generation: task.generation,

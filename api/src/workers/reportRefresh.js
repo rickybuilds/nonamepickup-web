@@ -43,8 +43,8 @@ try {
     cpuMs: (used.user + used.system) / 1000, rssMiB: process.memoryUsage().rss / 1048576,
     peakRssMiB: process.resourceUsage().maxRSS / 1024,
     priority: os.getPriority(0) } }, () => process.disconnect());
-} catch {
+} catch (error) {
   if (db) db.close();
-  if (process.connected) process.send({ error: "Report refresh failed" }, () => process.disconnect());
+  if (process.connected) process.send({ error: `Report refresh failed: ${error.message}` }, () => process.disconnect());
   process.exitCode = 1;
 }
