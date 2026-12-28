@@ -1,5 +1,7 @@
 # Repository Instructions
 
+- Push completed changes to origin/main by default. Verify the remote commit and give copyable pull, deploy, restart and status commands for the affected services. For HLTV worker updates, run the website updater first, then restart noname-hltv-worker.service when idle and check its journal. Include targeted retry commands when needed.
+
 - Do not create new test files.
 - Do not add to or modify existing test files unless the user explicitly asks for test changes.
 - Do not run tests unless the user explicitly asks for them.

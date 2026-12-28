@@ -810,6 +810,36 @@ test("backfill reactivates verified bytes restored at the original storage key",
   assert.equal(restored.file_status,"available");assert.equal(restored.analysis_waiver,null);
 });
 
+test("low memory keeps the same run queued without a failure alert until memory recovers", async t => {
+  const {registry:r,demo}=fixture(t);
+  const {queueRun,runPending}=require("../src/hltv/upstream");
+  const run=queueRun(r,demo.id,"admin");
+  const row=()=>r.db.prepare("SELECT * FROM hltv_upstream_runs WHERE id=?").get(run.id);
+  const before=row();
+  let alerts=0, available=995;
+  r.queueAnalysisNotification=()=>alerts++;
+  r.storage.freeBytes=()=>Number.MAX_SAFE_INTEGER;
+  const options={enabled:true,waitForTranslationDrain:async()=>{},readAvailableBytes:()=>available*1048576};
+  for (let i=0;i<2;i++) {
+    const result=await runPending(r,options);
+    assert.equal(result.reason,"memory_deferred");
+    assert.equal(result.required_mib,1024);
+    assert.equal(result.available_mib,995);
+    assert.deepEqual(row(),before);
+    assert.equal(r.db.prepare("SELECT count(*) n FROM hltv_upstream_heartbeats WHERE run_id=?").get(run.id).n,0);
+    assert.equal(alerts,0);
+  }
+  available=1024;
+  // Stop at release lookup instead of launching a scanner.
+  let reached=false;
+  Object.defineProperty(options,"root",{get(){reached=true;throw new Error("missing_map_asset");}});
+  const retry=await runPending(r,options);
+  assert.equal(reached,true);
+  assert.equal(retry.run_id,run.id);
+  assert.equal(retry.error_code,"missing_map_asset");
+  assert.equal(alerts,1);
+});
+
 test("HLTV publishes processing before waiting for translation and retries a failed drain",async t=>{
   const {registry:r,demo}=fixture(t);
   const {queueRun,runPending}=require("../src/hltv/upstream");

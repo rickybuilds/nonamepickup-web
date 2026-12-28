@@ -213,22 +213,30 @@ async function runPending(registry, options) {
   const heartbeat=setInterval(()=>{try{touch();}catch(error){console.error("[HLTV upstream] heartbeat deferred:",error.code||error.name);}},60000);
   heartbeat.unref();
   let directory;
+  function defer(reason, details = {}) {
+    registry.db.transaction(() => {
+      registry.db.prepare("DELETE FROM hltv_upstream_heartbeats WHERE run_id=?").run(run.id);
+      registry.db.prepare("UPDATE hltv_upstream_runs SET status='queued',started_at=NULL WHERE id=? AND status='processing'").run(run.id);
+    }).immediate();
+    return { enabled: true, processed: 0, run_id: run.id, reason, ...details };
+  }
   try {
     try {
       await (options.waitForTranslationDrain || waitForTranslationDrain)();
     } catch {
       // Keep evidence, hold, and queue position. Retry on the next worker pass.
-      registry.db.transaction(() => {
-        registry.db.prepare("DELETE FROM hltv_upstream_heartbeats WHERE run_id=?").run(run.id);
-        registry.db.prepare("UPDATE hltv_upstream_runs SET status='queued',started_at=NULL WHERE id=? AND status='processing'").run(run.id);
-      }).immediate();
       console.warn("[HLTV upstream] translation drain deferred", run.id);
-      return { enabled: true, processed: 0, run_id: run.id, reason: "translation_drain_deferred" };
+      return defer("translation_drain_deferred");
     }
     if (registry.storage.freeBytes() < registry.minFreeBytes) throw new Error("insufficient_storage_headroom");
-    if (process.platform === "linux") {
-      const available = Number(/^MemAvailable:\s+(\d+)/m.exec(fs.readFileSync("/proc/meminfo", "utf8"))?.[1]) * 1024;
-      if (!Number.isFinite(available) || available < (options.memoryBytes || DEFAULT_MEMORY_BYTES) + MEMORY_RESERVE_BYTES) throw new Error("insufficient_memory_headroom");
+    if (process.platform === "linux" || options.readAvailableBytes) {
+      const available = options.readAvailableBytes ? options.readAvailableBytes() :
+        Number(/^MemAvailable:\s+(\d+)/m.exec(fs.readFileSync("/proc/meminfo", "utf8"))?.[1]) * 1024;
+      const required = (options.memoryBytes || DEFAULT_MEMORY_BYTES) + MEMORY_RESERVE_BYTES;
+      if (!Number.isFinite(available) || available < 0) throw new Error("insufficient_memory_headroom");
+      if (available < required) return defer("memory_deferred", {
+        available_mib: Math.floor(available / 1048576), required_mib: Math.ceil(required / 1048576)
+      });
     }
     const release = activeRelease(options.root), demo = registry.get(run.demo_id);
     if (demo.file_status !== "available") throw new Error("demo_unavailable");

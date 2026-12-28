@@ -12,6 +12,7 @@ async function watchQueue(registry, cfg, options) {
   if (cfg.stagingRoot) roots.push(path.join(cfg.stagingRoot, "incoming"));
   if (options.enabled) roots.push(options.logsRoot);
   const watchers = new Map();
+  let retryAnalysisAt = 0;
   let wake, stopping = false, dirty = true, nextMaintenance = 0;
   const notify = () => { dirty = true; wake?.(); };
   const stop = () => { stopping = true; notify(); };
@@ -33,7 +34,12 @@ async function watchQueue(registry, cfg, options) {
       const ingestion = ingestPending(registry);
       ingestStaged(registry, cfg);
       if (ingestion.registered || ingestion.failed) console.log(JSON.stringify({ ingestion }));
-      const upstream = await runPending(registry, options);
+      // Keep ingesting new demos while analysis waits for RAM.
+      const upstream = Date.now() < retryAnalysisAt ? {} : await runPending(registry, options);
+      if (upstream.reason === "memory_deferred") {
+        retryAnalysisAt = Date.now() + 60000;
+        console.warn(JSON.stringify({ upstream, retry_seconds: 60 }));
+      }
       if (upstream.processed) console.log(JSON.stringify({ upstream }));
       if (stopping || dirty || upstream.processed || upstream.skipped) continue;
       if (!stopping && Date.now() >= nextMaintenance) {
