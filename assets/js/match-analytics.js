@@ -34,7 +34,7 @@ function createDashboard({
     ["kills","K","Enemy kills"],["deaths","D","Enemy and team deaths; suicides excluded"],["kd","K/D","Enemy kills / enemy and team deaths; suicides excluded"],
     ["ck","CK","Conced kills"],["team_kills","TK","Team kills"],["sg","SG","Sentry kills"],
     ["damage","DMG","Enemy damage"],["team_damage","TDMG","Damage inflicted on teammates"],["conc_jumps","CJ","Concussion jumps"],
-    ["caps","CAPS","Flag captures"],["touches","TOUCH","Flag touches"],["flag_time_seconds","TIME","Flag possession time"]
+    ["caps","CAPS","Flag captures"],["touches","TOUCH","Flag touches"],["initial_touches","INITIAL","Initial flag touches"],["flag_time_seconds","TIME","Flag possession time"]
   ];
   const classFiles = {scout:"Scout",sniper:"Sniper",soldier:"Soldier",demoman:"Demoman",medic:"Medic",hwguy:"Heavy",heavy:"Heavy",hvyweapon:"Heavy",engineer:"Engineer",pyro:"Pyro",spy:"Spy",civilian:"Civilian"};
   const classLabel = k => classFiles[String(k).toLowerCase()]||String(k||"Unknown");
@@ -65,7 +65,6 @@ function createDashboard({
         metrics.sg=complete?sum(playerRounds,"sentry_kills"):null;
         metrics.kd=divide(metrics.kills,metrics.deaths);
         metrics.damage_taken=num(stats.damage_taken);
-        metrics.initial_touches=num(stats.initial_touches);
         const gameMvp=(match.match_mvps||[]).some(mvp=>{
           const ids=[mvp.mvp_player_key,mvp.steam_id,mvp.mvp_steam_id].filter(Boolean).map(String);
           if(ids.length)return playerKeys(player,stats).some(id=>ids.includes(id));
@@ -94,7 +93,7 @@ function createDashboard({
     const teams=data.teams.map(team=>{
       const players=team.players.map(p=>{
         const rows=p.rounds.filter(r=>Number(r.round_num)===selectedRound),row=rows.length===1?rows[0]:{};
-        const metrics=Object.fromEntries([...fields.map(([key])=>key),"damage_taken","initial_touches"].map(key=>[key,num(row[keys[key]||key])]));
+        const metrics=Object.fromEntries([...fields.map(([key])=>key),"damage_taken"].map(key=>[key,num(row[keys[key]||key])]));
         const deaths=[num(row.deaths_by_enemy),num(row.deaths_by_team)];
         metrics.deaths=deaths.every(v=>v!==null)?deaths[0]+deaths[1]:null;metrics.kd=divide(metrics.kills,metrics.deaths);
         const taken=[num(row.damage_taken_enemy),num(row.damage_taken_team)];
