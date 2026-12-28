@@ -85,7 +85,18 @@ const dependencies = {
 const { setTimeout: pause } = require("node:timers/promises");
 let timer, seen, signature, running = false, pending = false;
 const deadlines = new Map();
+const background = require("../lib/background");
+background.lowPriority();
 async function refresh() {
+  if (workerData.once) return buildPages();
+  const release = background.acquire();
+  if (!release) {
+    timer = setTimeout(refresh, 15000);
+    return;
+  }
+  try { await buildPages(); } finally { release(); }
+}
+async function buildPages() {
   running = true;
   const cycleStart = Date.now();
   let reason = "window";
@@ -126,6 +137,11 @@ async function refresh() {
     if (deadlines.get(key) > Date.now()) continue;
     // Leave time for voice and HTTP work between builds on the single CPU.
     if (built && !workerData.once) await pause(250);
+    if (!workerData.once && background.live()) {
+      running = false;
+      timer = setTimeout(refresh, 15000);
+      return;
+    }
     const started = Date.now();
     try {
       const expiry = workerData.once ? Infinity : nextExpiry(key, started);

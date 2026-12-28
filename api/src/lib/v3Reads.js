@@ -117,10 +117,18 @@ function startV3Reads(db) {
       if (index && Date.now() - index.created < ttl / 2 &&
           latest() === index.revision && privacy(db) === index.privacy) return;
       const started = generation;
-      child = fork(require.resolve("../../scripts/prepareV3"), [], {
-        env: { ...process.env, ELO_DB: db.name }, windowsHide: true,
-        execArgv: ["--max-old-space-size=384"], stdio: ["ignore", "ignore", "inherit", "ipc"]
-      });
+      const background = require("./background");
+      const release = background.acquire();
+      if (!release) return;
+      try {
+        child = fork(require.resolve("../../scripts/prepareV3"), [], {
+          detached: process.platform === "linux",
+          env: { ...process.env, ELO_DB: db.name }, windowsHide: true,
+          execArgv: ["--max-old-space-size=384"], stdio: ["ignore", "ignore", "inherit", "ipc"]
+        });
+      } catch (error) { release(); throw error; }
+      child.once("close", release);
+      background.watch(child, true);
       child.on("error", err => console.warn("[v3-reads]", err.message));
       child.once("close", code => {
         child = null;

@@ -34,9 +34,23 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
         }
         if (!active) {
           const started = generation;
-          const worker = new Worker(require.resolve("../workers/roundComparison"), {
-            workerData: { path: db.name, map }, resourceLimits: { maxOldGenerationSizeMb: 256 }
-          });
+          const background = require("../lib/background");
+          const release = background.acquire();
+          if (!release) {
+            if (entry) {
+              return res.type("json").send(req.query.player === undefined ? entry.body : entry.profiles.get(req.query.player) ?? "[]");
+            }
+            res.setHeader("Retry-After", "30");
+            return sendError(res, 503, "comparison_busy");
+          }
+          let worker;
+          try {
+            worker = new Worker(require.resolve("../workers/roundComparison"), {
+              workerData: { path: db.name, map }, resourceLimits: { maxOldGenerationSizeMb: 256 }
+            });
+          } catch (error) { release(); throw error; }
+          const monitor = setInterval(() => { if (background.live()) worker.terminate(); }, 1500);
+          worker.once("exit", () => { clearInterval(monitor); release(); });
           const timer = setTimeout(() => worker.terminate(), 30000);
           const pending = new Promise((resolve, reject) => {
             worker.once("message", ({ body, profiles }) => {

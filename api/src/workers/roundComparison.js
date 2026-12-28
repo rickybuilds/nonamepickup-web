@@ -117,6 +117,7 @@ function compare(db, map) {
 
 module.exports = { compare };
 if (parentPort && require.main === module) {
+  require("../lib/background").lowPriority();
   const db = new Database(workerData.path, { readonly: true, fileMustExist: true, timeout: 1000 });
   try {
     parentPort.postMessage(compare(db, workerData.map));

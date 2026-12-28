@@ -36,7 +36,7 @@ def reconcile(db, mid):
 
 def main():
     if hasattr(os, "nice"):
-        os.nice(10)
+        os.nice(19)
     db = sqlite3.connect(Path(sys.argv[1]).resolve().as_uri() + "?mode=ro", uri=True)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA cache_size=-8192")

@@ -75,6 +75,7 @@ function sandboxCommand(bin, args, directory, memoryBytes = DEFAULT_MEMORY_BYTES
   return { bin: "systemd-run", args: ["--quiet", "--pipe", "--wait", "--collect", "--service-type=exec",
     "--uid=" + process.getuid(), "--property=MemoryMax=" + memoryBytes, "--property=MemorySwapMax=0",
     "--property=RuntimeMaxSec=" + timeoutSeconds, "--property=TimeoutStopSec=5", "--property=TasksMax=16", "--property=CPUQuota=100%",
+    "--property=Nice=19", "--property=CPUWeight=10", "--property=IOWeight=10",
     "--property=NoNewPrivileges=yes", "--property=PrivateNetwork=yes", "--property=PrivateTmp=yes",
     "--property=ProtectSystem=strict", "--property=ReadWritePaths=" + directory,
     "--", resolveBinary(bin), ...args] };
@@ -132,12 +133,17 @@ function child(bin, args, input, timeout = 180000, stage, unit) {
       stopper.on("close", code => { if (code !== 0) worker.kill("SIGKILL"); });
     };
     const timer = setTimeout(() => stop("timeout"), timeout);
+    const activity = unit && setInterval(() => {
+      if (require("../lib/background").live()) stop("live_pickup");
+    }, 2000);
+    worker.once("close", () => clearInterval(activity));
     worker.stdout.on("data", bytes => { size += bytes.length; if (size > 2 * 1024 * 1024) stop("stdout"); else stdout.push(bytes); });
     worker.stderr.on("data", bytes => { error = (error + bytes.toString()).slice(-2000); });
     worker.on("error", error => { clearTimeout(timer); reject(error); });
     worker.stdin.on("error", () => {});
     worker.on("close", code => {
       clearTimeout(timer);
+      if (limit === "live_pickup") return reject(new Error("live_pickup"));
       if (limit || code !== 0) {
         let detail = error || Buffer.concat(stdout).toString("utf8").slice(0, 1000);
         try { detail = JSON.parse(detail).error || detail; } catch {}
@@ -251,6 +257,7 @@ async function runPending(registry, options) {
     registry.db.prepare("UPDATE hltv_upstream_runs SET upstream_sha=? WHERE id=?").run(release.sha, run.id);
     const timeoutSeconds = options.timeoutSeconds ?? 3600;
     const runStage = (stage, bin, args, input, stageSeconds=timeoutSeconds) => {
+      if (require("../lib/background").live()) throw new Error("live_pickup");
       const command = sandboxCommand(bin, args, directory, options.memoryBytes, stageSeconds + 5);
       const unit = "noname-hltv-" + run.id + "-" + stage + ".service";
       return child(command.bin, ["--unit=" + unit, ...command.args], input, stageSeconds * 1000, stage, unit);
@@ -276,7 +283,8 @@ async function runPending(registry, options) {
           timings=JSON.parse(fs.readFileSync(file,"utf8"));
           require("./playerStatistics").validatePipeTimings(timings);
         }catch(error){
-          console.error("[HLTV pipe timings]",run.id,error.message);
+            if (error.message === "live_pickup") throw error;
+            console.error("[HLTV pipe timings]",run.id,error.message);
           timings={source:"web/pipe_timing.js:PipeTiming.build",status:"failed"};
         }
         registry.storage.verify(demo);
@@ -340,6 +348,10 @@ async function runPending(registry, options) {
     }).immediate();
     return { enabled: true, processed: 1, status: "complete", run_id: run.id };
   } catch (error) {
+    if (error.message === "live_pickup") {
+      console.info("[HLTV upstream] pickup started; requeued", run.id);
+      return defer("live_pickup");
+    }
     console.error("[HLTV upstream]", run.id, error.message,
       error.diagnostics?.limit ? JSON.stringify(error.diagnostics) : "");
     const known=["ambiguous_log_pairing","no_verified_log_pairing","insufficient_storage_headroom","insufficient_memory_headroom","missing_map_asset","missing_or_invalid_player_model","no_server_player_models","missing_private_asset","asset_checksum_mismatch","unsupported_upstream_scanner","upstream_scanner_incomplete","upstream_scanner_timeout","too_many_scanner_findings","statistics_input_too_large","upstream_resource_limit","source_log_revision_changed","demo_unfinalized_missing_directory","demo_is_not_hltv","demo_wrong_map","unsupported_demo","log_source_checksum_mismatch","invalid_log_manifest","missing_parser_log_manifest","missing_parser_result","log_match_identity","demo_checksum_mismatch","invalid_upstream_output"];

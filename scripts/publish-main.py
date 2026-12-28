@@ -245,8 +245,7 @@ location ^~ /nn-assets/ {{
         if api_deps:
             run("npm", "ci", "--include=dev", cwd=web / "api")
         if backend:
-            for script in ("prepareV3.js", "preparePages.js"):
-                run("node", "scripts/" + script, cwd=web / "api")
+            run("node", "scripts/prepareWhenIdle.js", cwd=web / "api")
             restart()
         if frontend:
             activate(dist)

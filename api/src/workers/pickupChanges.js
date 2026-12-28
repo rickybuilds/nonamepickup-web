@@ -1,6 +1,7 @@
 "use strict";
 
 const { parentPort, workerData } = require("node:worker_threads");
+require("../lib/background").lowPriority();
 const Database = require("better-sqlite3");
 const db = new Database(workerData, { readonly: true, fileMustExist: true, timeout: 500 });
 
