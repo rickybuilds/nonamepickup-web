@@ -14,7 +14,7 @@ function warn(error) {
   console.warn("[background] deferring work:", error.message);
 }
 
-function live() {
+function pickupState() {
   if (!linux) return false;
   try {
     return fs.readdirSync(directory).some(name =>
@@ -23,15 +23,78 @@ function live() {
   } catch (error) {
     // A live file may be halfway through replacement. Retry next poll.
     warn(error);
-    return true;
+    return null;
   }
+}
+
+function live() { return pickupState() !== false; }
+
+// Use short CPU intervals, not load average (which also counts I/O waits).
+// Count steal and iowait against capacity. Guest ticks are already in user/nice.
+let last, quietSince, sampling, pressure = 0;
+function sample() {
+  try {
+    const at = performance.now();
+    const ticks = fs.readFileSync("/proc/stat", "utf8").split("\n", 1)[0]
+      .trim().split(/\s+/).slice(1, 9).map(Number);
+    if (ticks.length !== 8 || !ticks.every(Number.isFinite)) throw new Error("invalid CPU counters");
+    const current = { at, total: ticks.reduce((a,b) => a+b, 0), idle: ticks[3], nice: ticks[1] };
+    const prev = last;
+    last = current;
+    if (!prev || at - prev.at > 4000 || current.total <= prev.total) {
+      quietSince = null;
+      pressure = 0;
+      return;
+    }
+    const total = current.total - prev.total;
+    const busy = total - (current.idle - prev.idle);
+    quietSince = busy < total * 0.4 ? (quietSince ?? prev.at) : null;
+    // The report itself runs at nice 19. Don't count its work as foreground load.
+    pressure = busy - (current.nice - prev.nice) >= total * 0.6 ? pressure + 1 : 0;
+  } catch (error) {
+    last = quietSince = null;
+    pressure = 2;
+    warn(error);
+  }
+}
+
+function monitorCpu() {
+  if (!linux || sampling) return;
+  sample();
+  sampling = setInterval(sample, 2000);
+  sampling.unref();
+}
+
+function acquire(kind) {
+  if (kind === "analytics") monitorCpu();
+  const active = pickupState();
+  if (active === null) return null;
+  if (active && (kind !== "analytics" || quietSince == null ||
+      last.at - quietSince < 30000 || performance.now() - last.at > 4000)) return null;
+  return trySlot();
+}
+
+// Discard partial output on sustained foreground pressure. A fresh process on
+// retry avoids holding a SQLite read transaction or the slot while waiting.
+function watchAnalytics(child, defer) {
+  if (!linux) return;
+  monitorCpu();
+  const timer = setInterval(() => {
+    if (child.exitCode !== null || child.signalCode !== null || !live()) return;
+    if (pressure >= 2 || !last || performance.now() - last.at > 4000) {
+      clearInterval(timer);
+      defer();
+      child.kill("SIGTERM");
+    }
+  }, 1000);
+  timer.unref();
+  child.once("close", () => clearInterval(timer));
 }
 
 // flock locks the open file description shared with the short-lived helper.
 // Keep our descriptor until completion. Kernel close also covers crashes.
-function acquire() {
+function trySlot() {
   if (!linux) return () => {};
-  if (live()) return null;
   let fd;
   try {
     fd = fs.openSync("/run/noname-background.lock", "a", 0o600);
@@ -67,4 +130,4 @@ function watch(child, group = false) {
   child.once("close", () => clearInterval(timer));
 }
 
-module.exports = { acquire, live, lowPriority, watch };
+module.exports = { acquire, live, lowPriority, watch, watchAnalytics, trySlot };

@@ -68,6 +68,25 @@ async function main() {
     console.log("No maintenance queue yet. Importing/pruning has not run.");
     return;
   }
+  // The replay importer already has its own delivery lock. Also serialize
+  // against reports and HLTV, before opening a queue or claiming any rounds.
+  const background = require("../src/lib/background");
+  let release;
+  if (!options["--status"]) {
+    background.lowPriority();
+    release = background.trySlot();
+    // Let a running report finish before bouncing a match-specific SSH request.
+    const deadline = Date.now() + 35000;
+    while (!release && options.match && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      release = background.trySlot();
+    }
+    if (!release) {
+      console.warn("[game-details] background slot busy; retry on next pass");
+      process.exitCode = 73;
+      return;
+    }
+  }
   const queue = openGameDetailsQueue(config.GAME_DETAILS_QUEUE_DB, { readonly });
   let stopping = false;
   const stop = () => { stopping = true; console.log("[game-details] stopping after active work completes"); };
@@ -158,6 +177,7 @@ async function main() {
     process.off("SIGINT", stop); process.off("SIGTERM", stop);
     queue.close();
     await closePickupPool();
+    release?.();
   }
 }
 

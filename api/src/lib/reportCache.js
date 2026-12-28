@@ -110,6 +110,13 @@ class ReportCache {
 
   drain() {
     if (this.active || !this.queue?.length || this.timer) return;
+    const background = require("./background");
+    // A defense refresh cannot run during play. Don't let it block analytics.
+    const index = this.queue.findIndex(task => task.kind === "analytics");
+    if (index > 0 && (background.live() ||
+        this.now() - this.queue[index].entry.generatedAt >= 600000)) {
+      this.queue.unshift(this.queue.splice(index, 1)[0]);
+    }
     const delay = this.nextStart - this.now();
     const firstLoad = !this.queue[0].entry.bodies && this.queue[0].entry.failures === 0;
     // At most two first loads can skip the cooldown, only after success.
@@ -120,7 +127,7 @@ class ReportCache {
       this.timer.unref?.();
       return;
     }
-    const release = require("./background").acquire();
+    const release = background.acquire(this.queue[0].kind);
     if (!release) {
       this.timer = setTimeout(() => { this.timer = null; this.drain(); }, 10000);
       this.timer.unref?.();
@@ -130,7 +137,7 @@ class ReportCache {
     this.active = task;
     const complete = async (error, bodies) => {
       release();
-      if (error && require("./background").live()) {
+      if (error && (error.code === "CPU_DEFERRED" || (task.kind !== "analytics" && background.live()))) {
         this.active = null;
         this.queue.unshift(task);
         this.drain();
@@ -167,8 +174,16 @@ function runReport(databasePath, kind, { spawn = fork, timeoutMs = 30_000, onMet
       execArgv: ["--max-old-space-size=192"], env: { ...process.env, REPORT_DB: databasePath, REPORT_KIND: kind },
       stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true
     });
-    if (spawn === fork && !process.env.NONAME_PREPARING_PAGES) require("./background").watch(child);
     let result, failure;
+    if (spawn === fork && !process.env.NONAME_PREPARING_PAGES) {
+      const background = require("./background");
+      if (kind === "analytics") {
+        background.watchAnalytics(child, () => {
+          failure = Object.assign(new Error("Foreground CPU busy"), { code: "CPU_DEFERRED" });
+          console.info("[report-cache] analytics deferred for foreground CPU");
+        });
+      } else background.watch(child);
+    }
     const timer = setTimeout(() => { failure = new Error("Report refresh timed out"); child.kill("SIGKILL"); }, timeoutMs);
     child.on("message", message => {
       if (message.error) failure = new Error(message.error);
