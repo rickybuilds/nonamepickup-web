@@ -58,7 +58,7 @@ async function watchQueue(registry, cfg, options) {
           if (!stopping && Date.now() >= nextMaintenance) {
             nextMaintenance = Date.now() + 300000;
             console.log(JSON.stringify({ storage: capacityCheck(registry),
-              cleanup: registry.cleanup({ enabled: cfg.cleanupEnabled, dryRun: cfg.dryRun }) }));
+              cleanup: registry.cleanup({ enabled: cfg.cleanupEnabled, dryRun: cfg.dryRun, shouldStop: background.live }) }));
           }
         } finally { release(); }
       }

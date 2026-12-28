@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS hltv_audit(
  action TEXT NOT NULL, details TEXT NOT NULL, created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS hltv_policy(class TEXT PRIMARY KEY,days INTEGER NOT NULL CHECK(days BETWEEN 1 AND 3650));
-INSERT OR IGNORE INTO hltv_policy VALUES('normal',7),('low',14),('medium',30),('high',90);
+INSERT OR IGNORE INTO hltv_policy VALUES('normal',2),('low',14),('medium',30),('high',90);
 CREATE TABLE IF NOT EXISTS hltv_analysis_runs(
  id TEXT PRIMARY KEY, demo_id TEXT NOT NULL REFERENCES hltv_demos(id), status TEXT NOT NULL,
  parser_version TEXT, detector_version TEXT, started_at INTEGER NOT NULL, finished_at INTEGER,
@@ -128,6 +128,9 @@ CREATE TABLE IF NOT EXISTS hltv_upstream_runs(
  analysis_disposition TEXT NOT NULL DEFAULT 'pending', source_snapshot_sha256 TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS hltv_one_active_upstream_run ON hltv_upstream_runs(demo_id) WHERE status IN ('queued','processing');
+CREATE INDEX IF NOT EXISTS hltv_retention_runs ON hltv_upstream_runs(demo_id,status);
+CREATE INDEX IF NOT EXISTS hltv_retention_legacy ON hltv_analysis_runs(demo_id,status);
+CREATE INDEX IF NOT EXISTS hltv_retention_findings ON hltv_gap_findings(demo_id);
 CREATE TABLE IF NOT EXISTS hltv_source_log_snapshots(
  sha256 TEXT PRIMARY KEY, demo_id TEXT NOT NULL REFERENCES hltv_demos(id), log_filename TEXT NOT NULL,
  log_round INTEGER NOT NULL, source_hash TEXT NOT NULL, manifest_sha256 TEXT NOT NULL,

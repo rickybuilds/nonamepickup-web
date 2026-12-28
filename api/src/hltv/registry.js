@@ -4,6 +4,52 @@ const Database = require("better-sqlite3");
 const { Storage } = require("./storage");
 const DAY = 86400000;
 const OPEN = ["queued", "in_review", "escalated"];
+// A failed/skipped statistics job is not an investigation. Only the exact
+// machine-generated hold for a finished run may expire with a routine demo.
+const finishedLease = `EXISTS (
+  SELECT 1 FROM hltv_upstream_runs u
+  WHERE u.demo_id=h.demo_id AND u.hold_id=h.id AND u.requested_by=h.created_by
+    AND h.reason='Ghosty upstream analysis ' || u.id AND u.finished_at IS NOT NULL
+    AND (u.status='failed' OR (u.status='complete' AND EXISTS (
+      SELECT 1 FROM hltv_analysis_notifications n WHERE n.run_id=u.id AND n.outcome='completed_empty'
+    )))
+)`;
+const routine = `(@manual=1 AND d.retention_class='normal' AND d.review_status='unreviewed'
+  AND d.analysis_status IN ('unsupported','failed','complete'))`;
+
+// Preview, claim and the final locked check use the same rules. A recovered
+// recording and its original share investigation and active-work protection.
+const retention = `
+  d.file_status IN ('available','deleting') AND d.expires_at<=@now
+  AND NOT EXISTS (
+    SELECT 1 FROM hltv_demos p WHERE p.id IN (
+      SELECT d.id
+      UNION ALL SELECT original_demo_id FROM hltv_source_recoveries WHERE recovered_demo_id=d.id
+      UNION ALL SELECT recovered_demo_id FROM hltv_source_recoveries WHERE original_demo_id=d.id
+    ) AND (
+      p.retention_class='evidence' OR p.review_status NOT IN ('unreviewed','dismissed')
+      OR p.analysis_status IN ('pending','queued','processing','running')
+      OR EXISTS (SELECT 1 FROM hltv_cases c WHERE c.demo_id=p.id AND c.status<>'dismissed')
+      OR EXISTS (SELECT 1 FROM hltv_upstream_runs u WHERE u.demo_id=p.id AND u.status NOT IN ('complete','failed'))
+      OR EXISTS (SELECT 1 FROM hltv_analysis_runs a WHERE a.demo_id=p.id AND a.status NOT IN ('complete','failed'))
+      OR EXISTS (SELECT 1 FROM hltv_statistics_jobs j WHERE j.demo_id=p.id AND j.run_id IS NULL AND j.skip_reason IS NULL)
+      OR EXISTS (SELECT 1 FROM hltv_holds h WHERE h.demo_id=p.id AND h.released_at IS NULL
+        AND NOT (p.id=d.id AND ${routine} AND ${finishedLease}))
+      OR (p.review_status='unreviewed' AND (
+        EXISTS (SELECT 1 FROM hltv_gap_findings g WHERE g.demo_id=p.id)
+        OR EXISTS (SELECT 1 FROM hltv_anomalies a WHERE a.demo_id=p.id)
+        OR EXISTS (SELECT 1 FROM hltv_upstream_runs u JOIN hltv_analysis_notifications n ON n.run_id=u.id
+          WHERE u.demo_id=p.id AND n.outcome='candidates_found')
+      ))
+    )
+  )
+  AND (${routine} OR (
+    (d.analysis_status='complete' OR length(d.analysis_waiver)>0)
+    AND NOT EXISTS (SELECT 1 FROM hltv_statistics_jobs j LEFT JOIN hltv_upstream_runs u ON u.id=j.run_id
+      WHERE j.demo_id=d.id AND (j.skip_reason IS NOT NULL OR u.status='failed'))
+    AND NOT EXISTS (SELECT 1 FROM hltv_upstream_runs u WHERE u.demo_id=d.id AND u.status='failed'
+      AND COALESCE(u.analysis_disposition,'pending')<>'disposed')
+  ))`;
 const id = () => crypto.randomUUID();
 const jsonValue = value => { try { return value == null ? null : JSON.parse(value); } catch { return null; } };
 function text(value, max = 2000) {
@@ -251,33 +297,29 @@ class Registry {
     }).immediate();
   }
   eligible(d, now) {
-    const manualRoutine = this.manualRetentionEnabled && d.analysis_status === "unsupported" &&
-      d.retention_class === "normal" && d.review_status === "unreviewed" && d.last_error == null &&
-      !this.db.prepare("SELECT 1 FROM hltv_analysis_runs WHERE demo_id=?").get(d.id);
-    return ["available", "deleting"].includes(d.file_status) && d.expires_at <= now &&
-      (d.analysis_status === "complete" || Boolean(d.analysis_waiver) || manualRoutine) && d.retention_class !== "evidence" &&
-      !this.db.prepare("SELECT 1 FROM hltv_holds WHERE demo_id=? AND released_at IS NULL").get(d.id) &&
-      !this.db.prepare("SELECT 1 FROM hltv_upstream_runs WHERE demo_id=? AND status IN ('queued','processing')").get(d.id) &&
-      !this.db.prepare("SELECT 1 FROM hltv_statistics_jobs j LEFT JOIN hltv_upstream_runs u ON u.id=j.run_id WHERE j.demo_id=? AND (j.skip_reason IS NOT NULL OR u.status='failed')").get(d.id) &&
-      !this.db.prepare("SELECT 1 FROM hltv_upstream_runs u WHERE u.demo_id=? AND u.status='failed' AND COALESCE(u.analysis_disposition,'pending')<>'disposed'").get(d.id) &&
-      !this.db.prepare("SELECT 1 FROM hltv_cases WHERE demo_id=? AND status IN ('queued','in_review','escalated')").get(d.id);
+    return Boolean(this.db.prepare(`SELECT 1 FROM hltv_demos d WHERE d.id=@id AND ${retention}`)
+      .get({ id: d.id, now, manual: Number(this.manualRetentionEnabled) }));
   }
-  cleanup({ enabled = false, dryRun = true, now = Date.now(), actor = "cleanup", verifyFiles = true } = {}) {
+  retireProcessingHolds(demoId, now, actor) {
+    const changed = this.db.prepare(`UPDATE hltv_holds AS h SET released_at=?,released_by=?,
+      release_reason='Routine retention expired after analysis finished'
+      WHERE h.demo_id=? AND h.released_at IS NULL AND ${finishedLease}`).run(now, actor, demoId);
+    if (changed.changes) this.audit(demoId, actor, "expired_analysis_holds", { count: changed.changes });
+  }
+  cleanup({ enabled = false, dryRun = true, now = Date.now(), actor = "cleanup", verifyFiles = true, shouldStop } = {}) {
     if (!verifyFiles && enabled && !dryRun) throw new Error("File verification required for deletion");
     const retentionMode = this.manualRetentionEnabled ? "manual_review" : "require_analysis";
     const result = { dry_run: dryRun || !enabled, files_verified: verifyFiles, retention_mode: retentionMode, eligible: 0, deleted: 0, errors: [], ids: [] };
-    const candidates = this.db.prepare(`SELECT d.id FROM hltv_demos d WHERE file_status IN ('available','deleting') AND expires_at<=?
-      AND (analysis_status='complete' OR analysis_waiver IS NOT NULL OR
-        (?=1 AND analysis_status='unsupported' AND retention_class='normal' AND review_status='unreviewed'
-          AND last_error IS NULL AND NOT EXISTS(SELECT 1 FROM hltv_analysis_runs r WHERE r.demo_id=d.id)))
-      AND retention_class!='evidence'
-      AND NOT EXISTS(SELECT 1 FROM hltv_holds h WHERE h.demo_id=d.id AND h.released_at IS NULL)
-      AND NOT EXISTS(SELECT 1 FROM hltv_upstream_runs u WHERE u.demo_id=d.id AND u.status IN ('queued','processing'))
-       AND NOT EXISTS(SELECT 1 FROM hltv_statistics_jobs j LEFT JOIN hltv_upstream_runs u ON u.id=j.run_id WHERE j.demo_id=d.id AND (j.skip_reason IS NOT NULL OR u.status='failed'))
-       AND NOT EXISTS(SELECT 1 FROM hltv_upstream_runs u WHERE u.demo_id=d.id AND u.status='failed' AND COALESCE(u.analysis_disposition,'pending')<>'disposed')
-      AND NOT EXISTS(SELECT 1 FROM hltv_cases c WHERE c.demo_id=d.id AND c.status IN ('queued','in_review','escalated'))
-      ORDER BY expires_at,id LIMIT 100`).all(now, this.manualRetentionEnabled ? 1 : 0);
-    for (const candidate of candidates) {
+    const candidates = this.db.prepare(`SELECT d.id FROM hltv_demos d WHERE ${retention}
+      ORDER BY d.last_error IS NOT NULL,d.expires_at,d.id`)
+      .all({ now, manual: Number(this.manualRetentionEnabled) });
+    // Rotate past persistent verification errors so they cannot starve later files.
+    const offset = result.dry_run || !this.lastCleanupId ? 0 :
+      candidates.findIndex(item => item.id === this.lastCleanupId) + 1;
+    for (let i = 0; i < Math.min(100, candidates.length); i++) {
+      if (shouldStop?.()) break;
+      const candidate = candidates[(offset + i) % candidates.length];
+      if (!result.dry_run) this.lastCleanupId = candidate.id;
       if (enabled && !dryRun) this.db.transaction(() => {
         const d = this.get(candidate.id);
         if (d.file_status !== "available" || !this.eligible(d, now)) return;
@@ -289,6 +331,7 @@ class Registry {
           this.audit(d.id, actor, "deletion_claimed", { sha256: d.sha256, retention_mode: retentionMode });
         } catch (error) {
           this.db.prepare("UPDATE hltv_demos SET last_error=? WHERE id=?").run(error.message, d.id);
+          result.errors.push({ id: d.id, error: error.message });
         }
       }).immediate();
       this.db.transaction(() => {
@@ -316,6 +359,7 @@ class Registry {
             for (const copy of verifiedCopies) fs.unlinkSync(copy.file.path);
             this.db.prepare("UPDATE hltv_copies SET deleted_at=? WHERE demo_id=? AND deleted_at IS NULL").run(now, d.id);
             this.db.prepare("UPDATE hltv_demos SET file_status='deleted',deleted_at=? WHERE id=?").run(now, d.id);
+            this.retireProcessingHolds(d.id, now, actor);
             this.audit(d.id, actor, "deletion_reconciled", {}); return;
           }
           throw error;
@@ -329,6 +373,7 @@ class Registry {
         this.db.prepare("UPDATE hltv_copies SET deleted_at=? WHERE demo_id=? AND deleted_at IS NULL").run(now, d.id);
         fs.unlinkSync(file.path);
         this.db.prepare("UPDATE hltv_demos SET file_status='deleted',deleted_at=?,last_error=NULL WHERE id=?").run(now, d.id);
+        this.retireProcessingHolds(d.id, now, actor);
         this.audit(d.id, actor, "deleted", { sha256: d.sha256, retention_mode: retentionMode }); result.deleted++;
       } catch (error) {
         this.db.prepare("UPDATE hltv_demos SET last_error=? WHERE id=?").run(error.message, d.id);
@@ -340,12 +385,13 @@ class Registry {
   }
   summary() {
     const totals = this.db.prepare(`SELECT COUNT(*) AS demos,COALESCE(SUM(CASE WHEN file_status='available' THEN size_bytes ELSE 0 END),0) AS available_bytes,
-      SUM(CASE WHEN analysis_status!='complete' AND analysis_waiver IS NULL AND NOT
-        (?=1 AND analysis_status='unsupported' AND retention_class='normal' AND review_status='unreviewed'
-          AND last_error IS NULL AND NOT EXISTS(SELECT 1 FROM hltv_analysis_runs r WHERE r.demo_id=d.id))
+      SUM(CASE WHEN file_status IN ('available','deleting') AND
+        (analysis_status IN ('pending','queued','processing','running')
+         OR EXISTS(SELECT 1 FROM hltv_upstream_runs u WHERE u.demo_id=d.id AND u.status IN ('queued','processing'))
+         OR (analysis_status!='complete' AND analysis_waiver IS NULL AND NOT ${routine}))
         THEN 1 ELSE 0 END) AS analysis_blocked,
       SUM(CASE WHEN review_status IN ('queued','in_review','escalated') THEN 1 ELSE 0 END) AS open_reviews,
-      (SELECT COUNT(*) FROM hltv_cases c WHERE c.priority='high' AND c.status IN ('queued','in_review','escalated')) AS high_priority_reviews FROM hltv_demos d`).get(this.manualRetentionEnabled ? 1 : 0);
+      (SELECT COUNT(*) FROM hltv_cases c WHERE c.priority='high' AND c.status IN ('queued','in_review','escalated')) AS high_priority_reviews FROM hltv_demos d`).get({ manual: Number(this.manualRetentionEnabled) });
     const free = this.storage.freeBytes();
     const copyBytes = this.db.prepare("SELECT COALESCE(SUM(size_bytes),0) AS n FROM hltv_copies WHERE deleted_at IS NULL").get().n;
     return { ...totals, current_demos:this.db.prepare("SELECT COUNT(*) AS n FROM hltv_demos d WHERE NOT EXISTS(SELECT 1 FROM hltv_source_recoveries c WHERE c.original_demo_id=d.id)").get().n, available_bytes: totals.available_bytes + copyBytes, duplicate_bytes: copyBytes, free_bytes: free, low_disk: free < this.minFreeBytes,
