@@ -32,17 +32,22 @@ function startPageSnapshots(db) {
     if (page.gzip) page.gzip = Buffer.from(page.gzip, "base64");
     pages.set(page.key, page);
   }
-  let worker, timer, closed = false, generation = 0;
+  let worker, timer, closed = false, invalidated = false;
   function startWorker() {
     if (closed) return;
     worker = new Worker(workerPath, { workerData: { path: db.name } });
-    worker.on("message", page => { if (page.generation === generation) install(page); });
+    worker.on("message", page => {
+      if (page.failed) {
+        pages.delete(page.failed);
+        if (page.failed === "stats/mvps:10") pages.delete("stats/mvps");
+      } else install(page);
+    });
     worker.on("error", error => console.error("[page-snapshots]", error.message));
     worker.on("exit", () => { worker = null; pages.clear(); });
     worker.unref();
   }
   const ready = storeFor(db.name).loadPages().then(saved => {
-    if (generation) return;
+    if (invalidated) return;
     for (const page of saved) {
       if (!page || typeof page.body !== "string" || !Number.isFinite(page.started) ||
           page.started > Date.now() || Date.now() - page.started > 15000 || pages.has(page.key)) continue;
@@ -76,7 +81,7 @@ function startPageSnapshots(db) {
       else if (limit !== 5) return next();
     }
     const page = pages.get(key);
-    if (!page || Date.now() - page.started > 15000 || (page.hidden != null && page.hidden !== hiddenPlayers(db))) {
+    if (!page || (page.hidden != null && page.hidden !== hiddenPlayers(db))) {
       res.set("X-Page-Snapshot", "miss");
       return next();
     }
@@ -92,10 +97,12 @@ function startPageSnapshots(db) {
   }
 
   function invalidate() {
-    pages.clear();
+    // Keep serving the last good result during a rebuild. Privacy is still
+    // checked against the live database on every sensitive request.
+    invalidated = true;
     clearTimeout(timer);
     if (!worker) startWorker();
-    worker?.postMessage(++generation);
+    else worker.postMessage("check");
   }
   return { serve, ready, invalidate, close() { closed = true; clearTimeout(timer); return worker?.terminate(); } };
 }
