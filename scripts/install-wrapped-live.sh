@@ -42,7 +42,9 @@ fi
 /usr/bin/python3 -c 'import PIL,gunicorn,zoneinfo; zoneinfo.ZoneInfo("America/New_York")'
 test -r /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 install -d -m 0700 /var/lib/noname-wrapped
-systemctl stop noname-wrapped.timer 2>/dev/null || true
+if systemctl cat noname-wrapped.timer >/dev/null 2>&1; then
+  systemctl disable --now noname-wrapped.timer
+fi
 for service in noname-wrapped noname-wrapped-api; do
   cat >"/etc/systemd/system/$service.service" <<'UNIT'
 [Unit]
@@ -80,22 +82,11 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 UNIT
-cat >/etc/systemd/system/noname-wrapped.timer <<'UNIT'
-[Unit]
-Description=Check for completed pickups and late imports
-
-[Timer]
-OnBootSec=1min
-OnUnitInactiveSec=60s
-AccuracySec=5s
-
-[Install]
-WantedBy=timers.target
-UNIT
 systemctl daemon-reload
-echo "Seeding the cache. First run can take several minutes."
-systemctl start noname-wrapped.service
-systemctl enable --now noname-wrapped.timer
+if [[ ! -s /var/lib/noname-wrapped/live.db ]]; then
+  echo "No private preview cache. Seed manually with systemctl start noname-wrapped.service before retrying." >&2
+  exit 1
+fi
 systemctl enable noname-wrapped-api.service
 systemctl restart noname-wrapped-api.service
 for i in {1..20}; do

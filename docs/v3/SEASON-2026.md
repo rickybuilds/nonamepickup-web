@@ -34,13 +34,16 @@ The current updates-channel teaser stays in place. All review URLs use the exist
 - [Ricky](https://nonamepickup.servehalflife.com/v3/wrapped.html?year=2026&id=255834576742645761&journey=1&invite=1)
 - [Ghosty](https://nonamepickup.servehalflife.com/v3/wrapped.html?year=2026&id=1096314509565640724&journey=1&invite=1)
 
-On the Vultr host, check the website checkout is on v3, the existing timer and API are healthy, and the two intended reviewers are the only accounts on the password file. Do not share the password file or hashes.
+Keep the private preview API online with its existing cache. Disable the legacy refresh timer on hosts that have it. Only the owner's manual `!release2026` command should start final preparation after the cutoff. Verify that only the two intended reviewers are on the password file. Do not share the password file or hashes.
 
 ```bash
 cd /root/noname-v3
 git branch --show-current
 cut -d: -f1 /etc/nginx/noname-wrapped.htpasswd
-systemctl is-active noname-wrapped.timer noname-wrapped-api
+if systemctl cat noname-wrapped.timer >/dev/null 2>&1; then
+  sudo systemctl disable --now noname-wrapped.timer
+fi
+systemctl is-active noname-wrapped-api
 export PATH="/root/noname-build-node24/node_modules/node/bin:$PATH"
 VITE_WRAPPED=review bash scripts/publish-v3.sh --update
 ```
@@ -98,7 +101,7 @@ This inspects the deployed Wrapped variant under /var/www/noname-public/current/
 
 ## One-time setup before January 1
 
-1. Deploy main using the updater above. Verify the private site and the bot's review channel. Keep the review timer and socket for rollback. The public archive runs on its own Unix socket. Check free space for a full database backup and all cards. Retries retain previous candidates under /srv/noname-2026/private/superseded-*.
+1. Deploy main using the updater above. Verify the private site and the bot's review channel. Keep the private review socket and cached data for rollback with the timer disabled. The public archive runs on its own Unix socket. Check free space for a full database backup and all cards. Retries retain previous candidates under /srv/noname-2026/private/superseded-*.
 2. Install the systemd units below without starting them. The existing root-run bot must be able to start the fixed stage, activate and rollback units and create a mode 600 approval in the root-only private directory. Do not grant broad sudo access. Verify Python 3.10+, timezone data, Pillow, DejaVu Sans Bold and the Node 24 path in the API unit.
 
 ```bash
