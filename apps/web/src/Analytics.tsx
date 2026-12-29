@@ -41,6 +41,7 @@ type Report = Record<
   qualification: Record<string, number>;
   generated_at: number;
   activity: { month: string; matches: number }[];
+  top_month?: { month: string; matches: number } | null;
   mvps: Row[];
   mvp_rate: Row[];
   maps: { details: Detail[]; leaders: Row[] };
@@ -124,6 +125,13 @@ function Overview({ a }: { a: Report }) {
     ...a.mvp_results,
   };
   const t = a.summary;
+  const record = a.top_month;
+  const monthLabel = (month: string, year?: "numeric") =>
+    new Date(month + "-01T00:00:00Z").toLocaleDateString("en-US", {
+      month: "short",
+      year,
+      timeZone: "UTC",
+    });
   return (
     <>
       <Totals
@@ -138,15 +146,15 @@ function Overview({ a }: { a: Report }) {
         <section>
           <h2>Completed matches</h2>
           <Bars
-            items={a.activity.map((r) => [
-              new Date(r.month + "-01T12:00:00Z").toLocaleDateString("en-US", {
-                month: "short",
-                timeZone: "UTC",
-              }),
-              r.matches,
-            ])}
+            benchmark={record ? ["Top Month", record.matches] : undefined}
+            items={a.activity.map((r) => [monthLabel(r.month), r.matches])}
           />
           <p>
+            {record && (
+              <strong className={s.record}>
+                Top Month · {monthLabel(record.month, "numeric")} · {fmt(record.matches)} matches
+              </strong>
+            )}
             {a.activity[0]?.month} – {a.activity.at(-1)?.month} · Current month
             in progress
           </p>

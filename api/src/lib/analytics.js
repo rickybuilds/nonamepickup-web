@@ -188,19 +188,30 @@ function buildAnalytics(db, limit = 10, options = {}) {
             (SELECT SUM(COALESCE(kills, 0)) FROM match_player_stats) AS total_kills
         `).get());
 
-        const activity = timedAnalytics("analytics:activity", () => db.prepare(`
+        const monthly = timedAnalytics("analytics:activity", () => db.prepare(`
           SELECT
             strftime('%Y-%m', created_at, 'unixepoch') AS month,
             COUNT(*) AS matches
           FROM matches
           WHERE status = 'completed'
-            AND created_at >= strftime('%s', 'now', 'start of month', '-11 months')
+            AND created_at <= unixepoch('now')
           GROUP BY month
           ORDER BY month
         `).all().map(row => ({
           month: row.month,
           matches: Number(row.matches || 0)
         })));
+
+        // Keep the earliest month in case of a tie.
+        const topMonth = monthly.reduce((best, row) =>
+          !best || row.matches > best.matches ? row : best, null);
+        const counts = new Map(monthly.map(row => [row.month, row.matches]));
+        const now = new Date();
+        const activity = Array.from({ length: 12 }, (_, i) => {
+          const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i, 1))
+            .toISOString().slice(0, 7);
+          return { month, matches: counts.get(month) ?? 0 };
+        });
 
         const mvps = timedAnalytics("analytics:mvps", () => leaders(`${MVP_CTES}
           SELECT
@@ -1170,6 +1181,7 @@ function buildAnalytics(db, limit = 10, options = {}) {
               total_kills: Number(summary.total_kills || 0)
             },
             activity,
+            top_month: topMonth,
             mvps,
             mvp_rate: mvpRate,
             mvp_results: mvpResults,

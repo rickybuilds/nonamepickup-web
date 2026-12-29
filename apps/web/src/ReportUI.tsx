@@ -120,12 +120,16 @@ export function Totals({ items }: { items: Record<string, ReactNode> }) {
     </div>
   );
 }
-export function Bars({ items }: { items: [string, number][] }) {
+type Bar = [string, number];
+export function Bars({ items, benchmark }: { items: Bar[]; benchmark?: Bar }) {
+  if (benchmark) items = [benchmark, ...items];
   const max = Math.max(1, ...items.map((x) => x[1]));
   return (
     <div
-      className={s.bars}
-      style={{ gridTemplateColumns: "repeat(" + items.length + ",1fr)" }}
+      className={benchmark ? s.bars + " " + s.activity : s.bars}
+      style={{ gridTemplateColumns: benchmark
+        ? "max-content repeat(" + (items.length - 1) + ", minmax(30px, 1fr))"
+        : "repeat(" + items.length + ",1fr)" }}
     >
       {items.map(([name, n], i) => (
         <div key={i} title={name + " · " + fmt(n)}>

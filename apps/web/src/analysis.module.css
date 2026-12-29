@@ -145,6 +145,21 @@
 .bars i {
   background: #79bbff;
 }
+.activity {
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.record {
+  display: block;
+  margin-bottom: 4px;
+}
+.record,
+.activity > div:first-child {
+  color: #ffd166;
+}
+.activity > div:first-child i {
+  background: #ffd166;
+}
 .bars > div:last-child i,
 .bars > div:hover i {
   background: var(--accent);
