@@ -37,6 +37,10 @@ function createCompareRouter({
       };
 
       const offset = Math.max(0, Math.min(1000000, parseInt(req.query.offset, 10) || 0));
+      const filter = req.query.relation;
+      if (filter !== undefined && !["all", "teammate", "opponent"].includes(filter)) {
+        return sendError(res, 400, "invalid_relation");
+      }
       const returnedMatchData = [];
       let matchCount = 0;
 
@@ -80,6 +84,7 @@ function createCompareRouter({
           }
         }
 
+        if (filter && filter !== "all" && filter !== relation) continue;
         matchCount += 1;
         if (matchCount > offset && returnedMatchData.length < 25) {
           returnedMatchData.push({

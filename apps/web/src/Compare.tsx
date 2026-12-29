@@ -99,13 +99,15 @@ export default function Compare() {
   const [a, setA] = useState(query.get("p1") ?? ""),
     [b, setB] = useState(query.get("p2") ?? "");
   const [offset, setOffset] = useState(0);
+  const [relation, setRelation] = useState("all");
   const ready = !!a && !!b && a !== b;
   const { data, isError, refetch } = useData<Shared & {offset?: number}>(
-    "compare?" + new URLSearchParams({ p1: a, p2: b, offset: String(offset) }),
+    "compare?" + new URLSearchParams({ p1: a, p2: b, relation, offset: String(offset) }),
     ready,
   );
   function update(x: string, y: string) {
     setOffset(0);
+    if (!x || !y) setRelation("all");
     setA(x);
     setB(y);
     history.replaceState(null, "", compare(x, y));
@@ -197,6 +199,20 @@ export default function Compare() {
               </section>
             </div>
             <h2>Shared matches</h2>
+            <div className={s.tabs} role="group" aria-label="Filter shared matches">
+              {Object.entries({ all: "All", teammate: "Teammates", opponent: "Opponents" }).map(([value, label]) => (
+                <button
+                  key={value}
+                  aria-pressed={relation === value}
+                  onClick={() => {
+                    setRelation(value);
+                    setOffset(0);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <p>
               {data.count ? (offset + 1) + "–" + (offset + data.matches.length) + " of " + data.count : "No shared matches"}
               {data.offset !== undefined && data.count > 25 && <>
