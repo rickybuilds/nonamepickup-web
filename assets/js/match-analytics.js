@@ -258,8 +258,10 @@ function createDashboard({
     ]:[];
     return `<div class="analytics-player-detail">
       <div class="analytics-detail-grid">
-        ${damageMatchups(p,r,false)}
-        ${damageMatchups(p,r,true)}
+        <div class="round-damage">
+          ${damageMatchups(p,r,false)}
+          ${damageMatchups(p,r,true)}
+        </div>
         <div class="kill-legend">One icon per kill · <span class="enemy-carrier">${carrierFlag} Flag carrier killed by enemy</span> · <span class="team-carrier">${carrierFlag} Flag carrier killed by teammate</span></div>
         ${matchupList("Enemies killed",p.victims,false,p.metrics.kills,"victim_name")}
         ${matchupList("Killed by enemies",p.attackers,false,num(r?.deaths_by_enemy),"attacker_name")}

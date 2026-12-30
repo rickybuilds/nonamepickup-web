@@ -821,7 +821,7 @@
   height: 34px !important;
   background-size: 44px 44px;
   image-rendering: auto;
-  filter: none;
+  filter: url("#round-weapon-sharpen");
 }
 
 #match-analytics .round-board :is(.weapon-3, .weapon-4, .weapon-24, .weapon-29) {
@@ -846,6 +846,26 @@
   height: 1em;
   vertical-align: -0.14em;
   fill: currentColor;
+}
+
+.round-damage {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --damage-gutter: clamp(18px, 2cqi, 36px);
+  column-gap: calc(2 * var(--damage-gutter));
+}
+
+.round-damage > section + section {
+  position: relative;
+}
+
+.round-damage > section + section::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: calc(-1 * var(--damage-gutter));
+  border-left: 1px solid #405166;
 }
 
 .damage-matchups {
@@ -952,8 +972,17 @@
     max-width: 90vw;
   }
 
-  .round-board .analytics-detail-grid {
+  .round-board .analytics-detail-grid,
+  .round-damage {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .round-damage {
+    row-gap: 16px;
+  }
+
+  .round-damage > section + section::before {
+    content: none;
   }
 }
 
