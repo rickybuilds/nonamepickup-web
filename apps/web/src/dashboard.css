@@ -632,6 +632,7 @@
 }
 
 .round-board {
+  --cell-padding: clamp(5px, .55vw, 12px);
   width: 100%;
   border-collapse: collapse;
   font-size: 14px;
@@ -639,7 +640,7 @@
 }
 
 .round-board > :is(thead, tbody) > tr > :is(th, td) {
-  padding: 5px clamp(5px, .55vw, 12px);
+  padding: 5px var(--cell-padding);
   border-bottom: 1px solid #ffffff10;
   text-align: right;
   white-space: nowrap;
@@ -772,8 +773,9 @@
 /* Keep expanded stats in view while the scoreboard scrolls sideways. */
 .round-board :is(.round-detail-heading, .analytics-player-detail) {
   position: sticky;
-  left: 6px;
-  width: calc(100cqi - 12px);
+  left: var(--cell-padding);
+  box-sizing: border-box;
+  width: calc(100cqi - 2 * var(--cell-padding));
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -892,11 +894,6 @@
 .matchup-weapons b {
   color: white;
   font-size: 16px;
-}
-
-.round-board .analytics-player-detail {
-  white-space: normal;
-  max-width: min(1100px, 72vw);
 }
 
 .round-board .analytics-mvp-badge {
