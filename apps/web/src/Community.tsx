@@ -403,7 +403,7 @@ export const directoryGroups = [
     title: "Community",
     links: [
       ["Identity history", "tracker.html"],
-      ["Missed votes", "kicked.html"],
+      ["Kicks & Steals", "kicked.html"],
       ["Community honors", "coolest-dude.html"],
       ["Recorded pickups", "round-playback.html"],
     ],

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import "../../../assets/css/steals.css";
+import "../../../assets/js/steals.js";
+import { createElement, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, ArrowUpRight } from "lucide-react";
 import { canPost, read, type Player } from "./feeds";
@@ -143,6 +145,21 @@ function stamp(event: Vote) {
   return Number(event.timestamp_ms) || Date.parse(event.timestamp);
 }
 function Votes() {
+  const [steals, select] = useState(false);
+  return (
+    <main className={s.page}>
+      <h1>Kicks &amp; <em>Steals</em></h1>
+      <div className="vote-tabs" role="group" aria-label="Vote statistics">
+        <button aria-pressed={!steals} onClick={() => select(false)}>Kicked</button>
+        <button aria-pressed={steals} onClick={() => select(true)}>Steals</button>
+      </div>
+      {steals && createElement("steals-board")}
+      <Kicked hidden={steals} />
+    </main>
+  );
+}
+
+function Kicked({ hidden }: { hidden: boolean }) {
   const { data, isError, refetch } = useQuery({
     queryKey: ["missed-votes"],
     queryFn: ({ signal }) => read<History>("/api/kicked", signal),
@@ -168,12 +185,9 @@ function Votes() {
     );
   }
   return (
-    <main className={s.page}>
+    <div hidden={hidden}>
       <div className={s.row}>
         <div>
-          <h1>
-            Missed <em>votes</em>
-          </h1>
           <p>Players removed from the queue after missing a vote.</p>
         </div>
         {data && (
@@ -283,7 +297,7 @@ function Votes() {
           </div>
         </>
       )}
-    </main>
+    </div>
   );
 }
 export default function Club({ honors }: { honors: boolean }) {

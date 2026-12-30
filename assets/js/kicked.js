@@ -2,6 +2,16 @@
 
 document.addEventListener("DOMContentLoaded", () => {
   const number = new Intl.NumberFormat("en-US");
+  const panel = document.getElementById("steals-panel");
+  const tabs = document.querySelectorAll(".vote-tabs button");
+  tabs.forEach((tab, index) => {
+    tab.onclick = () => {
+      tabs.forEach(button => button.setAttribute("aria-pressed", String(button === tab)));
+      document.querySelector(".kicked-shell").classList.toggle("show-steals", index === 1);
+      panel.hidden = index === 0;
+      if (index && !panel.firstChild) panel.append(document.createElement("steals-board"));
+    };
+  });
   const state = { events: [] };
 
   function playerUrl(id) {

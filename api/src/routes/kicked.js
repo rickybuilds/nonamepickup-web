@@ -101,6 +101,43 @@ function buildKickedPayload(rows, cleanString, playerNames = new Map()) {
   };
 }
 
+function buildStealsPayload(rows, cleanString, names) {
+  const players = new Map();
+  const history = [];
+  function player(id, person, time) {
+    if (!players.has(id)) players.set(id, { steals: 0, lost: 0, latest: -Infinity });
+    const entry = players.get(id);
+    for (const value of [person.name, names.get(id)]) {
+      const name = cleanString(value, 200);
+      if (time >= entry.latest && name && name !== id && !/\d{16,}/.test(name)) {
+        entry.name = name;
+        entry.latest = time;
+      }
+    }
+    entry.name ||= "Unknown";
+    return entry;
+  }
+
+  for (const row of rows) {
+    const time = parseTimestamp(row?.timestamp);
+    const from = cleanString(row?.replaced?.id, 100);
+    const to = cleanString(row?.stealer?.id, 100);
+    if (time == null || !from || !to || from === to) continue;
+    const stealer = player(to, row.stealer, time);
+    const replaced = player(from, row.replaced, time);
+    stealer.steals++;
+    replaced.lost++;
+    history.push({ time, stealer, replaced });
+  }
+
+  const leaderboard = [...players.values()]
+    .sort((a, b) => b.steals - a.steals || a.lost - b.lost || a.name.localeCompare(b.name))
+    .map(({ name, steals, lost }, i) => ({ rank: i + 1, name, steals, lost, net: steals - lost }));
+  const events = history.sort((a, b) => b.time - a.time)
+    .map(({ time, stealer, replaced }) => ({ time, stealer: stealer.name, replaced: replaced.name }));
+  return { ok: true, generated_at: Date.now(), leaderboard, events };
+}
+
 function createKickedRouter({
   db,
   kickedFile,
@@ -110,34 +147,46 @@ function createKickedRouter({
 }) {
   const router = express.Router();
 
-  router.get("/kicked", async (req, res) => {
-    try {
-      const raw = await fs.promises.readFile(kickedFile, "utf8");
-      const rows = JSON.parse(raw || "[]");
-      if (!Array.isArray(rows)) throw new Error("kicked_not_array");
+  const path = require("path");
+  const stealsFile = process.env.STEALS_FILE || path.join(path.dirname(kickedFile), "steals.json");
+  router.get("/kicked", history(kickedFile, buildKickedPayload));
+  router.get("/steals", history(stealsFile, buildStealsPayload));
 
-      const playerNames = new Map(
-        db.prepare("SELECT player_id, display_name FROM ratings").all()
-          .map(player => [String(player.player_id), player.display_name])
-      );
+  function history(file, build) {
+    return async (req, res) => {
+      try {
+        const raw = await fs.promises.readFile(file, "utf8");
+        const rows = JSON.parse(raw.trim() || "[]");
+        if (!Array.isArray(rows)) throw new Error("Expected an event array");
 
-      res.setHeader("Cache-Control", "public, max-age=5, stale-while-revalidate=15");
-      res.json(buildKickedPayload(rows, cleanString, playerNames));
-    } catch (error) {
-      logRouteError("[/api/kicked]", error);
-      res.status(503).json({
-        ok: false,
-        error: "kicked_data_unavailable",
-        summary: {
-          kick_events: 0,
-          missed_votes: 0,
-          unique_players: 0
-        },
-        leaderboard: [],
-        events: []
-      });
-    }
-  });
+        const playerNames = new Map(
+          db.prepare("SELECT player_id, display_name FROM ratings").all()
+            .map(player => [String(player.player_id), player.display_name])
+        );
+
+        res.setHeader("Cache-Control", "public, max-age=5, stale-while-revalidate=15");
+        res.json(build(rows, cleanString, playerNames));
+      } catch (error) {
+        if (build === buildStealsPayload) {
+          if (error.code === "ENOENT") return res.json(build([], cleanString, new Map()));
+          logRouteError("[/api/steals]", error);
+          return res.status(503).json({ ok: false, error: "steals_data_unavailable" });
+        }
+        logRouteError("[/api/kicked]", error);
+        res.status(503).json({
+          ok: false,
+          error: "kicked_data_unavailable",
+          summary: {
+            kick_events: 0,
+            missed_votes: 0,
+            unique_players: 0
+          },
+          leaderboard: [],
+          events: []
+        });
+      }
+    };
+  }
 
   return router;
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="NoName TFC Pickup missed server votes, kick history, and repeat offender leaderboard.">
   <meta name="robots" content="noindex,follow">
-  <title>NoName TFC Pickups | Missed Votes</title>
+  <title>NoName TFC Pickups | Kicks &amp; Steals</title>
 
   <link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico">
   <link rel="shortcut icon" href="/assets/images/favicon.ico">
@@ -15,7 +15,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 
   <script src="assets/js/main.js?v=20261117safarinav1" defer></script>
-  <script src="assets/js/kicked.js?v=20260723b" defer></script>
+  <link rel="stylesheet" href="assets/css/steals.css">
+  <script type="module" src="assets/js/steals.js"></script>
+  <script src="assets/js/kicked.js?v=20261230" defer></script>
 </head>
 
 <body class="kicked-page">
@@ -67,7 +69,11 @@
       <div class="kicked-hero">
         <div class="kicked-hero-copy">
           <p class="kicked-kicker">THE SHAME BOARD</p>
-          <h1>Missed the Vote<span>.</span></h1>
+          <h1>Kicks &amp; Steals<span>.</span></h1>
+          <div class="vote-tabs" role="group" aria-label="Vote statistics">
+            <button aria-pressed="true">Kicked</button>
+            <button aria-pressed="false">Steals</button>
+          </div>
           <p class="kicked-subtitle">Tracking every player who did not vote before the server ballot closed.</p>
           <p id="kicked-updated" class="kicked-updated" aria-live="polite">Loading kick history...</p>
         </div>
@@ -98,6 +104,7 @@
 
       <div id="kicked-error" class="kicked-error" role="alert" hidden></div>
 
+      <div id="steals-panel" hidden></div>
       <section class="kicked-content-grid">
         <article class="kicked-panel kicked-chart-panel" aria-labelledby="kicked-chart-title">
           <div class="kicked-panel-heading">
