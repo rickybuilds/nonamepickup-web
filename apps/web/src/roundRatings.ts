@@ -68,6 +68,7 @@ export function fillRatings(root: HTMLElement, map: string, match: string,
     const key = row && roundKey(row);
     const hits = scores?.filter(({ r }) => roundKey(r) === key);
     if (!hits || hits.length !== 1 || rows.filter(item => roundKey(item) === key).length !== 1) {
+      delete cell.dataset.value;
       cell.textContent = !scores && !failed ? "…" : "—";
       cell.title = !scores ? (failed ? "NN ratings unavailable" : "Loading NN rating") : "No unique qualifying round";
       return;
@@ -82,6 +83,7 @@ export function fillRatings(root: HTMLElement, map: string, match: string,
       (r.classTimes ? "\n" + classSplit(r) : "");
     link.setAttribute("aria-label", "Compare round " + r.round + ", NN " + r.rating + " out of 10. " + link.title);
     const value = Number(r.rating);
+    cell.dataset.value = String(value);
     link.dataset.tier = value >= 9.9 ? "gold" : value >= 9 ? "bright" : "normal";
     const meter = document.createElement("span");
     meter.setAttribute("aria-hidden", "true");
@@ -93,4 +95,5 @@ export function fillRatings(root: HTMLElement, map: string, match: string,
     link.append(meter, r.rating);
     cell.replaceChildren(link);
   });
+  root.dispatchEvent(new Event("ratings-updated"));
 }

@@ -379,12 +379,12 @@ function createDashboard({
       const order={Offense:0,"":1,Defense:2};
       teams.sort((a,b)=>order[a.role]-order[b.role]);
       const columns=fields.length+(renderRatings?3:2);
-      const cells=metrics=>fields.map(([key])=>`<td class="metric-${key}">${metric(metrics,key)}</td>`).join("");
+      const cells=metrics=>fields.map(([key])=>`<td class="metric-${key}" data-value="${metrics[key]??""}">${metric(metrics,key)}</td>`).join("");
       function row(p,roundLabel) {
         const name=p.player.name||p.player.display_name||"Player";
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
-        return `<tr class="round-player"><th scope="row"><button type="button" data-round-detail aria-expanded="false" aria-label="${roundLabel} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
-          <td>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>
+        return `<tr class="round-player"><th scope="row" data-value="${attr(name)}"><button type="button" data-round-detail aria-expanded="false" aria-label="${roundLabel} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
+          <td data-value="${attr(p.stats.main_class||"")}">${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>
           ${renderRatings?`<td data-nn-row="${p.rounds.length===1?match.round_player_stats.indexOf(p.rounds[0]):-1}">—</td>`:""}${cells(p.metrics)}</tr>
           <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>${roundLabel} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${roundDetails(p)}</td></tr>`;
       }
@@ -460,7 +460,15 @@ function createDashboard({
           <div class="analytics-support">${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div></details>`).join("");
         content.innerHTML=comparisonRounds(views)+extras+(stacked?
           `<section class="report-round"><h2>Full match</h2>${breakdown(data,"class",filter,true)}</section>`:"");
+        content.querySelectorAll(".round-board thead th").forEach(th=>{
+          const button=document.createElement("button");
+          button.type="button";
+          button.dataset.roundSort="";
+          button.textContent=th.textContent;
+          th.replaceChildren(button);
+        });
         renderRatings?.();
+        if(!renderRatings||sortColumn!==2)sortBoards();
       }else if(stacked)content.innerHTML=data.roundIds.map(id=>roundSection(roundView(data,id))).join("");
       else if(statsTab)content.innerHTML=stats(viewData);
       if(active==="timeline")content.innerHTML=timeline(viewData,filter,timelineState);
@@ -472,7 +480,44 @@ function createDashboard({
         playback=mountVision(host,data,matchId,roundFilter,true);
       }
     }
+    let sortColumn=null, ascending=false;
+    const names=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
+    function sortBoards(){
+      if(sortColumn===null)return;
+      content.querySelectorAll(".round-board").forEach(table=>{
+        const headers=table.tHead.rows[0].cells;
+        for(const header of headers)header.removeAttribute("aria-sort");
+        headers[sortColumn].setAttribute("aria-sort",ascending?"ascending":"descending");
+        for(const body of table.tBodies){
+          const pairs=Array.from(body.querySelectorAll(":scope > .round-player"),row=>{
+            const value=row.cells[sortColumn].dataset.value;
+            return {row,detail:row.nextElementSibling,value:value||null};
+          });
+          pairs.sort((a,b)=>{
+            if(a.value===null||b.value===null)return Number(a.value===null)-Number(b.value===null);
+            const order=sortColumn<2?names.compare(a.value,b.value):Number(a.value)-Number(b.value);
+            return ascending?order:-order;
+          });
+          const total=body.querySelector(":scope > .side-total");
+          for(const {row,detail} of pairs){
+            body.insertBefore(row,total);
+            body.insertBefore(detail,total);
+          }
+        }
+      });
+    }
+    root.addEventListener("ratings-updated",()=>{
+      if(renderRatings&&sortColumn===2)sortBoards();
+    },{signal:lifecycle.signal});
     root.addEventListener("click",event=>{
+      const sort=event.target.closest("[data-round-sort]");
+      if(sort){
+        const column=sort.closest("th").cellIndex;
+        ascending=column===sortColumn?!ascending:column<2;
+        sortColumn=column;
+        sortBoards();
+        return;
+      }
       if(event.target.closest("[data-compare-roles]")){
         compareRoles=!compareRoles;
         render();

@@ -656,6 +656,36 @@
   font-size: 11px;
 }
 
+.round-board [data-round-sort] {
+  position: relative;
+  padding: 10px 0 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.round-board [data-round-sort]:hover,
+.round-board th[aria-sort] {
+  color: var(--accent, #ff9f50);
+}
+
+.round-board th[aria-sort] [data-round-sort]::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  margin-left: -4px;
+  border-inline: 4px solid transparent;
+  border-bottom: 5px solid currentColor;
+}
+
+.round-board th[aria-sort="descending"] [data-round-sort]::before {
+  transform: rotate(180deg);
+}
+
 .round-board > tbody.blue {
   --side: var(--analytics-blue);
 }
