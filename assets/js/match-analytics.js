@@ -258,11 +258,12 @@ function createDashboard({
     ]:[];
     return `<div class="analytics-player-detail">
       <div class="analytics-detail-grid">
-        <div class="round-damage">
+        <div class="round-stat-columns">
           ${damageMatchups(p,r,false)}
           ${damageMatchups(p,r,true)}
         </div>
         <div class="kill-legend">One icon per kill · <span class="enemy-carrier">${carrierFlag} Flag carrier killed by enemy</span> · <span class="team-carrier">${carrierFlag} Flag carrier killed by teammate</span></div>
+        <div class="round-stat-columns">
         ${matchupList("Enemies killed",p.victims,false,p.metrics.kills,"victim_name")}
         ${matchupList("Killed by enemies",p.attackers,false,num(r?.deaths_by_enemy),"attacker_name")}
         ${matchupList("Teammates killed",p.victims,true,p.metrics.team_kills,"victim_name")}
@@ -275,6 +276,7 @@ function createDashboard({
         <section><h3>Weapon kills</h3>${roundWeaponBars(p)}</section>
         ${extra.length?`<section><h3>Additional stats</h3>${extra.map(([label,value])=>
           `<div class="analytics-detail-line"><span>${label}</span><b>${value}</b></div>`).join("")}</section>`:""}
+        </div>
       </div>
       ${renderEngineerBuildings(p.buildings)}
     </div>`;
