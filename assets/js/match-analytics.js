@@ -480,10 +480,10 @@ function createDashboard({
         playback=mountVision(host,data,matchId,roundFilter,true);
       }
     }
-    let sortColumn=null, ascending=false;
+    const firstStatColumn=renderRatings?3:2;
+    let sortColumn=firstStatColumn+fields.findIndex(([key])=>key==="kills"), ascending=false;
     const names=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
     function sortBoards(){
-      if(sortColumn===null)return;
       content.querySelectorAll(".round-board").forEach(table=>{
         const headers=table.tHead.rows[0].cells;
         for(const header of headers)header.removeAttribute("aria-sort");
