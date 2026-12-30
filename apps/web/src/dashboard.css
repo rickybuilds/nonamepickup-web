@@ -937,6 +937,16 @@
   color: #ffda80;
 }
 
+.round-extra {
+  grid-column: 1 / -1;
+}
+
+.round-extra > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  column-gap: 24px;
+}
+
 .round-weapon {
   display: grid;
   grid-template-columns: 44px 3ch minmax(28px, 1fr) 6ch;

@@ -202,7 +202,7 @@ function createDashboard({
 
   const carrierFlag='<svg class="carrier-flag" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 1h2v14H2zM5 2c3-2 6 2 10 0v8c-4 2-7-2-10 0z"/></svg>';
 
-  function matchupList(title,events,teamKill,expected,nameKey) {
+  function matchupList(title,events,teamKill,expected,nameKey,summary) {
     const rows=events.filter(v=>teamKill===null||Boolean(v.team_kill)===teamKill);
     const total=sum(rows,"kills")||0;
     const lines=rows.map(v=>{
@@ -217,7 +217,7 @@ function createDashboard({
     const note=expected!=null&&expected!==total
       ?empty(`Kill log: ${total} · Scoreboard: ${expected}`)
       :!rows.length?empty(expected===0?"None":"Kill log unavailable"):"";
-    return `<section><h3>${title}${rows.length?` · ${format(total)}`:""}</h3>${matchupWeapons(rows,total)}${lines}${note}</section>`;
+    return `<section><h3>${title}${rows.length?` · ${format(total)}`:""}</h3>${summary||matchupWeapons(rows,total)}${lines}${note}</section>`;
   }
 
   function damageMatchups(p,round,friendly) {
@@ -264,7 +264,7 @@ function createDashboard({
         </div>
         <div class="kill-legend">One icon per kill · <span class="enemy-carrier">${carrierFlag} Flag carrier killed by enemy</span> · <span class="team-carrier">${carrierFlag} Flag carrier killed by teammate</span></div>
         <div class="round-stat-columns">
-        ${matchupList("Enemies killed",p.victims,false,p.metrics.kills,"victim_name")}
+        ${matchupList("Enemies killed",p.victims,false,p.metrics.kills,"victim_name",p.weaponComplete&&p.metrics.kills?roundWeaponBars(p):null)}
         ${matchupList("Killed by enemies",p.attackers,false,num(r?.deaths_by_enemy),"attacker_name")}
         ${matchupList("Teammates killed",p.victims,true,p.metrics.team_kills,"victim_name")}
         ${matchupList("Killed by teammates",p.attackers,true,num(r?.deaths_by_team),"attacker_name")}
@@ -273,10 +273,9 @@ function createDashboard({
         ${concKills.length||concDeaths.length||p.metrics.ck?`
           ${matchupList("Enemy kills while concussed",concKills,false,p.metrics.ck,"victim_name")}
           ${matchupList("Killed by concussed enemies",concDeaths,false,concDeaths.length?null:0,"attacker_name")}`:""}
-        <section><h3>Weapon kills</h3>${roundWeaponBars(p)}</section>
-        ${extra.length?`<section><h3>Additional stats</h3>${extra.map(([label,value])=>
-          `<div class="analytics-detail-line"><span>${label}</span><b>${value}</b></div>`).join("")}</section>`:""}
         </div>
+        ${extra.length?`<section class="round-extra"><h3>Additional stats</h3><div>${extra.map(([label,value])=>
+          `<div class="analytics-detail-line"><span>${label}</span><b>${value}</b></div>`).join("")}</div></section>`:""}
       </div>
       ${renderEngineerBuildings(p.buildings)}
     </div>`;
