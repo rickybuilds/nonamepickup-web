@@ -141,9 +141,12 @@ function startV3Reads(db) {
   const timer = setInterval(refresh, 60000);
   timer.unref();
   async function serve(req, res, next) {
-    if (req.method !== "GET" || !index || Date.now() - index.created >= ttl) return next();
+    if (req.method !== "GET" || !index) return next();
     const saved = index;
     const url = key(req.url);
+    // Bridge live pickups with prepared ratings, still checking revision and privacy below.
+    const maxAge = url.startsWith("/analytics/rounds?map=") ? 4 * ttl : ttl;
+    if (Date.now() - saved.created >= maxAge) return next();
     const name = saved.files[url];
     try {
       if (!name && url.startsWith("/analytics/rounds?map=") && /^\/analytics\/rounds\?map=[^&]+&player=[^&]+$/.test(url)) {

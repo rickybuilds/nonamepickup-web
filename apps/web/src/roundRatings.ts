@@ -28,15 +28,34 @@ export function classSplit(round: Round) {
 }
 export type Group = { class: string; side: string; rounds: Round[] };
 
+class RatingsBusy extends Error {
+  constructor(readonly delay: number) {
+    super("Ratings temporarily unavailable");
+  }
+}
+
+export function checkRatingsResponse(response: Response) {
+  if (response.status === 503) {
+    const seconds = Number(response.headers.get("Retry-After")) || 30;
+    throw new RatingsBusy(Math.max(3, seconds) * 1000);
+  }
+  if (!response.ok) throw Error("Comparison unavailable");
+}
+
+export const ratingsRetry = {
+  retry: (count: number, error: Error) => count < (error instanceof RatingsBusy ? 5 : 2),
+  retryDelay: (count: number, error: Error) => error instanceof RatingsBusy
+    ? Math.max(error.delay, Math.min(30000, 3000 * 2 ** count)) : 3000,
+};
+
 export function useRounds<T>(url: string) {
   return useQuery<T[]>({
     queryKey: ["round-comparison", url],
     staleTime: 300000,
-    retry: 2,
-    retryDelay: 3000,
+    ...ratingsRetry,
     queryFn: async ({ signal }) => {
       const response = await fetch(url, { signal, credentials: "omit" });
-      if (!response.ok) throw Error("Comparison unavailable");
+      checkRatingsResponse(response);
       const data = await response.json();
       if (!Array.isArray(data)) throw Error("Invalid round report");
       return data;

@@ -35,7 +35,7 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
         if (!active) {
           const started = generation;
           const background = require("../lib/background");
-          const release = background.acquire();
+          const release = background.acquire("analytics");
           if (!release) {
             if (entry) {
               return res.type("json").send(req.query.player === undefined ? entry.body : entry.profiles.get(req.query.player) ?? "[]");
@@ -49,7 +49,7 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
               workerData: { path: db.name, map }, resourceLimits: { maxOldGenerationSizeMb: 256 }
             });
           } catch (error) { release(); throw error; }
-          const monitor = setInterval(() => { if (background.live()) worker.terminate(); }, 1500);
+          const monitor = setInterval(() => { if (background.analyticsBusy()) worker.terminate(); }, 1500);
           worker.once("exit", () => { clearInterval(monitor); release(); });
           const timer = setTimeout(() => worker.terminate(), 30000);
           const pending = new Promise((resolve, reject) => {
@@ -71,6 +71,7 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
       res.type("json").send(player === undefined ? entry.body : entry.profiles.get(player) ?? "[]");
     } catch (error) {
       logRouteError("[/api/analytics/rounds]", error);
+      res.setHeader("Retry-After", "30");
       sendError(res, 503, "comparison_unavailable");
     }
   });

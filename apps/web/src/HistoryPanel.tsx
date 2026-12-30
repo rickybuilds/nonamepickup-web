@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type Game, useData, profile, date, signed, compare } from "./players";
 import { Failure } from "./PlayerUI";
 import { MapImage } from "./Results";
+import { checkRatingsResponse, ratingsRetry } from "./roundRatings";
 
 import s from "./players.module.css";
 
@@ -20,7 +21,7 @@ function loadRatings(map: string, player: string, signal: AbortSignal) {
     const response = await fetch("/api/analytics/rounds?" + new URLSearchParams({ map, player }),
       { signal, credentials: "omit" });
     if (response.status === 400) return [];
-    if (!response.ok) throw Error("Ratings unavailable");
+    checkRatingsResponse(response);
     const rows = await response.json();
     if (!Array.isArray(rows) || rows.some(r => !r.match)) throw Error("Invalid ratings");
     return rows;
@@ -43,8 +44,7 @@ function HistoryRatings({ game, player }: { game: Game; player: string }) {
     queryFn: ({ signal }) => loadRatings(game.map_name, player, signal),
     enabled: visible,
     staleTime: 300000,
-    retry: 2,
-    retryDelay: 3000,
+    ...ratingsRetry,
     refetchOnWindowFocus: false,
   });
   return (

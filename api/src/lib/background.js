@@ -74,14 +74,18 @@ function acquire(kind) {
   return trySlot();
 }
 
+function analyticsBusy() {
+  return linux && live() && (pressure >= 2 || !last || performance.now() - last.at > 4000);
+}
+
 // Discard partial output on sustained foreground pressure. A fresh process on
 // retry avoids holding a SQLite read transaction or the slot while waiting.
 function watchAnalytics(child, defer) {
   if (!linux) return;
   monitorCpu();
   const timer = setInterval(() => {
-    if (child.exitCode !== null || child.signalCode !== null || !live()) return;
-    if (pressure >= 2 || !last || performance.now() - last.at > 4000) {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    if (analyticsBusy()) {
       clearInterval(timer);
       defer();
       child.kill("SIGTERM");
@@ -130,4 +134,4 @@ function watch(child, group = false) {
   child.once("close", () => clearInterval(timer));
 }
 
-module.exports = { acquire, live, lowPriority, watch, watchAnalytics, trySlot };
+module.exports = { acquire, live, lowPriority, watch, watchAnalytics, analyticsBusy, trySlot };
