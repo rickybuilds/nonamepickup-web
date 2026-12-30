@@ -814,22 +814,15 @@
   cursor: help;
 }
 
-/* The weapon files are square with transparent margins around the artwork. */
-#match-analytics .round-board .weapon-icon {
-  width: 44px !important;
-  min-width: 44px !important;
-  height: 34px !important;
-  background-size: 44px 44px;
-  image-rendering: auto;
-  filter: none;
+.weapon-glyph {
+  display: block;
+  width: 32px;
+  height: 22px;
+  flex: none;
 }
 
-#match-analytics .round-board :is(.weapon-3, .weapon-4, .weapon-24, .weapon-29) {
-  background-size: 38px 38px;
-}
-
-#match-analytics .round-board :is(.weapon-7, .weapon-9, .weapon-25) {
-  background-position: center 4px;
+.kill-event .weapon-glyph {
+  margin: 3px 2px;
 }
 
 .enemy-carrier { color: #91ceb2; }

@@ -148,8 +148,44 @@ function createDashboard({
     return shares;
   }
 
+  // Compact scoreboard glyphs. Keep fine detail out of the 32 × 22 viewBox.
+  const steel="#c7d8e6", dark="#718ba4", gold="#ffc164", cyan="#70d8ec", coral="#ff9075";
+  const shape=(d,c=steel)=>`<path fill="${c}" d="${d}"/>`;
+  const pin=shape("M12 7V3h8l5 5-2 2-5-4h-2v2Z");
+  const can=(c,mark)=>pin+shape("M11 7h10l2 3v8l-2 2H11l-2-2v-8Z",c)+shape(mark,"#24364a");
+  const launcher=c=>shape("M2 7h19v7H12l-2 5H6l1-5H2Z")+shape("M3 8h5v5H3z",dark)+shape("M17 5h12v11H17z",c)+shape("M25 6h3v9h-3z",dark);
+  const rifle=shape("M1 11l7-2h13v5h-7l-1 4h-3v-4l-9 4Z")+shape("M19 9h12v3H19Z",dark);
+  const scope=shape("M9 4h11v4H9zM18 3h4v6h-4z",cyan);
+  const glyphs={
+    1:pin+shape("M12 7h7l4 5v5l-4 4h-7l-4-4v-5Z","#b7d490")+shape("M14 8h3v12h-3zM9 12h13v3H9z","#486553"),
+    2:can(steel,"M12 10h2v7h-2zm6 0h2v7h-2z"),
+    3:can(gold,"M12 10h8v3h-8zm0 5h8v2h-8z"),
+    4:can(cyan,"M16 8h4l-3 5h3l-6 6 1-5h-3Z"),
+    5:rifle+shape("M16 5h14v3H16zm0 9h14v3H16z",cyan),
+    6:rifle+shape("M13 6h7v8h-7z",cyan),
+    7:shape("M5 19 20 3h6l2 5-3 1-2-3L8 21Z",coral),
+    8:shape("M4 17 17 8Q17 0 25 2l-4 4 3 3 5-4Q30 13 21 13L8 21Z"),
+    9:shape("M6 6h20v14H6zM11 2h10v4H11z")+shape("M14 8h4v3h3v4h-3v3h-4v-3h-3v-4h3z",coral),
+    10:rifle+shape("M15 12h10v3H15z",gold),
+    11:rifle+shape("M12 6h19v4H12zm4 6h15v3H16z")+shape("M2 11l7-1v4l-7 3Z",gold),
+    12:shape("M1 5l5 2h20v8H13l-2 5H7l1-5H6l-5 2Z")+shape("M8 7h4v8H8zm13 0h3v8h-3z",dark)+shape("M25 5h5v12h-5z",coral),
+    13:shape("M2 5h12v11H2zM14 6h16v3H14zm0 5h16v3H14z")+shape("M7 3h5v15H7zm17 1h4v12h-4z",gold),
+    14:rifle+shape("M10 5h15v3H10zm7 8h13v2H17Z","#c1a5ff"),
+    15:shape("M7 4h13v10H7zm13 2h10v3H20zM12 14h5l6 7h-5l-4-4-4 4H5z")+shape("M9 6h5v4H9z",coral),
+    16:shape("M6 3h20v17H6z",dark)+shape("M9 6h14v4H9zm0 8h9v3H9z",cyan),
+    18:launcher("#f6d151"),19:launcher("#65adff"),
+    20:shape("M4 5h24v13H4z",coral)+shape("M8 4h4v15H8zm12 0h4v15h-4z")+shape("M13 8h6v6h-6z",gold),
+    21:rifle+shape("M20 12Q21 7 24 7l1-5q9 7 4 13l-5 2Z",coral),
+    22:can(coral,"M16 8q8 9 0 10-6-2 0-10"),
+    24:can("#c8a0ec","M12 11h8v4h-8z"),
+    25:shape("M9 13 29 2Q26 13 13 16Z")+shape("M2 17l8-5 3 5-8 4Z",gold),
+    26:rifle+scope+shape("M24 1h3v7h-3zM22 3h7v3h-7z",coral),
+    27:rifle+scope,28:rifle+scope+shape("M15 14h6l2 6h-6z",gold),
+    29:shape("M8 8Q8 1 16 1t8 7v6l-4 2v4h-8v-4l-4-2Z","#a7df89")+shape("M11 8h4v4h-4zm6 0h4v4h-4z","#24364a")
+  };
   function weaponArt(weapon) {
-    return /^weapon-\d+$/.test(weapon)&&weaponLabel(weapon)!==weapon?weaponIcon(weapon):esc(weaponLabel(weapon)||"?");
+    const glyph=glyphs[/^weapon-(\d+)$/.exec(weapon)?.[1]];
+    return glyph?`<svg class="weapon-glyph" aria-hidden="true" viewBox="0 0 32 22">${glyph}</svg>`:esc(weaponLabel(weapon)||"?");
   }
 
   function roundWeaponBars(p) {
@@ -191,9 +227,9 @@ function createDashboard({
     return `<div class="matchup-weapons">${items.join("")}</div>`;
   }
 
-  function concMatchups(rows) {
-    return rows.filter(row=>!row.team_kill).map(row=>{
-      const events=(row.events||[]).filter(event=>event.conced);
+  function specialMatchups(rows,marker) {
+    return rows.map(row=>{
+      const events=(row.events||[]).filter(event=>event[marker]);
       const weapons=Object.create(null);
       for(const event of events)weapons[event.weapon]=(weapons[event.weapon]||0)+1;
       return {...row,events,weapons,kills:events.length};
@@ -203,12 +239,14 @@ function createDashboard({
   const carrierFlag='<svg class="carrier-flag" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 1h2v14H2zM5 2c3-2 6 2 10 0v8c-4 2-7-2-10 0z"/></svg>';
 
   function matchupList(title,events,teamKill,expected,nameKey) {
-    const rows=events.filter(v=>Boolean(v.team_kill)===teamKill);
+    const rows=events.filter(v=>teamKill===null||Boolean(v.team_kill)===teamKill);
     const total=sum(rows,"kills")||0;
     const lines=rows.map(v=>{
-      const icons=(v.events||[]).map(event=>killIcon(event,teamKill)).join("");
+      const icons=(v.events||[]).map(event=>killIcon(event,v.team_kill)).join("");
       const carriers=(v.events||[]).filter(event=>event.carrier).length;
-      const flag=carriers?` <span class="${teamKill?"team-carrier":"enemy-carrier"}" title="Flag carrier deaths">${carrierFlag} ${carriers}</span>`:"";
+      const flag=teamKill===null
+        ?` <span class="${v.team_kill?"team-carrier":"enemy-carrier"}">${carrierFlag} ${v.team_kill?"Teammate":"Enemy"}</span>`
+        :carriers?` <span class="${teamKill?"team-carrier":"enemy-carrier"}" title="Flag carrier deaths">${carrierFlag} ${carriers}</span>`:"";
       return `<div class="analytics-detail-line"><div>${esc(v[nameKey]||"Unknown player")}${flag}
         ${icons?`<div class="kill-events">${icons}</div>`:matchupWeapons([v],v.kills)}</div><b>${format(v.kills)}</b></div>`;
     }).join("");
@@ -243,8 +281,10 @@ function createDashboard({
 
   function roundDetails(p) {
     const r=p.rounds.length===1?p.rounds[0]:null;
-    const concKills=concMatchups(p.victims);
-    const concDeaths=concMatchups(p.attackers);
+    const concKills=specialMatchups(p.victims.filter(v=>!v.team_kill),"conced");
+    const concDeaths=specialMatchups(p.attackers.filter(v=>!v.team_kill),"conced");
+    const carrierKills=specialMatchups(p.victims,"carrier");
+    const carrierDeaths=specialMatchups(p.attackers,"carrier");
     const extra=r?[
       ["Deaths (enemy / team / suicide)",[r.deaths_by_enemy,r.deaths_by_team,r.suicides].map(v=>format(num(v))).join(" / ")],
       ["Damage taken (enemy / team / self)",[r.damage_taken_enemy,r.damage_taken_team,r.self_damage].map(v=>format(num(v))).join(" / ")],
@@ -261,6 +301,8 @@ function createDashboard({
         ${matchupList("Killed by enemies",p.attackers,false,num(r?.deaths_by_enemy),"attacker_name")}
         ${matchupList("Teammates killed",p.victims,true,p.metrics.team_kills,"victim_name")}
         ${matchupList("Killed by teammates",p.attackers,true,num(r?.deaths_by_team),"attacker_name")}
+        ${matchupList("Flag carriers killed",carrierKills,null,carrierKills.length?null:0,"victim_name")}
+        ${matchupList("Deaths while carrying the flag",carrierDeaths,null,carrierDeaths.length?null:0,"attacker_name")}
         ${concKills.length||concDeaths.length||p.metrics.ck?`
           ${matchupList("Enemy kills while concussed",concKills,false,p.metrics.ck,"victim_name")}
           ${matchupList("Killed by concussed enemies",concDeaths,false,concDeaths.length?null:0,"attacker_name")}`:""}
