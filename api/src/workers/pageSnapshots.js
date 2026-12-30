@@ -50,6 +50,7 @@ const fingerprint = db.transaction(() => {
 // >= cutoff drops a match one second after its anniversary. The leaderboard
 // active flag uses strict > instead, so it changes at the anniversary itself.
 const windows = {
+  mapaverages: [2592001],
   home: [86401, 604801, 2592001],
   topplayers: [2592001],
   "stats/players": [2592001],

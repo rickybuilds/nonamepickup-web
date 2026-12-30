@@ -40,7 +40,7 @@ The following GET requests share a five-minute browser cache and refresh cycle. 
 | /api/stats/mostGamesAndTies | mostGames | All tied player and day pairs at the maximum |
 | /api/stats/mvps?limit=5 | leaders, rateLeader | Distinct MVP games and best rate at 25+ games |
 | /api/topplayers?days=30 | id, player, record, delta, hidden | Server caps at 20. Exclude hidden rows before displaying the top ten |
-| /api/mapaverages | map, games | All completed matches grouped by map |
+| /api/mapaverages | map, games, games30d | Completed pickups per map, all time and over the previous 30 days |
 
 ## Mounted route index
 

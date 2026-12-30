@@ -30,7 +30,7 @@ type Feeds = {
     hidden: boolean;
     record: string;
   })[];
-  mapaverages: { map: string; games: number; avgScorePerTeam: number | null }[];
+  mapaverages: { map: string; games: number; games30d: number; avgScorePerTeam: number | null }[];
 };
 export function useFeed<K extends keyof Feeds>(key: K) {
   return useQuery({

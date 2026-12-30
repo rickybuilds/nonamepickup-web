@@ -120,16 +120,18 @@ function mapAverages(db) {
   SELECT
     map_name,
     COUNT(*) AS games,
+    COUNT(CASE WHEN created_at >= ? THEN 1 END) AS games30d,
     ROUND(AVG((score_blue + score_red) / 2.0), 1) AS avg_score_per_team
   FROM matches
   WHERE status='completed' AND match_type='pickup'
   GROUP BY map_name
   ORDER BY games DESC
-`).all();
+`).all(Math.floor(Date.now() / 1000) - 30 * 86400);
 
   return rows.map(r => ({
     map: r.map_name,
     games: r.games,
+    games30d: r.games30d,
     avgScorePerTeam: r.avg_score_per_team
   }));
 }
