@@ -481,7 +481,9 @@ function createDashboard({
       }
     }
     const firstStatColumn=renderRatings?3:2;
-    let sortColumn=firstStatColumn+fields.findIndex(([key])=>key==="kills"), ascending=false;
+    const killsColumn=firstStatColumn+fields.findIndex(([key])=>key==="kills");
+    const deathsColumn=firstStatColumn+fields.findIndex(([key])=>key==="deaths");
+    let sortColumn=killsColumn, ascending=false;
     const names=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
     function sortBoards(){
       content.querySelectorAll(".round-board").forEach(table=>{
@@ -491,11 +493,13 @@ function createDashboard({
         for(const body of table.tBodies){
           const pairs=Array.from(body.querySelectorAll(":scope > .round-player"),row=>{
             const value=row.cells[sortColumn].dataset.value;
-            return {row,detail:row.nextElementSibling,value:value||null};
+            const deaths=Number(row.cells[deathsColumn].dataset.value||Infinity);
+            return {row,detail:row.nextElementSibling,value:value||null,deaths};
           });
           pairs.sort((a,b)=>{
             if(a.value===null||b.value===null)return Number(a.value===null)-Number(b.value===null);
             const order=sortColumn<2?names.compare(a.value,b.value):Number(a.value)-Number(b.value);
+            if(sortColumn===killsColumn&&order===0&&a.deaths!==b.deaths)return a.deaths-b.deaths;
             return ascending?order:-order;
           });
           const total=body.querySelector(":scope > .side-total");
