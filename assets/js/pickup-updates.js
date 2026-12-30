@@ -13,6 +13,9 @@
     } else if (previous.reports !== next.reports) {
       window.dispatchEvent(new Event("noname:reports"));
     }
+    if (previous.ratings !== next.ratings && previous.revision === next.revision) {
+      window.dispatchEvent(new Event("noname:ratings"));
+    }
   }
   async function fallback() {
     if (stopped || poll) return;

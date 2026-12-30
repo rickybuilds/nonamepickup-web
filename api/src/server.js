@@ -206,11 +206,21 @@ const nnMvpSyncTimer = nnMvpStartupTimer
   : null;
 nnMvpSyncTimer?.unref();
 
+if (!db.memory) {
+  try {
+    app.locals.roundCache = require("./lib/roundCache").startRoundCache(db,
+      () => app.locals.pickupUpdates?.publishRatings());
+  } catch (error) {
+    console.warn("[round-cache] falling back to on-demand ratings", error.message);
+  }
+}
+
 if (!db.memory && process.env.API_PICKUP_UPDATES !== "0") {
   const reports = require("./lib/reportCache").reportsFor(db);
   const updates = require("./lib/pickupUpdates").pickupUpdates(db.name, () => {
     require("./helpers/cache").invalidateCache();
     app.locals.invalidatePickupRoutes();
+    app.locals.roundCache?.refresh();
     pageSnapshots?.invalidate();
     app.locals.refreshV3Reads?.();
     app.locals.refreshPredictions?.();
@@ -246,6 +256,7 @@ function shutdown(signal) {
   forceTimer.unref();
 
   app.locals.pickupUpdates?.close();
+  app.locals.roundCache?.close();
   app.locals.speedrunFeeds?.close();
   app.locals.closeV3Reads?.();
   server.close(async () => {

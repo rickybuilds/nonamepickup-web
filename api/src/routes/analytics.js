@@ -26,6 +26,12 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
       const { maps } = catalog;
       if (map === undefined) return res.json(maps);
       if (!maps.includes(map)) return sendError(res, 400, "invalid_map");
+      try {
+        const saved = req.app?.locals?.roundCache?.read(map, req.query.player);
+        if (saved !== undefined) return res.set("X-Round-Cache", "hit").type("json").send(saved);
+      } catch (error) {
+        logRouteError("[round-cache] read", error);
+      }
       let entry = cache.get(map);
       if (!entry || entry.expires <= Date.now()) {
         if (active && (active.map !== map || active.generation !== generation)) {

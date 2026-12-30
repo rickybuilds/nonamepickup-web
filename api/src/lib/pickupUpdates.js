@@ -6,11 +6,11 @@ const { randomUUID } = require("node:crypto");
 // Clients only see opaque revisions, never player IDs or database contents.
 function pickupUpdates(filename, onChange) {
   const clients = new Set();
-  let revision = randomUUID(), reports = randomUUID();
+  let revision = randomUUID(), reports = randomUUID(), ratings = randomUUID();
   let worker, retry, pending, closed = false, watching = false;
   function send(res) {
     if (res.destroyed || res.writableEnded) return clients.delete(res);
-    if (!res.write("data: " + JSON.stringify({ revision, reports }) + "\n\n")) {
+    if (!res.write("data: " + JSON.stringify({ revision, reports, ratings }) + "\n\n")) {
       clients.delete(res);
       res.end();
     }
@@ -53,9 +53,13 @@ function pickupUpdates(filename, onChange) {
   const heartbeat = setInterval(() => { for (const res of clients) send(res); }, 20000).unref();
   return {
     publish,
+    publishRatings() {
+      ratings = randomUUID();
+      for (const res of clients) send(res);
+    },
     serve(req, res) {
       res.set("Cache-Control", "no-store, no-transform");
-      if (req.query.poll === "1") return res.json({ watching, revision, reports });
+      if (req.query.poll === "1") return res.json({ watching, revision, reports, ratings });
       if (req.method !== "GET" || clients.size >= 1000 || closed) return res.sendStatus(503);
       res.set("X-Accel-Buffering", "no");
       res.set("Content-Type", "text/event-stream");

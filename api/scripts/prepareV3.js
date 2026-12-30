@@ -7,7 +7,6 @@ const os = require("node:os");
 const Database = require("better-sqlite3");
 const config = require("../src/config");
 const { writer } = require("../src/lib/v3Reads");
-const { compare } = require("../src/workers/roundComparison");
 const { createGameDetailsReader } = require("../src/pickup/gameDetailsReader");
 const { createMatchPlayerLoader } = require("../src/db/matchPlayers");
 const enc = encodeURIComponent;
@@ -42,7 +41,6 @@ async function prepare() {
   const ids = db.prepare(`SELECT rc.player_id FROM rating_changes rc JOIN ratings rt ON rt.player_id=rc.player_id JOIN matches m USING(match_id)
     WHERE m.status='completed' AND m.match_type='pickup' GROUP BY rc.player_id
     ORDER BY COUNT(DISTINCT rc.match_id) DESC, rc.player_id LIMIT ?`).pluck().all(limit);
-  const raw = new Database(config.ELO_DB, { readonly: true, fileMustExist: true });
   const replays = createGameDetailsReader(config.GAME_DETAILS_DB, { disk: true, offline: true });
   const put = async (router, url) => store.save(url, await render(router, url));
   try {
@@ -100,11 +98,6 @@ async function prepare() {
         store.save(url, payload);
         store.save(url + "&format=columns", require("../src/lib/killColumns")(payload));
       }
-      if (!raw.prepare("SELECT 1 FROM matches m WHERE m.status='completed' AND m.map_name=? AND EXISTS (SELECT 1 FROM match_player_classes c WHERE c.match_id=m.match_id) LIMIT 1").get(name)) continue;
-      const { body, profiles } = compare(raw, name);
-      const url = "/analytics/rounds?map=" + enc(name);
-      store.save(url, body);
-      for (const [id, history] of profiles) store.save(url + "&player=" + enc(id), history);
     }
     for (const { match_id: id } of recent) {
       await put(matches, "/match/" + enc(id) + "/preview");
@@ -121,7 +114,6 @@ async function prepare() {
     await put(elo, "/shadow-elo?limit=20");
     store.finish();
   } finally {
-    raw.close();
     db.close();
   }
 }
