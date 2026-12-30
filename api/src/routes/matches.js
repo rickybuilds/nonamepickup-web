@@ -217,31 +217,48 @@ function createMatchesRouter({
         if(!String(error.message).includes("no such table"))logRouteError("[match kill victims]",error);
       }
       let roundDamageBuckets=[];
+      let damagePairs=[];
       let roundKillBuckets=[];
 
-      // Aggregate the parser's timestamped enemy damage before returning it to the browser.
+      // Read the parser events once for both the timeline and player matchups.
       try{
-        roundDamageBuckets=db.prepare(`
-          WITH damage AS (
+        const damageRows=db.prepare(`
+          WITH damage AS MATERIALIZED (
             SELECT json_extract(e.value,'$.round') AS round_num,
                    json_extract(e.value,'$.timeSeconds') AS seconds,
                    json_extract(e.value,'$.playerFrom.steamId') AS steam_id,
                    json_extract(e.value,'$.playerFrom.name') AS display_name,
                    json_extract(e.value,'$.playerFrom.team') AS attacker_team,
+                   json_extract(e.value,'$.playerTo.steamId') AS victim_id,
+                   json_extract(e.value,'$.playerTo.name') AS victim_name,
                    json_extract(e.value,'$.playerTo.team') AS victim_team,
                    json_extract(e.value,'$.data.value') AS amount
             FROM match_parser_results p, json_each(p.result_json,'$.events') e
             WHERE p.match_id=? AND json_extract(e.value,'$.type')='PlayerDamage'
+          ), valid AS (
+            SELECT * FROM damage
+            WHERE round_num > 0 AND attacker_team IN (1,2) AND victim_team IN (1,2)
+              AND CAST(amount AS TEXT) != '' AND CAST(amount AS TEXT) NOT GLOB '*[^0-9]*'
           )
           SELECT round_num, steam_id, display_name, CAST(seconds / 60 AS INTEGER) AS minute,
-                 SUM(CAST(amount AS INTEGER)) AS damage
-          FROM damage
-          WHERE round_num > 0 AND seconds >= 0 AND attacker_team IN (1,2) AND victim_team IN (1,2)
-            AND attacker_team != victim_team AND amount IS NOT NULL
-            AND CAST(amount AS TEXT) != '' AND CAST(amount AS TEXT) NOT GLOB '*[^0-9]*'
+                 SUM(CAST(amount AS INTEGER)) AS damage, NULL AS victim_id, NULL AS victim_name, NULL AS friendly
+          FROM valid WHERE seconds >= 0 AND attacker_team != victim_team
           GROUP BY round_num, steam_id, display_name, CAST(seconds / 60 AS INTEGER)
+          UNION ALL
+          SELECT round_num,steam_id,display_name,NULL,SUM(CAST(amount AS INTEGER)),
+                 victim_id,victim_name,attacker_team=victim_team
+          FROM valid
+          WHERE CAST(amount AS INTEGER)>0 AND CASE
+            WHEN NULLIF(steam_id,'') IS NOT NULL AND NULLIF(victim_id,'') IS NOT NULL
+              THEN steam_id<>victim_id
+            ELSE display_name<>victim_name END
+          GROUP BY round_num,steam_id,display_name,victim_id,victim_name,attacker_team=victim_team
           ORDER BY round_num, minute
         `).all(matchId);
+        for(const {minute,victim_id,victim_name,friendly,...row} of damageRows){
+          if(minute===null)damagePairs.push({...row,victim_id,victim_name,friendly});
+          else roundDamageBuckets.push({...row,minute});
+        }
       }catch(damageEventError){
         if(!String(damageEventError?.message||"").includes("no such table")){
           logRouteError("[/api/match/:matchId damage timeline]",damageEventError);
@@ -539,6 +556,7 @@ function createMatchesRouter({
         })),
         flag_pickups:flagPickups,
         round_damage_buckets:roundDamageBuckets,
+        damage_pairs:damagePairs,
         round_kill_buckets:roundKillBuckets,
         match_mvps:matchMvps.map(({identity,...mvp})=>mvp),
         mvp_source:mvpSource,

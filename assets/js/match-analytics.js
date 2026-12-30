@@ -51,6 +51,11 @@ function createDashboard({
   }
 
   function model(match) {
+    const damageEvents=(match.damage_pairs||[]).flatMap(row=>[
+      {...row,direction:"dealt",otherId:row.victim_id,otherName:row.victim_name},
+      {...row,direction:"taken",otherId:row.steam_id,otherName:row.display_name,
+        steam_id:row.victim_id,display_name:row.victim_name}
+    ]);
     const attackers=(match.kill_victims||[]).map(v=>({
       round_num:v.round_num, player_key:v.victim_key, steam_id:v.victim_steam_id,
       display_name:v.victim_name, attacker_name:v.display_name,
@@ -82,6 +87,7 @@ function createDashboard({
           roundWeapons:rowsForPlayer(match.round_weapon_stats||[],player,stats),
           victims:rowsForPlayer(match.kill_victims||[],player,stats),
           attackers:rowsForPlayer(attackers,player,stats),
+          damageEvents:rowsForPlayer(damageEvents,player,stats),
           buildings:(match.building_stats||[]).filter(r=>roundRowMatchesPlayer(r,player,stats))};
       });
       const totals=Object.fromEntries(fields.map(([key])=>[key,sum(players.map(p=>p.metrics),key)]));
@@ -110,7 +116,7 @@ function createDashboard({
         const weaponComplete=metrics.kills!==null&&(metrics.kills===0?weapons.length===0:weapons.length>0&&sum(weapons,"kills")===metrics.kills&&weapons.every(w=>typeof w.weapon==="string"&&w.weapon.trim()));
         const victims=p.victims.filter(v=>Number(v.round_num)===selectedRound);
         const attackers=p.attackers.filter(v=>Number(v.round_num)===selectedRound);
-        return {...p,metrics,rounds:rows,victims,attackers,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
+        return {...p,selectedRound,metrics,rounds:rows,victims,attackers,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
       });
       const totals=Object.fromEntries([...fields.map(([key])=>key),"damage_taken"].map(key=>[key,sum(players.map(p=>p.metrics),key)]));
       totals.kd=divide(totals.kills,totals.deaths);
@@ -166,6 +172,29 @@ function createDashboard({
     return `<section><h3>${title}${rows.length?` · ${format(total)}`:""}</h3>${lines}${note}</section>`;
   }
 
+  function damageMatchups(p,round,friendly) {
+    const players=new Map();
+    for(const event of p.damageEvents){
+      if(Number(event.round_num)!==p.selectedRound||Boolean(event.friendly)!==friendly)continue;
+      const key=event.otherId||event.otherName;
+      const row=players.get(key)||{name:event.otherName||"Unknown player",dealt:0,taken:0};
+      row[event.direction]+=Number(event.damage);
+      players.set(key,row);
+    }
+    const rows=[...players.values()].sort((a,b)=>b.dealt-a.dealt||b.taken-a.taken);
+    const dealt=sum(rows,"dealt")||0,taken=sum(rows,"taken")||0;
+    const expectedDealt=num(round?.[friendly?"team_damage":"enemy_damage"]);
+    const expectedTaken=num(round?.[friendly?"damage_taken_team":"damage_taken_enemy"]);
+    const mismatch=(expectedDealt!==null&&expectedDealt!==dealt)||(expectedTaken!==null&&expectedTaken!==taken);
+    const heading=friendly?"Team damage":"Enemy damage";
+    if(!rows.length)return `<section><h3>${heading}</h3>${empty(expectedDealt===0&&expectedTaken===0?"None":"Player damage log unavailable")}</section>`;
+    return `<section><h3>${heading}</h3>
+      <table class="damage-matchups"><thead><tr><th scope="col">Player</th><th scope="col">Dealt</th><th scope="col">Taken</th></tr></thead>
+      <tbody>${rows.map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${format(row.dealt)}</td><td>${format(row.taken)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td>${format(dealt)}</td><td>${format(taken)}</td></tr></tfoot></table>
+      ${mismatch?empty(`Recorded events differ from scoreboard (${format(expectedDealt)} dealt, ${format(expectedTaken)} taken).`):""}</section>`;
+  }
+
   function roundDetails(p) {
     const r=p.rounds.length===1?p.rounds[0]:null;
     const extra=r?[
@@ -177,6 +206,8 @@ function createDashboard({
     ]:[];
     return `<div class="analytics-player-detail">
       <div class="analytics-detail-grid">
+        ${damageMatchups(p,r,false)}
+        ${damageMatchups(p,r,true)}
         ${matchupList("Enemies killed",p.victims,false,p.metrics.kills,"victim_name")}
         ${matchupList("Killed by enemies",p.attackers,false,num(r?.deaths_by_enemy),"attacker_name")}
         ${matchupList("Teammates killed",p.victims,true,p.metrics.team_kills,"victim_name")}
@@ -487,7 +518,7 @@ function createDashboard({
           <div class="analytics-support">${breakdown(view,"weapon",filter)}${damage(view,filter)}${roundPanel(view,filter)}</div></details>`).join("");
         content.innerHTML=comparisonRounds(views)+extras+(stacked?
           `<section class="report-round"><h2>Full match</h2>${breakdown(data,"class",filter,true)}</section>`:"");
-        content.querySelectorAll(".round-board thead th").forEach(th=>{
+        content.querySelectorAll(".round-board > thead th").forEach(th=>{
           const button=document.createElement("button");
           button.type="button";
           button.dataset.roundSort="";

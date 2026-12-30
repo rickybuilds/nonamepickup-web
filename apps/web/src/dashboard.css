@@ -790,6 +790,34 @@
   color: var(--accent);
 }
 
+.damage-matchups {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.damage-matchups :is(th, td) {
+  text-align: right;
+  padding: 5px 0 5px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.damage-matchups th:first-child {
+  text-align: left;
+  padding-left: 0;
+  overflow-wrap: anywhere;
+}
+
+.damage-matchups tbody th {
+  font-weight: 400;
+}
+
+.damage-matchups tfoot {
+  color: var(--side);
+  font-weight: 700;
+}
+
 .round-board .matchup-weapons {
   display: block;
   padding: 2px 0 5px;

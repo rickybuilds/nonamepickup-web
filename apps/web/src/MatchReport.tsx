@@ -142,8 +142,8 @@ export default function MatchReport() {
               <a href={"mvp-breakdown.html?id=" + encodeURIComponent(m.id)}>
                 MVP breakdown →
               </a>
-              {m.hampalyzer_url && <a href={m.hampalyzer_url}>Hampalyzer ↗</a>}
-              {m.tfcstats_url && <a href={m.tfcstats_url}>TFCStats ↗</a>}
+              {m.hampalyzer_url && <a href={m.hampalyzer_url} target="_blank" rel="noopener noreferrer">Hampalyzer ↗</a>}
+              {m.tfcstats_url && <a href={m.tfcstats_url} target="_blank" rel="noopener noreferrer">TFCStats ↗</a>}
               {showClassic && (
                 <a href={site + "/match.html?id=" + encodeURIComponent(m.id)}>
                   Classic report ↗
