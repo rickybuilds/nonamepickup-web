@@ -51,6 +51,11 @@ function createDashboard({
   }
 
   function model(match) {
+    const attackers=(match.kill_victims||[]).map(v=>({
+      round_num:v.round_num, player_key:v.victim_key, steam_id:v.victim_steam_id,
+      display_name:v.victim_name, attacker_name:v.display_name,
+      team_kill:v.team_kill, kills:v.kills, weapons:v.weapons
+    }));
     const rounds=Array.isArray(match.rounds)?match.rounds:[];
     const roundRows=Array.isArray(match.round_player_stats)?match.round_player_stats:[];
     const roundIds=[...new Set([...rounds,...roundRows].map(r=>Number(r.round_num)).filter(n=>n>0))].sort((a,b)=>a-b);
@@ -76,6 +81,7 @@ function createDashboard({
           weapons:rowsForPlayer(match.weapon_stats||[],player,stats).slice().sort((a,b)=>Number(b.kills)-Number(a.kills)),
           roundWeapons:rowsForPlayer(match.round_weapon_stats||[],player,stats),
           victims:rowsForPlayer(match.kill_victims||[],player,stats),
+          attackers:rowsForPlayer(attackers,player,stats),
           buildings:(match.building_stats||[]).filter(r=>roundRowMatchesPlayer(r,player,stats))};
       });
       const totals=Object.fromEntries(fields.map(([key])=>[key,sum(players.map(p=>p.metrics),key)]));
@@ -103,7 +109,8 @@ function createDashboard({
         // Only show shares when event counts reconcile with authoritative round kills.
         const weaponComplete=metrics.kills!==null&&(metrics.kills===0?weapons.length===0:weapons.length>0&&sum(weapons,"kills")===metrics.kills&&weapons.every(w=>typeof w.weapon==="string"&&w.weapon.trim()));
         const victims=p.victims.filter(v=>Number(v.round_num)===selectedRound);
-        return {...p,metrics,rounds:rows,victims,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
+        const attackers=p.attackers.filter(v=>Number(v.round_num)===selectedRound);
+        return {...p,metrics,rounds:rows,victims,attackers,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
       });
       const totals=Object.fromEntries([...fields.map(([key])=>key),"damage_taken"].map(key=>[key,sum(players.map(p=>p.metrics),key)]));
       totals.kd=divide(totals.kills,totals.deaths);
@@ -145,16 +152,18 @@ function createDashboard({
       </div>`).join("");
   }
 
-  function victimList(p,teamKill) {
-    const rows=p.victims.filter(v=>Boolean(v.team_kill)===teamKill);
-    const expected=p.metrics[teamKill?"team_kills":"kills"];
+  function matchupList(title,events,teamKill,expected,nameKey) {
+    const rows=events.filter(v=>Boolean(v.team_kill)===teamKill);
     const total=sum(rows,"kills")||0;
-    const title=teamKill?"Teammates killed":"Enemies killed";
-    const lines=rows.map(v=>`<div class="analytics-detail-line"><span>${esc(v.victim_name||"Unknown player")}</span><b>${format(v.kills)}</b></div>`).join("");
+    const lines=rows.map(v=>{
+      const weapons=Object.entries(v.weapons||{}).sort((a,b)=>b[1]-a[1])
+        .map(([key,count])=>`${esc(weaponLabel(key)||"Unknown weapon")} ×${format(count)}`).join(" · ");
+      return `<div class="analytics-detail-line"><div>${esc(v[nameKey]||"Unknown player")}${weapons?`<small class="matchup-weapons">${weapons}</small>`:""}</div><b>${format(v.kills)}</b></div>`;
+    }).join("");
     const note=expected!=null&&expected!==total
       ?empty(`Kill log: ${total} · Scoreboard: ${expected}`)
       :!rows.length?empty(expected===0?"None":"Kill log unavailable"):"";
-    return `<section><h3>${title}</h3>${lines}${note}</section>`;
+    return `<section><h3>${title}${rows.length?` · ${format(total)}`:""}</h3>${lines}${note}</section>`;
   }
 
   function roundDetails(p) {
@@ -168,8 +177,10 @@ function createDashboard({
     ]:[];
     return `<div class="analytics-player-detail">
       <div class="analytics-detail-grid">
-        ${victimList(p,false)}
-        ${victimList(p,true)}
+        ${matchupList("Enemies killed",p.victims,false,p.metrics.kills,"victim_name")}
+        ${matchupList("Killed by enemies",p.attackers,false,num(r?.deaths_by_enemy),"attacker_name")}
+        ${matchupList("Teammates killed",p.victims,true,p.metrics.team_kills,"victim_name")}
+        ${matchupList("Killed by teammates",p.attackers,true,num(r?.deaths_by_team),"attacker_name")}
         <section><h3>Weapon kills</h3>${roundWeaponBars(p)}</section>
         ${extra.length?`<section><h3>Additional stats</h3>${extra.map(([label,value])=>
           `<div class="analytics-detail-line"><span>${label}</span><b>${value}</b></div>`).join("")}</section>`:""}

@@ -790,6 +790,13 @@
   color: var(--accent);
 }
 
+.round-board .matchup-weapons {
+  display: block;
+  padding: 2px 0 5px;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+
 .round-board .analytics-player-detail {
   white-space: normal;
   max-width: min(1100px, 72vw);
