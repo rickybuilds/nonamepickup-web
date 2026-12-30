@@ -137,21 +137,28 @@ function createDashboard({
     }).join(""):empty("No weapon records");
   }
 
-  function roundWeaponBars(p) {
-    if(!p.weaponComplete)return empty("Complete weapon kill events are unavailable for this round");
-    const total=p.metrics.kills;
-    if(!total)return empty("No enemy weapon kills in this round");
-
+  function weaponShares(weapons,total) {
     // Allocate spare tenths by largest remainder so the labels total 100.0%.
-    const shares=p.weapons.map(({weapon,kills})=>{
+    const shares=weapons.map(({weapon,kills})=>{
       const units=Number(kills)*1000;
       return {weapon,kills:Number(kills),tenths:Math.floor(units/total),remainder:units%total};
     });
     const spare=1000-shares.reduce((sum,w)=>sum+w.tenths,0);
     shares.slice().sort((a,b)=>b.remainder-a.remainder).slice(0,spare).forEach(w=>w.tenths++);
-    return shares.map(({weapon,kills,tenths})=>`
+    return shares;
+  }
+
+  function weaponArt(weapon) {
+    return /^weapon-\d+$/.test(weapon)&&weaponLabel(weapon)!==weapon?weaponIcon(weapon):esc(weaponLabel(weapon)||"?");
+  }
+
+  function roundWeaponBars(p) {
+    if(!p.weaponComplete)return empty("Complete weapon kill events are unavailable for this round");
+    const total=p.metrics.kills;
+    if(!total)return empty("No enemy weapon kills in this round");
+    return weaponShares(p.weapons,total).map(({weapon,kills,tenths})=>`
       <div class="round-weapon">
-        <span>${weaponIcon(weapon)}${esc(weaponLabel(weapon))}</span>
+        <span role="img" title="${attr(weaponLabel(weapon))}" aria-label="${attr(weaponLabel(weapon))}">${weaponArt(weapon)}</span>
         <b>${format(kills)}</b>
         <span class="round-weapon-track" aria-hidden="true"><span style="width:${100*kills/total}%"></span></span>
         <b>${format(tenths/10,1)}%</b>
@@ -163,8 +170,25 @@ function createDashboard({
     const label=[time!=null?clock(time):"",weaponLabel(weapon)||"Unknown weapon",
       carrier?"Victim carried the flag":"",conced?"Attacker concussed":""].filter(Boolean).join(" · ");
     const tone=carrier?(teamKill?"team-carrier":"enemy-carrier"):"";
-    const icon=/^weapon-\d+$/.test(weapon)&&weaponLabel(weapon)!==weapon?weaponIcon(weapon):esc(weaponLabel(weapon)||"?");
-    return `<span class="kill-event ${tone}" role="img" aria-label="${attr(label)}" title="${attr(label)}">${icon}</span>`;
+    return `<span class="kill-event ${tone}" role="img" aria-label="${attr(label)}" title="${attr(label)}">${weaponArt(weapon)}</span>`;
+  }
+
+  function matchupWeapons(rows,total) {
+    if(!total)return "";
+    const counts=new Map();
+    for(const row of rows){
+      for(const [weapon,count] of Object.entries(row.weapons||{})){
+        counts.set(weapon,(counts.get(weapon)||0)+Number(count));
+      }
+    }
+    const weapons=Array.from(counts,([weapon,kills])=>({weapon,kills})).sort((a,b)=>b.kills-a.kills);
+    if(sum(weapons,"kills")!==total)return empty("Complete weapon breakdown unavailable");
+    const items=weaponShares(weapons,total).map(({weapon,kills,tenths})=>{
+      const percent=format(tenths/10,tenths%10?1:0);
+      const label=attr(`${weaponLabel(weapon)} · ${kills} of ${total} (${percent}%)`);
+      return `<span role="img" title="${label}" aria-label="${label}">${weaponArt(weapon)}<b>${format(kills)}</b> (${percent}%)</span>`;
+    });
+    return `<div class="matchup-weapons">${items.join("")}</div>`;
   }
 
   function concMatchups(rows) {
@@ -180,19 +204,16 @@ function createDashboard({
     const rows=events.filter(v=>Boolean(v.team_kill)===teamKill);
     const total=sum(rows,"kills")||0;
     const lines=rows.map(v=>{
-      const weapons=Object.entries(v.weapons||{}).sort((a,b)=>b[1]-a[1])
-        .map(([key,count])=>`${esc(weaponLabel(key)||"Unknown weapon")} ×${format(count)}`).join(" · ");
       const icons=(v.events||[]).map(event=>killIcon(event,teamKill)).join("");
       const carriers=(v.events||[]).filter(event=>event.carrier).length;
       const flag=carriers?`<span class="${teamKill?"team-carrier":"enemy-carrier"}"> ⚑ ${carriers}</span>`:"";
       return `<div class="analytics-detail-line"><div>${esc(v[nameKey]||"Unknown player")}${flag}
-        ${icons?`<div class="kill-events">${icons}</div>`:""}
-        ${weapons?`<small class="matchup-weapons">${weapons}</small>`:""}</div><b>${format(v.kills)}</b></div>`;
+        ${icons?`<div class="kill-events">${icons}</div>`:matchupWeapons([v],v.kills)}</div><b>${format(v.kills)}</b></div>`;
     }).join("");
     const note=expected!=null&&expected!==total
       ?empty(`Kill log: ${total} · Scoreboard: ${expected}`)
       :!rows.length?empty(expected===0?"None":"Kill log unavailable"):"";
-    return `<section><h3>${title}${rows.length?` · ${format(total)}`:""}</h3>${lines}${note}</section>`;
+    return `<section><h3>${title}${rows.length?` · ${format(total)}`:""}</h3>${matchupWeapons(rows,total)}${lines}${note}</section>`;
   }
 
   function damageMatchups(p,round,friendly) {

@@ -800,16 +800,33 @@
 .kill-events {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
-  margin: 4px 0;
+  gap: 4px;
+  margin: 5px 0 8px;
 }
 
 .kill-event {
   display: inline-flex;
   align-items: center;
-  padding: 3px 2px;
-  border-radius: 3px;
+  background: #223347;
+  border-radius: 4px;
   cursor: help;
+}
+
+/* The weapon files are square with transparent margins around the artwork. */
+#match-analytics .round-board .weapon-icon {
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 34px !important;
+  background-size: 44px 44px;
+  filter: brightness(1.4) contrast(1.1);
+}
+
+#match-analytics .round-board :is(.weapon-3, .weapon-4, .weapon-24, .weapon-29) {
+  background-size: 38px 38px;
+}
+
+#match-analytics .round-board :is(.weapon-7, .weapon-9, .weapon-25) {
+  background-position: center 4px;
 }
 
 .enemy-carrier { color: #91f88e; }
@@ -854,10 +871,27 @@
 }
 
 .round-board .matchup-weapons {
-  display: block;
-  padding: 2px 0 5px;
-  overflow-wrap: anywhere;
-  font-weight: 400;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 4px 0 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  color: #c1d4e9;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.matchup-weapons > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: help;
+}
+
+.matchup-weapons b {
+  color: white;
+  font-size: 16px;
 }
 
 .round-board .analytics-player-detail {
@@ -888,7 +922,7 @@
 
 .round-weapon {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 3ch minmax(28px, 1.2fr) 6ch;
+  grid-template-columns: 44px 3ch minmax(28px, 1fr) 6ch;
   gap: clamp(5px, 1.5cqi, 10px);
   align-items: center;
   padding: 5px 0;
