@@ -790,6 +790,41 @@
   color: var(--accent);
 }
 
+.kill-legend {
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.kill-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 4px 0;
+}
+
+.kill-event {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 2px;
+  border-radius: 3px;
+  cursor: help;
+}
+
+.enemy-carrier { color: #91f88e; }
+.team-carrier { color: #ff8989; }
+.kill-event.enemy-carrier { background: #17492f; }
+.kill-event.team-carrier { background: #5a222d; }
+
+#match-analytics .enemy-carrier .weapon-icon {
+  filter: brightness(0) saturate(100%) invert(85%) sepia(56%) saturate(710%) hue-rotate(57deg);
+}
+
+#match-analytics .team-carrier .weapon-icon {
+  filter: brightness(0) saturate(100%) invert(56%) sepia(82%) saturate(1700%) hue-rotate(320deg);
+}
+
 .damage-matchups {
   width: 100%;
   border-collapse: collapse;

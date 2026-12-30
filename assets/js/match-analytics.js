@@ -59,7 +59,7 @@ function createDashboard({
     const attackers=(match.kill_victims||[]).map(v=>({
       round_num:v.round_num, player_key:v.victim_key, steam_id:v.victim_steam_id,
       display_name:v.victim_name, attacker_name:v.display_name,
-      team_kill:v.team_kill, kills:v.kills, weapons:v.weapons
+      team_kill:v.team_kill, kills:v.kills, weapons:v.weapons, events:v.events
     }));
     const rounds=Array.isArray(match.rounds)?match.rounds:[];
     const roundRows=Array.isArray(match.round_player_stats)?match.round_player_stats:[];
@@ -158,13 +158,36 @@ function createDashboard({
       </div>`).join("");
   }
 
+  function killIcon(event,teamKill) {
+    const {weapon,time,carrier,conced}=event;
+    const label=[time!=null?clock(time):"",weaponLabel(weapon)||"Unknown weapon",
+      carrier?"Victim carried the flag":"",conced?"Attacker concussed":""].filter(Boolean).join(" · ");
+    const tone=carrier?(teamKill?"team-carrier":"enemy-carrier"):"";
+    const icon=/^weapon-\d+$/.test(weapon)&&weaponLabel(weapon)!==weapon?weaponIcon(weapon):esc(weaponLabel(weapon)||"?");
+    return `<span class="kill-event ${tone}" role="img" aria-label="${attr(label)}" title="${attr(label)}">${icon}</span>`;
+  }
+
+  function concMatchups(rows) {
+    return rows.filter(row=>!row.team_kill).map(row=>{
+      const events=(row.events||[]).filter(event=>event.conced);
+      const weapons=Object.create(null);
+      for(const event of events)weapons[event.weapon]=(weapons[event.weapon]||0)+1;
+      return {...row,events,weapons,kills:events.length};
+    }).filter(row=>row.kills).sort((a,b)=>b.kills-a.kills);
+  }
+
   function matchupList(title,events,teamKill,expected,nameKey) {
     const rows=events.filter(v=>Boolean(v.team_kill)===teamKill);
     const total=sum(rows,"kills")||0;
     const lines=rows.map(v=>{
       const weapons=Object.entries(v.weapons||{}).sort((a,b)=>b[1]-a[1])
         .map(([key,count])=>`${esc(weaponLabel(key)||"Unknown weapon")} ×${format(count)}`).join(" · ");
-      return `<div class="analytics-detail-line"><div>${esc(v[nameKey]||"Unknown player")}${weapons?`<small class="matchup-weapons">${weapons}</small>`:""}</div><b>${format(v.kills)}</b></div>`;
+      const icons=(v.events||[]).map(event=>killIcon(event,teamKill)).join("");
+      const carriers=(v.events||[]).filter(event=>event.carrier).length;
+      const flag=carriers?`<span class="${teamKill?"team-carrier":"enemy-carrier"}"> ⚑ ${carriers}</span>`:"";
+      return `<div class="analytics-detail-line"><div>${esc(v[nameKey]||"Unknown player")}${flag}
+        ${icons?`<div class="kill-events">${icons}</div>`:""}
+        ${weapons?`<small class="matchup-weapons">${weapons}</small>`:""}</div><b>${format(v.kills)}</b></div>`;
     }).join("");
     const note=expected!=null&&expected!==total
       ?empty(`Kill log: ${total} · Scoreboard: ${expected}`)
@@ -197,6 +220,8 @@ function createDashboard({
 
   function roundDetails(p) {
     const r=p.rounds.length===1?p.rounds[0]:null;
+    const concKills=concMatchups(p.victims);
+    const concDeaths=concMatchups(p.attackers);
     const extra=r?[
       ["Deaths (enemy / team / suicide)",[r.deaths_by_enemy,r.deaths_by_team,r.suicides].map(v=>format(num(v))).join(" / ")],
       ["Damage taken (enemy / team / self)",[r.damage_taken_enemy,r.damage_taken_team,r.self_damage].map(v=>format(num(v))).join(" / ")],
@@ -208,10 +233,14 @@ function createDashboard({
       <div class="analytics-detail-grid">
         ${damageMatchups(p,r,false)}
         ${damageMatchups(p,r,true)}
+        <div class="kill-legend">One icon per kill · <span class="enemy-carrier">⚑ Flag carrier killed by enemy</span> · <span class="team-carrier">⚑ Flag carrier killed by teammate</span></div>
         ${matchupList("Enemies killed",p.victims,false,p.metrics.kills,"victim_name")}
         ${matchupList("Killed by enemies",p.attackers,false,num(r?.deaths_by_enemy),"attacker_name")}
         ${matchupList("Teammates killed",p.victims,true,p.metrics.team_kills,"victim_name")}
         ${matchupList("Killed by teammates",p.attackers,true,num(r?.deaths_by_team),"attacker_name")}
+        ${concKills.length||concDeaths.length||p.metrics.ck?`
+          ${matchupList("Enemy kills while concussed",concKills,false,p.metrics.ck,"victim_name")}
+          ${matchupList("Killed by concussed enemies",concDeaths,false,concDeaths.length?null:0,"attacker_name")}`:""}
         <section><h3>Weapon kills</h3>${roundWeaponBars(p)}</section>
         ${extra.length?`<section><h3>Additional stats</h3>${extra.map(([label,value])=>
           `<div class="analytics-detail-line"><span>${label}</span><b>${value}</b></div>`).join("")}</section>`:""}

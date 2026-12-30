@@ -198,7 +198,8 @@ function createMatchesRouter({
                    MAX(attacker_name) AS display_name, MAX(victim_name) AS victim_name,
                    MAX(victim_key) AS victim_key, MAX(victim_steam_id) AS victim_steam_id,
                    COALESCE(NULLIF(victim_steam_id,''),NULLIF(victim_key,''),victim_name) AS target,
-                   COALESCE(is_team_kill,0) AS team_kill, weapon, COUNT(*) AS hits
+                   COALESCE(is_team_kill,0) AS team_kill, weapon, COUNT(*) AS hits,
+                   json_group_array(json_array(event_time_seconds,id,is_flag_carrier_kill,is_conced)) AS events
             FROM match_kill_events
             WHERE match_id=? AND round_num>0 AND (is_enemy_kill=1 OR is_team_kill=1)
               AND (victim_key IS NULL OR victim_key='' OR victim_key<>attacker_key)
@@ -208,11 +209,16 @@ function createMatchesRouter({
           SELECT round_num,player_key,steam_id,MAX(display_name) AS display_name,
                  MAX(victim_key) AS victim_key,MAX(victim_steam_id) AS victim_steam_id,
                  MAX(victim_name) AS victim_name,team_kill,SUM(hits) AS kills,
-                 json_group_object(weapon,hits) AS weapons
+                 json_group_object(weapon,hits) AS weapons,json_group_object(weapon,json(events)) AS events
           FROM pairs
           GROUP BY round_num,player_key,steam_id,team_kill,target
           ORDER BY kills DESC,victim_name
-        `).all(matchId).map(row=>({...row,weapons:JSON.parse(row.weapons)}));
+        `).all(matchId).map(row=>{
+          const events=Object.entries(JSON.parse(row.events)).flatMap(([weapon,list])=>
+            list.map(([time,id,carrier,conced])=>({weapon,time,id,carrier:!!carrier,conced:!!conced}))
+          ).sort((a,b)=>(a.time??Infinity)-(b.time??Infinity)||a.id-b.id);
+          return {...row,weapons:JSON.parse(row.weapons),events:events.map(({id,...event})=>event)};
+        });
       }catch(error){
         if(!String(error.message).includes("no such table"))logRouteError("[match kill victims]",error);
       }
