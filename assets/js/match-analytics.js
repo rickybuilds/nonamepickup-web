@@ -75,6 +75,7 @@ function createDashboard({
           classes:rowsForPlayer(match.class_stats||[],player,stats).slice().sort((a,b)=>Number(b.seconds)-Number(a.seconds)),
           weapons:rowsForPlayer(match.weapon_stats||[],player,stats).slice().sort((a,b)=>Number(b.kills)-Number(a.kills)),
           roundWeapons:rowsForPlayer(match.round_weapon_stats||[],player,stats),
+          victims:rowsForPlayer(match.kill_victims||[],player,stats),
           buildings:(match.building_stats||[]).filter(r=>roundRowMatchesPlayer(r,player,stats))};
       });
       const totals=Object.fromEntries(fields.map(([key])=>[key,sum(players.map(p=>p.metrics),key)]));
@@ -101,7 +102,8 @@ function createDashboard({
         const weapons=p.roundWeapons.filter(w=>Number(w.round_num)===selectedRound).slice().sort((a,b)=>Number(b.kills)-Number(a.kills));
         // Only show shares when event counts reconcile with authoritative round kills.
         const weaponComplete=metrics.kills!==null&&(metrics.kills===0?weapons.length===0:weapons.length>0&&sum(weapons,"kills")===metrics.kills&&weapons.every(w=>typeof w.weapon==="string"&&w.weapon.trim()));
-        return {...p,metrics,rounds:rows,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
+        const victims=p.victims.filter(v=>Number(v.round_num)===selectedRound);
+        return {...p,metrics,rounds:rows,victims,classes:[],weapons:weaponComplete?weapons:[],weaponComplete,buildings:p.buildings.filter(r=>Number(r.round_num)===selectedRound),stats:{...p.stats,main_class:row.role},roundOnly:true};
       });
       const totals=Object.fromEntries([...fields.map(([key])=>key),"damage_taken"].map(key=>[key,sum(players.map(p=>p.metrics),key)]));
       totals.kd=divide(totals.kills,totals.deaths);
@@ -143,6 +145,18 @@ function createDashboard({
       </div>`).join("");
   }
 
+  function victimList(p,teamKill) {
+    const rows=p.victims.filter(v=>Boolean(v.team_kill)===teamKill);
+    const expected=p.metrics[teamKill?"team_kills":"kills"];
+    const total=sum(rows,"kills")||0;
+    const title=teamKill?"Teammates killed":"Enemies killed";
+    const lines=rows.map(v=>`<div class="analytics-detail-line"><span>${esc(v.victim_name||"Unknown player")}</span><b>${format(v.kills)}</b></div>`).join("");
+    const note=expected!=null&&expected!==total
+      ?empty(`Kill log: ${total} · Scoreboard: ${expected}`)
+      :!rows.length?empty(expected===0?"None":"Kill log unavailable"):"";
+    return `<section><h3>${title}</h3>${lines}${note}</section>`;
+  }
+
   function roundDetails(p) {
     const r=p.rounds.length===1?p.rounds[0]:null;
     const extra=r?[
@@ -154,6 +168,8 @@ function createDashboard({
     ]:[];
     return `<div class="analytics-player-detail">
       <div class="analytics-detail-grid">
+        ${victimList(p,false)}
+        ${victimList(p,true)}
         <section><h3>Weapon kills</h3>${roundWeaponBars(p)}</section>
         ${extra.length?`<section><h3>Additional stats</h3>${extra.map(([label,value])=>
           `<div class="analytics-detail-line"><span>${label}</span><b>${value}</b></div>`).join("")}</section>`:""}
@@ -383,7 +399,7 @@ function createDashboard({
       function row(p,roundLabel) {
         const name=p.player.name||p.player.display_name||"Player";
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
-        return `<tr class="round-player"><th scope="row" data-value="${attr(name)}"><button type="button" data-round-detail aria-expanded="false" aria-label="${roundLabel} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
+        return `<tr class="round-player"><th scope="row" data-value="${attr(name)}"><button type="button" data-round-detail data-player-id="${attr(p.player.id||"")}" aria-expanded="false" aria-label="${roundLabel} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
           <td data-value="${attr(p.stats.main_class||"")}">${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>
           ${renderRatings?`<td data-nn-row="${p.rounds.length===1?match.round_player_stats.indexOf(p.rounds[0]):-1}">—</td>`:""}${cells(p.metrics)}</tr>
           <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>${roundLabel} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${roundDetails(p)}</td></tr>`;
@@ -572,6 +588,13 @@ function createDashboard({
     const describe=event=>{const point=event.target.closest("[data-capture]");if(point){const detail=point.closest(".analytics-panel").querySelector(".analytics-chart-detail");if(detail)detail.textContent=point.dataset.capture;}};
     root.addEventListener("mouseover",describe,{signal:lifecycle.signal});root.addEventListener("focusin",describe,{signal:lifecycle.signal});
     render();
+    const selectedPlayer=new URLSearchParams(location.search).get("player");
+    if(selectedPlayer){
+      const buttons=Array.from(content.querySelectorAll("[data-round-detail]"))
+        .filter(button=>button.dataset.playerId===selectedPlayer);
+      buttons.forEach(button=>button.click());
+      buttons[0]?.scrollIntoView({block:"center"});
+    }
     function followLocation() {
       if(location.hash==="#map-vision"&&replays.length){
         active="vision";roundFilter=new URLSearchParams(location.search).get("round")||"1";

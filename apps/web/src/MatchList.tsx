@@ -32,7 +32,7 @@ export function includes(m: Fixture, q: string) {
     .toLowerCase()
     .includes(q.toLowerCase().trim());
 }
-export function MatchList({ rows }: { rows: Fixture[] }) {
+export function MatchList({ rows, openReport = false }: { rows: Fixture[]; openReport?: boolean }) {
   const supporters = useSupporters();
   if (!rows.length) return <p>No matches found.</p>;
   return (
@@ -53,7 +53,7 @@ export function MatchList({ rows }: { rows: Fixture[] }) {
                 aria-label={side === "blueTeam" ? "Blue team" : "Red team"}
               >
                 {m[side].map((p) => (
-                  <a key={p.id} href={profile(p.id)}>
+                  <a key={p.id} href={openReport ? report(m.id) + "&player=" + encodeURIComponent(p.id) : profile(p.id)}>
                     {p.name}
                     {supporters?.has(p.id) && <Gem />}
                   </a>

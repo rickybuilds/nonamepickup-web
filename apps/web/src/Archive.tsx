@@ -228,7 +228,7 @@ export default function Archive() {
             {page > 1 && page > pages ? (
               <button onClick={() => go(1)}>Return to page 1</button>
             ) : (
-              <MatchList
+              <MatchList openReport
                 rows={
                   legacy ? rows.slice((page - 1) * size, page * size) : rows
                 }

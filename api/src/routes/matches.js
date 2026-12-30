@@ -190,6 +190,23 @@ function createMatchesRouter({
       let capTimeline=[];
       let flagPickups=[];
       let roundWeaponStats=[];
+      let killVictims=[];
+      try{
+        killVictims=db.prepare(`
+          SELECT round_num, attacker_key AS player_key, attacker_steam_id AS steam_id,
+                 MAX(attacker_name) AS display_name, MAX(victim_name) AS victim_name,
+                 COALESCE(is_team_kill,0) AS team_kill, COUNT(*) AS kills
+          FROM match_kill_events
+          WHERE match_id=? AND round_num>0 AND (is_enemy_kill=1 OR is_team_kill=1)
+            AND (victim_key IS NULL OR victim_key='' OR victim_key<>attacker_key)
+            AND (NULLIF(victim_steam_id,'') IS NULL OR attacker_steam_id IS NULL OR victim_steam_id<>attacker_steam_id)
+          GROUP BY round_num,attacker_key,attacker_steam_id,COALESCE(is_team_kill,0),
+                   COALESCE(NULLIF(victim_steam_id,''),NULLIF(victim_key,''),victim_name)
+          ORDER BY kills DESC,victim_name
+        `).all(matchId);
+      }catch(error){
+        if(!String(error.message).includes("no such table"))logRouteError("[match kill victims]",error);
+      }
       let roundDamageBuckets=[];
       let roundKillBuckets=[];
 
@@ -447,6 +464,7 @@ function createMatchesRouter({
           weapon:w.weapon,
           kills:Number(w.kills||0)
         })),
+        kill_victims:killVictims,
         round_weapon_stats:roundWeaponStats.map(w=>({
           round_num:Number(w.round_num),
           player_key:w.player_key,
