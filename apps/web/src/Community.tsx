@@ -95,11 +95,11 @@ export function Activity() {
 function Maps() {
   const { data, isError, refetch } = useFeed("mapaverages");
   const [all, show] = useState(false);
-  const [period, setPeriod] = useState<"30d" | "all">("30d");
+  const [period, setPeriod] = useState<"7d" | "30d" | "all">("30d");
   const maps = (data ?? [])
-    .map(({ map, games, games30d }) => ({
-      map,
-      games: period === "30d" ? games30d : games,
+    .map((row) => ({
+      map: row.map,
+      games: period === "all" ? row.games : row[`games${period}`],
     }))
     .filter((row) => row.map && row.games > 0)
     .sort((a, b) => b.games - a.games || a.map.localeCompare(b.map));
@@ -108,13 +108,13 @@ function Maps() {
       <div className={h.heading} style={{ flexWrap: "wrap" }}>
         <h2>Most played maps</h2>
         <div className={s.switches} role="group" aria-label="Map ranking period">
-          {(["30d", "all"] as const).map((key) => (
+          {(["7d", "30d", "all"] as const).map((key) => (
             <button
               key={key}
               aria-pressed={period === key}
               onClick={() => setPeriod(key)}
             >
-              {key === "30d" ? "Prev 30 Days" : "Alltime"}
+              {key === "all" ? "Alltime" : key === "7d" ? "Prev 7 Days" : "Prev 30 Days"}
             </button>
           ))}
         </div>
