@@ -1,8 +1,9 @@
 # NN round stars v1
 
 NN estimates a player's contribution in one round on a 0–10 scale. The match
-page uses local stats directly. Profile history and Analytics use the same
-formula in the map worker. Later matches cannot change an earlier score.
+page uses local stats directly. Profile history reads up to ten matches per
+request. Analytics uses the same formula in the map worker. Later matches
+cannot change an earlier score.
 Correcting the underlying stats or changing the formula can change it.
 Historical rank, percentile, match MVP and Elo use separate calculations.
 

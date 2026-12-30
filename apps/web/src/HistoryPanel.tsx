@@ -12,15 +12,13 @@ type Rating = {
   rating: string;
 };
 
-// The server scores one cold map at a time. Share each map request across
-// visible rows and queue different maps instead of racing the worker.
+// Visible rows share one request per block of ten matches.
 let pending = Promise.resolve();
-function loadRatings(map: string, player: string, signal: AbortSignal) {
+function loadRatings(matches: string, player: string, signal: AbortSignal) {
   const request = pending.then(async (): Promise<Rating[]> => {
     signal.throwIfAborted();
-    const response = await fetch("/api/analytics/rounds?" + new URLSearchParams({ map, player }),
+    const response = await fetch("/api/analytics/history-stars?" + new URLSearchParams({ matches, player }),
       { signal, credentials: "omit" });
-    if (response.status === 400) return [];
     checkRatingsResponse(response);
     const rows = await response.json();
     if (!Array.isArray(rows) || rows.some(r => !r.match)) throw Error("Invalid ratings");
@@ -30,7 +28,7 @@ function loadRatings(map: string, player: string, signal: AbortSignal) {
   return request;
 }
 
-function HistoryRatings({ game, player }: { game: Game; player: string }) {
+function HistoryRatings({ game, player, matches }: { game: Game; player: string; matches: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -40,8 +38,8 @@ function HistoryRatings({ game, player }: { game: Game; player: string }) {
     return () => observer.disconnect();
   }, []);
   const { data, isError } = useQuery({
-    queryKey: ["history-ratings", game.map_name, player],
-    queryFn: ({ signal }) => loadRatings(game.map_name, player, signal),
+    queryKey: ["history-ratings", matches, player],
+    queryFn: ({ signal }) => loadRatings(matches, player, signal),
     enabled: visible,
     staleTime: 300000,
     ...ratingsRetry,
@@ -324,7 +322,7 @@ export function HistoryPanel({
         <small>{filtered.length.toLocaleString()} results{data.length >= 5000 && " · latest 5,000 only"}</small>
         </>
       )}
-      {filtered.slice(0, tab === 0 ? 5 : limit).map((m) => (
+      {filtered.slice(0, tab === 0 ? 5 : limit).map((m, index) => (
         <a
           className={tab === 1 ? s.row + " " + s.historyRow : s.row}
           href={"match.html?id=" + encodeURIComponent(m.id)}
@@ -342,7 +340,8 @@ export function HistoryPanel({
             <span className={s.blue}>{m.score_blue ?? "—"}</span> :{" "}
             <span className={s.red}>{m.score_red ?? "—"}</span>
           </span>
-          {tab === 1 && <HistoryRatings game={m} player={id} />}
+          {tab === 1 && <HistoryRatings game={m} player={id}
+            matches={filtered.slice(index - index % 10, index - index % 10 + 10).map(g => g.id).join(",")} />}
           <strong>
             {!hidden && m.after != null ? signed(m.delta) + " Elo" : ""}
           </strong>

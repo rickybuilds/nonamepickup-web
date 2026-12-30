@@ -19,7 +19,7 @@ function audience(db) {
   ).raw().all()]);
 }
 
-function startRoundCache(db, published) {
+function openRoundStore(db) {
   const stat = fs.statSync(db.name);
   const dir = process.env.REPORT_CACHE_DIR || path.resolve(__dirname, "../../.cache/reports");
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -30,6 +30,13 @@ function startRoundCache(db, published) {
   store.pragma("journal_mode = WAL");
   store.exec(`CREATE TABLE IF NOT EXISTS maps(map TEXT PRIMARY KEY, audience TEXT, revision TEXT, body TEXT);
     CREATE TABLE IF NOT EXISTS profiles(map TEXT, player TEXT, body TEXT, PRIMARY KEY(map,player))`);
+  return store;
+}
+
+function startRoundCache(db, published) {
+  const store = openRoundStore(db);
+  const file = store.name;
+  const requested = new Set();
   const full = store.prepare("SELECT body FROM maps WHERE map=? AND audience=?").pluck();
   const profile = store.prepare(`SELECT coalesce(p.body,'[]') FROM maps m LEFT JOIN profiles p
     ON p.map=m.map AND p.player=? WHERE m.map=? AND m.audience=?`).pluck();
@@ -45,7 +52,8 @@ function startRoundCache(db, published) {
     if (!release) return schedule(5000);
     try {
       worker = new Worker(require.resolve("../workers/cacheRounds"), {
-        workerData: { path: db.name, file }, resourceLimits: { maxOldGenerationSizeMb: 256 }
+        workerData: { path: db.name, file, requested: [...requested] },
+        resourceLimits: { maxOldGenerationSizeMb: 256 }
       });
     } catch (error) {
       release();
@@ -57,7 +65,10 @@ function startRoundCache(db, published) {
     const timeout = setTimeout(() => worker.terminate(), 60000);
     worker.on("message", message => {
       if (message === "done") done = true;
-      else count++;
+      else {
+        requested.delete(message.map);
+        count++;
+      }
     });
     worker.once("error", error => console.warn("[round-cache]", error.message));
     worker.once("exit", () => {
@@ -78,11 +89,16 @@ function startRoundCache(db, published) {
   return {
     read(map, player) {
       const key = audience(db);
-      return player === undefined ? full.get(map, key) : profile.get(String(player), map, key);
+      const body = player === undefined ? full.get(map, key) : profile.get(String(player), map, key);
+      if (body === undefined && !requested.has(map) && requested.size < 16) {
+        requested.add(map);
+        schedule(1000);
+      }
+      return body;
     },
     refresh() { schedule(1000); },
     close() { closed = true; clearTimeout(timer); worker?.terminate(); store.close(); }
   };
 }
 
-module.exports = { startRoundCache, audience, digest };
+module.exports = { startRoundCache, openRoundStore, audience, digest };

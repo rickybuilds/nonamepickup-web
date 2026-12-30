@@ -10,7 +10,8 @@ async function prepare() {
   const release = background.acquire();
   if (!release) return console.log("[prepare] live pickup or background worker busy; skipping prewarm");
   try {
-    for (const script of ["./prepareV3", "./preparePages"]) {
+    const ratings = "../src/workers/cacheRounds";
+    for (const script of [ratings, "./prepareV3", "./preparePages"]) {
       if (background.live()) return;
       const child = spawn(process.execPath, [require.resolve(script)], {
         detached: process.platform === "linux", stdio: "inherit",
@@ -19,6 +20,10 @@ async function prepare() {
       background.watch(child, true);
       const [code, signal] = await require("node:events").once(child, "close");
       if (signal === "SIGTERM" && background.live()) return;
+      if (script === ratings && code !== 0) {
+        console.warn("[prepare] round cache unavailable; API will retry");
+        continue;
+      }
       if (code !== 0) throw new Error(script + " failed: " + (signal || code));
     }
   } finally { release(); }

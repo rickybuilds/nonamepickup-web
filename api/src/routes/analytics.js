@@ -11,6 +11,21 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
     args: req => [positiveInt(req.query.limit, 5, 1, 10)]
   });
   const cache = new Map();
+  router.get("/analytics/history-stars", (req, res) => {
+    const { player, matches } = req.query;
+    const ids = typeof matches === "string" ? matches.split(",") : [];
+    if (typeof player !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(player) ||
+        !ids.length || ids.length > 10 || ids.some(id => !/^[a-zA-Z0-9_-]{1,64}$/.test(id))) {
+      return sendError(res, 400, "invalid_history");
+    }
+    try {
+      res.set("Cache-Control", "private, no-store");
+      res.json(require("../lib/roundStars").historyStars(db, player, ids));
+    } catch (error) {
+      logRouteError("[/api/analytics/history-stars]", error);
+      sendError(res, 500, "history_unavailable");
+    }
+  });
   let catalog;
   let active, generation = 0;
   router.get("/analytics/rounds", compression({ level: 1 }), async (req, res) => {

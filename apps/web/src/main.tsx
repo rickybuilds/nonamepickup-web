@@ -73,10 +73,8 @@ function refreshPickup(reportsOnly: boolean) {
 window.addEventListener("noname:pickup", () => refreshPickup(false));
 window.addEventListener("noname:reports", () => refreshPickup(true));
 window.addEventListener("noname:ratings", () => {
-  for (const key of ["round-comparison", "history-ratings"]) {
-    const filters = { queryKey: [key] };
-    void client.cancelQueries(filters).then(() => client.invalidateQueries(filters));
-  }
+  const filters = { queryKey: ["round-comparison"] };
+  void client.cancelQueries(filters).then(() => client.invalidateQueries(filters));
 });
 
 function Navigation() {

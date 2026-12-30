@@ -47,4 +47,48 @@ function matchStars(db, matchId, rounds, players) {
   return stars;
 }
 
-module.exports = { roundStars, matchStars };
+// Bound every stats lookup to the requested matches. A history page must
+// never need to build a map leaderboard or acquire the background lock.
+function historyStars(db, player, matches) {
+  const rows = db.prepare(`WITH linked AS (
+      SELECT steam_id,max(discord_id) AS id FROM player_steam_ids
+      WHERE steam_id IS NOT NULL AND steam_id<>'' GROUP BY steam_id
+    ), appearances AS (
+      SELECT r.*,rr.duration_seconds,
+        CASE r.team_name WHEN rr.offense_team THEN 'Offense'
+          WHEN rr.defense_team THEN 'Defense' END AS side
+      FROM match_player_round_stats r
+      JOIN matches m USING(match_id)
+      JOIN match_rounds rr USING(match_id,round_num)
+      LEFT JOIN linked pk ON pk.steam_id=r.player_key
+      LEFT JOIN linked sid ON sid.steam_id=r.steam_id
+      WHERE r.match_id IN (SELECT value FROM json_each(?)) AND m.status='completed'
+        AND rr.offense_team<>rr.defense_team AND rr.duration_seconds>0
+        AND CAST(coalesce(pk.id,sid.id) AS TEXT)=?
+    )
+    SELECT a.*,lower(trim(c.class_name)) AS class,sum(c.seconds) AS played
+    FROM appearances a JOIN match_player_classes c USING(match_id,round_num,player_key)
+    WHERE a.side IS NOT NULL AND c.seconds>0
+      AND lower(trim(c.class_name)) NOT IN ('','unknown','spectator','unassigned')
+    GROUP BY a.match_id,a.round_num,a.player_key,lower(trim(c.class_name))
+    ORDER BY a.round_num,played DESC,class`).all(JSON.stringify(matches), player);
+  const carriers = db.prepare(`SELECT count(*) FROM main.match_kill_events
+    WHERE match_id=? AND round_num=? AND attacker_key=?
+      AND is_enemy_kill=1 AND is_flag_carrier_kill=1`).pluck();
+  const groups = new Map();
+  for (const row of rows) {
+    const key = JSON.stringify([row.match_id, row.round_num, row.player_key]);
+    if (!groups.has(key)) groups.set(key, row);
+    else groups.get(key).played += row.played;
+  }
+  const result = [];
+  for (const row of groups.values()) {
+    if (row.played < row.duration_seconds * 0.7 || row.played > row.duration_seconds + 2) continue;
+    const stops = row.side === "Defense" ? carriers.get(row.match_id, row.round_num, row.player_key) : 0;
+    result.push({ match: String(row.match_id), round: row.round_num, side: row.side,
+      class: row.class, rating: roundStars(row, row.side, row.class, stops) });
+  }
+  return result;
+}
+
+module.exports = { roundStars, matchStars, historyStars };
