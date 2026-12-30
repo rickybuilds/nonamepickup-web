@@ -249,22 +249,5 @@ export default function Dashboard({ game }: { game: Game & { id: string; map_nam
     );
     return () => root.mapVisionCleanup?.();
   }, [game]);
-  return (
-    <>
-      <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
-        <defs>
-          <filter id="round-weapon-sharpen" colorInterpolationFilters="sRGB">
-            {/* Mild edge enhancement after scaling. Preserve transparent edges. */}
-            <feConvolveMatrix
-              order="3"
-              kernelMatrix="0 -1 0  -1 14 -1  0 -1 0"
-              divisor="10"
-              preserveAlpha="true"
-            />
-          </filter>
-        </defs>
-      </svg>
-      <div ref={host} id="match-analytics" />
-    </>
-  );
+  return <div ref={host} id="match-analytics" />;
 }

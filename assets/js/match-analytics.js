@@ -51,6 +51,8 @@ function createDashboard({
   }
 
   function model(match) {
+    const rounds=Array.isArray(match.rounds)?match.rounds:[];
+    const roundRows=Array.isArray(match.round_player_stats)?match.round_player_stats:[];
     const damageEvents=(match.damage_pairs||[]).flatMap(row=>[
       {...row,direction:"dealt",otherId:row.victim_id,otherName:row.victim_name},
       {...row,direction:"taken",otherId:row.steam_id,otherName:row.display_name,
@@ -59,10 +61,21 @@ function createDashboard({
     const attackers=(match.kill_victims||[]).map(v=>({
       round_num:v.round_num, player_key:v.victim_key, steam_id:v.victim_steam_id,
       display_name:v.victim_name, attacker_name:v.display_name,
+      otherClasses:roundClasses(v.round_num,v.steam_id,v.player_key,v.display_name),
       team_kill:v.team_kill, kills:v.kills, weapons:v.weapons, events:v.events
     }));
-    const rounds=Array.isArray(match.rounds)?match.rounds:[];
-    const roundRows=Array.isArray(match.round_player_stats)?match.round_player_stats:[];
+    function roundClasses(round,id,key,name) {
+      const rows=roundRows.filter(r=>Number(r.round_num)===Number(round));
+      const ids=[id,key].filter(Boolean);
+      const matches=ids.length?rows.filter(r=>ids.includes(r.steam_id)||ids.includes(r.player_key))
+        :rows.filter(r=>name&&r.display_name===name);
+      return matches.length===1?matches[0].role:null;
+    }
+    for(const event of damageEvents){
+      event.otherClasses=roundClasses(event.round_num,event.otherId,null,event.otherName);
+    }
+    const victims=(match.kill_victims||[]).map(v=>({...v,
+      otherClasses:roundClasses(v.round_num,v.victim_steam_id,v.victim_key,v.victim_name)}));
     const roundIds=[...new Set([...rounds,...roundRows].map(r=>Number(r.round_num)).filter(n=>n>0))].sort((a,b)=>a-b);
     const teams=["blue","red"].map((color,index)=>{
       const roster=(index===0?match.blueTeam:match.redTeam)||[];
@@ -85,7 +98,7 @@ function createDashboard({
           classes:rowsForPlayer(match.class_stats||[],player,stats).slice().sort((a,b)=>Number(b.seconds)-Number(a.seconds)),
           weapons:rowsForPlayer(match.weapon_stats||[],player,stats).slice().sort((a,b)=>Number(b.kills)-Number(a.kills)),
           roundWeapons:rowsForPlayer(match.round_weapon_stats||[],player,stats),
-          victims:rowsForPlayer(match.kill_victims||[],player,stats),
+          victims:rowsForPlayer(victims,player,stats),
           attackers:rowsForPlayer(attackers,player,stats),
           damageEvents:rowsForPlayer(damageEvents,player,stats),
           buildings:(match.building_stats||[]).filter(r=>roundRowMatchesPlayer(r,player,stats))};
@@ -148,8 +161,26 @@ function createDashboard({
     return shares;
   }
 
+  // Native pixel rectangles in the 256px TFC death-message sheet (x, y, width, height).
+  const sprites={
+    1:[150,224,24],2:[84,2,24],3:[84,74,24],4:[84,122,24],
+    5:[112,64,48],6:[112,42,48],7:[0,208,60],8:[0,48,60],9:[0,192,60],
+    10:[0,144,60],11:[48,224,48],12:[96,208,48],13:[0,16,48],14:[112,4,36],
+    15:[208,137,48],16:[84,188,14,18],17:[208,137,48],18:[0,112,60],
+    19:[0,128,60],20:[112,82,26,18],21:[112,22,60,20],22:[84,26,24],
+    23:[84,50,24],24:[84,98,24],25:[0,32,60],26:[208,121,48],
+    27:[0,80,60],28:[0,96,60],29:[84,170,18],34:[0,176,60]
+  };
   function weaponArt(weapon) {
-    return /^weapon-\d+$/.test(weapon)&&weaponLabel(weapon)!==weapon?weaponIcon(weapon):esc(weaponLabel(weapon)||"?");
+    const rect=sprites[/^weapon-(\d+)$/.exec(weapon)?.[1]];
+    if(!rect)return esc(weaponLabel(weapon)||"?");
+    const [x,y,w,h=16]=rect;
+    return `<i aria-hidden="true" class="round-sprite" style="width:${w}px;height:${h}px;background-position:-${x}px -${y}px"></i>`;
+  }
+
+  function matchupName(name,roles) {
+    const classes=[...new Set(String(roles||"").split(",").map(c=>c.trim()).filter(Boolean).map(classLabel))];
+    return esc(name||"Unknown player")+(classes.length?` <small class="matchup-classes">${esc(classes.join(" / "))}</small>`:"");
   }
 
   function roundWeaponBars(p) {
@@ -211,7 +242,7 @@ function createDashboard({
       const flag=teamKill===null
         ?` <span class="${v.team_kill?"team-carrier":"enemy-carrier"}">${carrierFlag} ${v.team_kill?"Teammate":"Enemy"}</span>`
         :carriers?` <span class="${teamKill?"team-carrier":"enemy-carrier"}" title="Flag carrier deaths">${carrierFlag} ${carriers}</span>`:"";
-      return `<div class="analytics-detail-line"><div>${esc(v[nameKey]||"Unknown player")}${flag}
+      return `<div class="analytics-detail-line"><div>${matchupName(v[nameKey],v.otherClasses)}${flag}
         ${icons?`<div class="kill-events">${icons}</div>`:matchupWeapons([v],v.kills)}</div><b>${format(v.kills)}</b></div>`;
     }).join("");
     const note=expected!=null&&expected!==total
@@ -225,7 +256,7 @@ function createDashboard({
     for(const event of p.damageEvents){
       if(Number(event.round_num)!==p.selectedRound||Boolean(event.friendly)!==friendly)continue;
       const key=event.otherId||event.otherName;
-      const row=players.get(key)||{name:event.otherName||"Unknown player",dealt:0,taken:0};
+      const row=players.get(key)||{name:event.otherName,classes:event.otherClasses,dealt:0,taken:0};
       row[event.direction]+=Number(event.damage);
       players.set(key,row);
     }
@@ -238,7 +269,7 @@ function createDashboard({
     if(!rows.length)return `<section><h3>${heading}</h3>${empty(expectedDealt===0&&expectedTaken===0?"None":"Player damage log unavailable")}</section>`;
     return `<section><h3>${heading}</h3>
       <table class="damage-matchups"><thead><tr><th scope="col">Player</th><th scope="col">Dealt</th><th scope="col">Taken</th></tr></thead>
-      <tbody>${rows.map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${format(row.dealt)}</td><td>${format(row.taken)}</td></tr>`).join("")}</tbody>
+      <tbody>${rows.map(row=>`<tr><th scope="row">${matchupName(row.name,row.classes)}</th><td>${format(row.dealt)}</td><td>${format(row.taken)}</td></tr>`).join("")}</tbody>
       <tfoot><tr><th scope="row">Total</th><td>${format(dealt)}</td><td>${format(taken)}</td></tr></tfoot></table>
       ${mismatch?empty(`Recorded events differ from scoreboard (${format(expectedDealt)} dealt, ${format(expectedTaken)} taken).`):""}</section>`;
   }

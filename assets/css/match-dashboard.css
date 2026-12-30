@@ -247,3 +247,16 @@
 @media(max-width:760px){
   .analytics-team-summary dl{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+.round-sprite {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  background: url("../images/tfc_dmsg_transparent.png") no-repeat;
+}
+.round-board .matchup-classes {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #a6bacf;
+}
