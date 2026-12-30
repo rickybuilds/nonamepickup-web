@@ -1,6 +1,7 @@
 "use strict";
 
 const { archiveQuery } = require("../lib/matchArchive");
+const { matchStars } = require("../lib/roundStars");
 const express = require("express");
 const {
   loadNnMvpInputs,
@@ -371,6 +372,9 @@ function createMatchesRouter({
         }
       }
 
+      let stars = new Map();
+      try { stars = matchStars(db, matchId, rounds, roundPlayerStats); }
+      catch (error) { logRouteError("[match round ratings]", error); }
       const nnMvp=calculateMatchNnMvp(db,matchId,{playerStats,roundPlayerStats,flagCarrierKills});
       const eloPerformance=calculateMatchEloPerformance(db,matchId,{playerStats,roundPlayerStats,flagCarrierKills});
       const mvpSource=canonicalMvpSource(match.created_at);
@@ -461,6 +465,7 @@ function createMatchesRouter({
           defense_team:r.defense_team
         })),
         round_player_stats:roundPlayerStats.map(p=>({
+          nn_rating:stars.get(p) ?? null,
           match_id:p.match_id,
           player_key:p.player_key,
           steam_id:p.steam_id,

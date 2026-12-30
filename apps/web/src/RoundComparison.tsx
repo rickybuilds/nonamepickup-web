@@ -213,10 +213,11 @@ export default function RoundComparison() {
       <Picker maps={maps} recent={(recent.data ?? []).filter(m => maps.includes(m.map_name))} />
       <details>
         <summary>How rankings work</summary>
-        <p>Each round ranks against the same map, primary class and side. The percentile shows the share of other rounds beaten, with half credit for ties. Divide by ten for the NN rating.</p>
-        <p>On offense, flag play accounts for 95% of positive Scout weights, 35% for Medic and 45% for Spy. Combat accounts for the rest. Team damage, team kills and suicides carry penalties. Deaths and K/D have no separate weight for these classes.</p>
+        <p>NN rates a single round out of 10. Offense rewards flag work, sentry kills and combat. Defense rewards kills, damage and flag carrier stops, with kill weights adjusted by primary class. Team damage reduces both scores.</p>
+        <p>Historical rank and percentile compare rounds on the same map, primary class and side. Percentile shows the share of other rounds beaten, with half credit for ties. The table follows historical rank, so NN ratings can appear out of order.</p>
+        <p>For historical offense rankings, flag play accounts for 95% of positive Scout weights, 35% for Medic and 45% for Spy. Combat accounts for the rest. Team damage, team kills and suicides carry penalties. Deaths and K/D have no separate weight for these classes.</p>
         <p>For those offensive rounds, time spent on each class determines its share of the weights and historical benchmarks. If a secondary class lacks a qualifying group, its benchmark comes from the primary class. Other classes use NN v2 weights. Defense and match MVP scoring are unchanged.</p>
-        <p>At least four active rounds are required. Recorded class time must cover at least 70% of the round. Each round counts once under the most-played class. Exact ties go to the first class alphabetically. Stats include class switches. Team assignments determine offense and defense.</p>
+        <p>Historical comparisons require at least four active rounds. NN can score one qualifying round. Recorded class time must cover at least 70% of the round. Each round counts once under the most-played class. Exact ties go to the first class alphabetically. Stats include class switches. Team assignments determine offense and defense.</p>
       </details>
     </>
   );

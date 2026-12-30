@@ -49,7 +49,7 @@ function privacy(db) { return digest(hiddenPlayers(db)); }
 function writer(db) {
   const dir = directory(db.name);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const index = { created: Date.now(), revision: revision(db), privacy: privacy(db), files: {} };
+  const index = { roundStars: 1, created: Date.now(), revision: revision(db), privacy: privacy(db), files: {} };
   let bytes = 0;
   function publish(file, data) {
     const temp = file + "." + process.pid + ".tmp";
@@ -144,18 +144,10 @@ function startV3Reads(db) {
     if (req.method !== "GET" || !index) return next();
     const saved = index;
     const url = key(req.url);
-    // Bridge live pickups with prepared ratings, still checking revision and privacy below.
-    const maxAge = url.startsWith("/analytics/rounds?map=") ? 4 * ttl : ttl;
-    if (Date.now() - saved.created >= maxAge) return next();
+    if (Date.now() - saved.created >= ttl || url.startsWith("/analytics/rounds?map=")) return next();
+    if (!saved.roundStars && url.startsWith("/match/")) return next();
     const name = saved.files[url];
     try {
-      if (!name && url.startsWith("/analytics/rounds?map=") && /^\/analytics\/rounds\?map=[^&]+&player=[^&]+$/.test(url)) {
-        // The full profile index for this map was built together with the map.
-        // A player with no qualifying rounds gets the same empty history as the router.
-        if (saved.files[url.split("&")[0]] && saved.revision === latest() && saved.privacy === privacy(db)) {
-          return res.set("X-Page-Snapshot", "prepared").json([]);
-        }
-      }
       if (!name || !/^[0-9a-f]{64}\.gz$/.test(name)) return next();
       if (saved.revision !== latest()) return next();
       let bytes = await fs.promises.readFile(path.join(dir, name));

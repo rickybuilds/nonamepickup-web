@@ -4,6 +4,7 @@ const { parentPort, workerData } = require("node:worker_threads");
 const Database = require("better-sqlite3");
 const { buildNnMvp, NEW_FORMULA_VERSION } = require("../lib/nnMvp");
 const { rankOffense } = require("../lib/offenseRoundRatings");
+const { roundStars } = require("../lib/roundStars");
 
 function compare(db, map) {
   const rows = db.prepare(`
@@ -48,8 +49,18 @@ function compare(db, map) {
   `).all(map, map);
 
   const groups = new Map();
+  const profiles = new Map();
   for (const row of rows) {
     if (!row.side) continue;
+    row.rating = roundStars(row, row.side, row.class, row.flag_carrier_kills);
+    // A player's round can have stars even without enough historical peers to rank.
+    if (row.profile_id) {
+      if (!profiles.has(row.profile_id)) profiles.set(row.profile_id, []);
+      profiles.get(row.profile_id).push({
+        match: String(row.match_id), round: row.round_num, side: row.side,
+        class: row.class, rating: row.rating
+      });
+    }
     const key = row.side + "/" + row.class;
     if (!groups.has(key)) groups.set(key, []);
     const group = groups.get(key);
@@ -62,9 +73,7 @@ function compare(db, map) {
   }
 
   const result = [];
-  const profiles = new Map();
   const identities = new Map();
-  const profileIds = new Map();
   for (const group of groups.values()) {
     const scores = buildNnMvp({ playerStats: group, roundPlayerStats: group,
       flagCarrierKills: group, formulaVersion: NEW_FORMULA_VERSION });
@@ -77,8 +86,7 @@ function compare(db, map) {
       const round = { id: identities.get(row.identity), name: row.player_name || "Unknown",
         classTimes: split.length > 1 ? split : undefined,
         match: String(row.match_id), round: row.round_num, date: row.created_at,
-        rank: player.rank, nn: player.final_score, ...player.raw };
-      if (row.profile_id) profileIds.set(round, row.profile_id);
+        rank: player.rank, nn: player.final_score, rating: row.rating, ...player.raw };
       return round;
     });
     result.push({ side: group[0].side, class: group[0].class, rounds });
@@ -92,23 +100,11 @@ function compare(db, map) {
     for (let i = 0; i < rounds.length;) {
       let end = i + 1;
       while (end < rounds.length && rounds[end].nn === rounds[i].nn) end++;
-      const rating = 10 * (rounds.length - end + (end - i - 1) / 2) / (rounds.length - 1);
+      const percentile = 100 * (rounds.length - end + (end - i - 1) / 2) / (rounds.length - 1);
       for (let j = i; j < end; j++) {
-        rounds[j].rating = rating.toFixed(1);
-        rounds[j].percentile = Number((rating * 10).toFixed(2));
+        rounds[j].percentile = Number(percentile.toFixed(2));
       }
       i = end;
-    }
-    // Only use linked accounts for profile rows. The public leaderboard
-    // keeps its existing map-local identifiers.
-    for (const r of rounds) {
-      const profileId = profileIds.get(r);
-      if (!profileId) continue;
-      if (!profiles.has(profileId)) profiles.set(profileId, []);
-      profiles.get(profileId).push({
-        match: r.match, round: r.round, side: group.side, class: group.class,
-        rating: r.rating, rank: r.rank, total: rounds.length
-      });
     }
   }
   for (const [id, records] of profiles) profiles.set(id, JSON.stringify(records));

@@ -24,7 +24,7 @@ function startRoundCache(db, published) {
   const dir = process.env.REPORT_CACHE_DIR || path.resolve(__dirname, "../../.cache/reports");
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   // Bump the format when the scoring formula or public payload changes.
-  const id = digest([path.resolve(db.name), stat.dev, stat.ino, stat.birthtimeMs, 1]);
+  const id = digest([path.resolve(db.name), stat.dev, stat.ino, stat.birthtimeMs, 2]);
   const file = path.join(dir, "rounds-" + id + ".sqlite");
   const store = new Database(file, { timeout: 100 });
   store.pragma("journal_mode = WAL");

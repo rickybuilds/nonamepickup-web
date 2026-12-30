@@ -9,7 +9,7 @@ import s from "./players.module.css";
 
 type Rating = {
   match: string; round: number; side: "Offense" | "Defense"; class: string;
-  rating: string; rank: number; total: number;
+  rating: string;
 };
 
 // The server scores one cold map at a time. Share each map request across
@@ -52,7 +52,7 @@ function HistoryRatings({ game, player }: { game: Game; player: string }) {
       {(["Offense", "Defense"] as const).map(side => {
         const ratings = data?.filter(r => r.match === game.id && r.side === side);
         const info = ratings?.map(r =>
-          "R" + r.round + " · " + r.class + " · #" + r.rank + " of " + r.total).join("\n");
+          "R" + r.round + " · " + r.class + " · NN " + r.rating + " / 10").join("\n");
         return (
           <span key={side} title={info || (isError ? "Ratings unavailable" : data ? "No qualifying round" : "Loading")}>
             <small>NN {side}</small>

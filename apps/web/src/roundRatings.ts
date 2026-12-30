@@ -68,6 +68,7 @@ export function useRounds<T>(url: string) {
 type Common = Pick<Round, "kills" | "enemy_damage" | "team_damage" | "team_kills" |
   "flag_captures" | "flag_touches" | "initial_touches" | "conced_kills" | "sentry_kills" | "suicides">;
 export type ScoreRow = Common & {
+  nn_rating?: string | null;
   round_num: number;
   deaths_by_enemy: number;
   deaths_by_team: number;
@@ -79,29 +80,23 @@ export function roundKey(r: Round | ScoreRow) {
     r.conced_kills, r.sentry_kills, r.suicides].join("-");
 }
 
-export function fillRatings(root: HTMLElement, map: string, match: string,
-  rows: ScoreRow[], groups: Group[] | undefined, failed: boolean) {
-  const scores = groups?.flatMap(g => g.rounds.filter(r => r.match === match).map(r => ({ r, g })));
+export function fillRatings(root: HTMLElement, map: string, match: string, rows: ScoreRow[]) {
   root.querySelectorAll<HTMLElement>("[data-nn-row]").forEach(cell => {
     const row = rows[Number(cell.dataset.nnRow)];
-    const key = row && roundKey(row);
-    const hits = scores?.filter(({ r }) => roundKey(r) === key);
-    if (!hits || hits.length !== 1 || rows.filter(item => roundKey(item) === key).length !== 1) {
+    if (row?.nn_rating == null) {
       delete cell.dataset.value;
-      cell.textContent = !scores && !failed ? "…" : "—";
-      cell.title = !scores ? (failed ? "NN ratings unavailable" : "Loading NN rating") : "No unique qualifying round";
+      cell.textContent = "—";
+      cell.title = "No qualifying round";
       return;
     }
     cell.removeAttribute("title");
-    const { r, g } = hits[0];
+    const key = roundKey(row);
     const link = document.createElement("a");
     link.href = "analytics.html?" + new URLSearchParams({ map, match, pick: key }) + "#rounds";
     link.className = "nn-round-meter";
-    link.title = r.name + " · " + g.class + " · " + g.side + " · #" + r.rank + " of " +
-      g.rounds.length + " · Percentile " + r.percentile +
-      (r.classTimes ? "\n" + classSplit(r) : "");
-    link.setAttribute("aria-label", "Compare round " + r.round + ", NN " + r.rating + " out of 10. " + link.title);
-    const value = Number(r.rating);
+    link.title = "NN " + row.nn_rating + " / 10 for this round · View historical comparisons";
+    link.setAttribute("aria-label", "Round " + row.round_num + ", " + link.title);
+    const value = Number(row.nn_rating);
     cell.dataset.value = String(value);
     link.dataset.tier = value >= 9.9 ? "gold" : value >= 9 ? "bright" : "normal";
     const meter = document.createElement("span");
@@ -111,7 +106,7 @@ export function fillRatings(root: HTMLElement, map: string, match: string,
       part.style.setProperty("--fill", Math.max(0, Math.min(100, (value - 2 * i) * 50)) + "%");
       meter.append(part);
     }
-    link.append(meter, r.rating);
+    link.append(meter, row.nn_rating);
     cell.replaceChildren(link);
   });
   root.dispatchEvent(new Event("ratings-updated"));

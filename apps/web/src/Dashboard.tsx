@@ -1,5 +1,5 @@
 import { prepareVision } from "./vision";
-import { fillRatings, useRounds, type Group, type ScoreRow } from "./roundRatings";
+import { fillRatings, type ScoreRow } from "./roundRatings";
 import { useEffect, useRef } from "react";
 import { signed } from "./players";
 import { useSupporters } from "./PlayerUI";
@@ -231,15 +231,6 @@ export function bindings(game: Game, support: () => Set<string> | undefined, ren
 }
 export default function Dashboard({ game }: { game: Game & { id: string; map_name: string; round_player_stats?: ScoreRow[] } }) {
   const host = useRef<Host>(null);
-  const ratings = useRounds<Group>("/api/analytics/rounds?map=" + encodeURIComponent(game.map_name));
-  const refresh = useRef<() => void>(() => {});
-  useEffect(() => {
-    refresh.current = () => {
-      if (host.current) fillRatings(host.current, game.map_name, String(game.id),
-        game.round_player_stats ?? [], ratings.data, ratings.isError);
-    };
-    refresh.current();
-  }, [game, ratings.data, ratings.isError]);
   const supporters = useSupporters();
   const badges = useRef(supporters);
   useEffect(() => {
@@ -253,7 +244,8 @@ export default function Dashboard({ game }: { game: Game & { id: string; map_nam
     window.matchDashboard.mount(
       root,
       game,
-      bindings(game, () => badges.current, () => refresh.current()),
+      bindings(game, () => badges.current, () => fillRatings(root, game.map_name, String(game.id),
+        game.round_player_stats ?? [])),
     );
     return () => root.mapVisionCleanup?.();
   }, [game]);

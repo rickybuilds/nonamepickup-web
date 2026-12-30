@@ -391,7 +391,7 @@ function createDashboard({
       return `<section class="report-round"><h2>${heading}</h2>
         <div class="round-scroll" tabindex="0" role="region" aria-label="${heading} player statistics">
         <table class="round-board"><thead><tr><th>Player</th><th>Class</th>
-          ${renderRatings?'<th title="Historical round rating out of 10 for this map, class and side">NN Rating</th>':""}
+          ${renderRatings?'<th title="Contribution out of 10 using this round’s offense or defense stats">NN Rating</th>':""}
           ${fields.map(([,label,title])=>`<th title="${attr(title)}">${label}</th>`).join("")}</tr></thead>
         ${teams.map(({team,role})=>`<tbody class="${team.color}">
           <tr class="side-heading"><th scope="rowgroup" colspan="${columns}">${role?role+" · ":""}${team.label}${view.role?` · ${team.context}`:""} · Score ${format(team.score)}</th></tr>
