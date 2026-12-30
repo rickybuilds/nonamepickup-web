@@ -200,13 +200,15 @@ function createDashboard({
     }).filter(row=>row.kills).sort((a,b)=>b.kills-a.kills);
   }
 
+  const carrierFlag='<svg class="carrier-flag" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 1h2v14H2zM5 2c3-2 6 2 10 0v8c-4 2-7-2-10 0z"/></svg>';
+
   function matchupList(title,events,teamKill,expected,nameKey) {
     const rows=events.filter(v=>Boolean(v.team_kill)===teamKill);
     const total=sum(rows,"kills")||0;
     const lines=rows.map(v=>{
       const icons=(v.events||[]).map(event=>killIcon(event,teamKill)).join("");
       const carriers=(v.events||[]).filter(event=>event.carrier).length;
-      const flag=carriers?`<span class="${teamKill?"team-carrier":"enemy-carrier"}"> ⚑ ${carriers}</span>`:"";
+      const flag=carriers?` <span class="${teamKill?"team-carrier":"enemy-carrier"}" title="Flag carrier deaths">${carrierFlag} ${carriers}</span>`:"";
       return `<div class="analytics-detail-line"><div>${esc(v[nameKey]||"Unknown player")}${flag}
         ${icons?`<div class="kill-events">${icons}</div>`:matchupWeapons([v],v.kills)}</div><b>${format(v.kills)}</b></div>`;
     }).join("");
@@ -254,7 +256,7 @@ function createDashboard({
       <div class="analytics-detail-grid">
         ${damageMatchups(p,r,false)}
         ${damageMatchups(p,r,true)}
-        <div class="kill-legend">One icon per kill · <span class="enemy-carrier">⚑ Flag carrier killed by enemy</span> · <span class="team-carrier">⚑ Flag carrier killed by teammate</span></div>
+        <div class="kill-legend">One icon per kill · <span class="enemy-carrier">${carrierFlag} Flag carrier killed by enemy</span> · <span class="team-carrier">${carrierFlag} Flag carrier killed by teammate</span></div>
         ${matchupList("Enemies killed",p.victims,false,p.metrics.kills,"victim_name")}
         ${matchupList("Killed by enemies",p.attackers,false,num(r?.deaths_by_enemy),"attacker_name")}
         ${matchupList("Teammates killed",p.victims,true,p.metrics.team_kills,"victim_name")}

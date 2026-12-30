@@ -820,7 +820,8 @@
   min-width: 44px !important;
   height: 34px !important;
   background-size: 44px 44px;
-  filter: brightness(1.4) contrast(1.1);
+  image-rendering: auto;
+  filter: none;
 }
 
 #match-analytics .round-board :is(.weapon-3, .weapon-4, .weapon-24, .weapon-29) {
@@ -831,17 +832,20 @@
   background-position: center 4px;
 }
 
-.enemy-carrier { color: #91f88e; }
-.team-carrier { color: #ff8989; }
-.kill-event.enemy-carrier { background: #17492f; }
-.kill-event.team-carrier { background: #5a222d; }
+.enemy-carrier { color: #91ceb2; }
+.team-carrier { color: #e8a2a8; }
+.kill-event.enemy-carrier { background: #203e38; }
+.kill-event.team-carrier { background: #452c38; }
 
-#match-analytics .enemy-carrier .weapon-icon {
-  filter: brightness(0) saturate(100%) invert(85%) sepia(56%) saturate(710%) hue-rotate(57deg);
+.kill-event:is(.enemy-carrier, .team-carrier) {
+  box-shadow: inset 0 -2px currentColor;
 }
 
-#match-analytics .team-carrier .weapon-icon {
-  filter: brightness(0) saturate(100%) invert(56%) sepia(82%) saturate(1700%) hue-rotate(320deg);
+.carrier-flag {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.14em;
+  fill: currentColor;
 }
 
 .damage-matchups {
