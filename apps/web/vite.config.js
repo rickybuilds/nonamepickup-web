@@ -87,7 +87,6 @@ export default defineConfig({
       allow: [
         ".",
         "../../assets/images",
-        "../../assets/tfc/models",
         "../../assets/js",
         "../../assets/css",
       ],

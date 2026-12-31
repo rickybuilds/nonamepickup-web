@@ -1,10 +1,39 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-// Only these local models belong in the web build, not the replay archive.
-const urls = import.meta.glob("../../../assets/tfc/models/{p_rpg,p_shotgun,p_mini,p_snailgun,sentry3,dispenser,p_glauncher,base,pipebomb,ngrenade,mirv_grenade,emp_grenade,p_nailgun,p_crowbar,p_spanner,w_medkit,p_smallshotgun,p_9mmhandgun,detpack,p_egon,napalm,spy_grenade,p_knife,p_sniper,p_medkit,p_grenade}.glb", {
-  eager: true, query: "?url", import: "default",
-});
+// Explicit imports keep all required GLBs in the frontend release.
+import p_rpg from "./weaponModels/p_rpg.glb?url";
+import p_shotgun from "./weaponModels/p_shotgun.glb?url";
+import p_mini from "./weaponModels/p_mini.glb?url";
+import p_snailgun from "./weaponModels/p_snailgun.glb?url";
+import sentry3 from "./weaponModels/sentry3.glb?url";
+import dispenser from "./weaponModels/dispenser.glb?url";
+import p_glauncher from "./weaponModels/p_glauncher.glb?url";
+import base from "./weaponModels/base.glb?url";
+import pipebomb from "./weaponModels/pipebomb.glb?url";
+import ngrenade from "./weaponModels/ngrenade.glb?url";
+import mirv_grenade from "./weaponModels/mirv_grenade.glb?url";
+import emp_grenade from "./weaponModels/emp_grenade.glb?url";
+import p_nailgun from "./weaponModels/p_nailgun.glb?url";
+import p_crowbar from "./weaponModels/p_crowbar.glb?url";
+import p_spanner from "./weaponModels/p_spanner.glb?url";
+import w_medkit from "./weaponModels/w_medkit.glb?url";
+import p_smallshotgun from "./weaponModels/p_smallshotgun.glb?url";
+import p_9mmhandgun from "./weaponModels/p_9mmhandgun.glb?url";
+import detpack from "./weaponModels/detpack.glb?url";
+import p_egon from "./weaponModels/p_egon.glb?url";
+import napalm from "./weaponModels/napalm.glb?url";
+import spy_grenade from "./weaponModels/spy_grenade.glb?url";
+import p_knife from "./weaponModels/p_knife.glb?url";
+import p_sniper from "./weaponModels/p_sniper.glb?url";
+import p_medkit from "./weaponModels/p_medkit.glb?url";
+import p_grenade from "./weaponModels/p_grenade.glb?url";
+
+const urls = {
+  p_rpg, p_shotgun, p_mini, p_snailgun, sentry3, dispenser, p_glauncher, base,
+  pipebomb, ngrenade, mirv_grenade, emp_grenade, p_nailgun, p_crowbar, p_spanner, w_medkit, p_smallshotgun,
+  p_9mmhandgun, detpack, p_egon, napalm, spy_grenade, p_knife, p_sniper, p_medkit, p_grenade,
+};
 
 // Original held models have different carrying angles. Pose them in display space.
 // Model, roll, yaw, pitch, brightness.
@@ -43,7 +72,7 @@ function release(root) {
 
 async function assemble(number) {
   const loader = new GLTFLoader();
-  const load = name => loader.loadAsync(urls["../../../assets/tfc/models/" + name + ".glb"]);
+  const load = name => loader.loadAsync(urls[name]);
   const [name, roll = 0, yaw = .75, pitch = .23, brightness = 1.05] = poses[number];
   const root = new T.Group();
   try {

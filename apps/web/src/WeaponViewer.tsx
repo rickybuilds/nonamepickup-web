@@ -31,7 +31,11 @@ export function WeaponViewer({ id }: { id: string }) {
       const scene = viewer.current ??= module.createViewer(canvas.current);
       await scene.select(id);
       if (current) setStatus("ready");
-    }).catch(() => { if (current) setStatus("fallback"); });
+    }).catch(error => {
+      if (!current) return;
+      console.warn("Failed to display 3D weapon", id, error);
+      setStatus("fallback");
+    });
     return () => { current = false; };
   }, [id]);
 

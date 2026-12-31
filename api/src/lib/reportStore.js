@@ -7,6 +7,8 @@ const { createHash } = require("node:crypto");
 // Increment whenever report semantics change incompatibly. Never load an old
 // formula's persisted result after an incompatible deployment.
 const VERSION = 2;
+// Earlier analytics snapshots only included a limited weapon list.
+const reportVersion = kind => kind === "analytics" ? 3 : VERSION;
 const PAGE_VERSION = "pages-2-" + VERSION;
 
 function validBodies(kind, bodies) {
@@ -39,7 +41,7 @@ class ReportStore {
       handle = await fs.open(this.file(kind), "r");
       if ((await handle.stat()).size > this.maxBytes) return null;
       const saved = JSON.parse(await handle.readFile("utf8"));
-      if (saved.version !== VERSION || saved.databaseKey !== this.databaseKey ||
+      if (saved.version !== reportVersion(kind) || saved.databaseKey !== this.databaseKey ||
           !Number.isFinite(saved.generatedAt) || saved.generatedAt > this.now() + 60_000 ||
           this.now() - saved.generatedAt > this.maxAgeMs || !validBodies(kind, saved.bodies)) return null;
       return { generatedAt: saved.generatedAt, bodies: saved.bodies, revision: saved.revision };
@@ -48,7 +50,7 @@ class ReportStore {
   }
 
   async save(kind, value) {
-    const body = JSON.stringify({ version: VERSION, databaseKey: this.databaseKey, ...value });
+    const body = JSON.stringify({ version: reportVersion(kind), databaseKey: this.databaseKey, ...value });
     if (Buffer.byteLength(body) > this.maxBytes) throw new Error("Report snapshot too large");
     await fs.mkdir(this.directory, { recursive: true, mode: 0o700 });
     const file = this.file(kind);
