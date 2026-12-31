@@ -16,11 +16,11 @@ const date = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-export function MapImage({ name }: { name: string }) {
+export function MapImage({ name, preview = true }: { name: string; preview?: boolean }) {
   const screenshot = maps["../../../assets/images/maps/" + name + ".webp"];
   const src = screenshot ?? maps["../../../assets/images/maps/NoMap.webp"];
   return src ? (
-    <img loading="lazy" src={src} alt="" data-map-preview={screenshot ? name : undefined} />
+    <img loading="lazy" src={src} alt="" data-map-preview={preview && screenshot ? name : undefined} />
   ) : (
     <span className={s.noImage} />
   );

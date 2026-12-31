@@ -247,7 +247,7 @@ function Overview({ data, map, select }: { data: PlayerData; map: string; select
           {maps.map(row => (
             <button key={row.map} aria-pressed={map === row.map}
               onClick={() => select(map === row.map ? "" : row.map)}>
-              <MapImage name={row.map} />
+              <MapImage name={row.map} preview={false} />
               <b>{row.map}</b>
               <small>
                 {row.games} {row.games === 1 ? "game" : "games"} · {row.wins}W {row.losses}L {row.ties}T
