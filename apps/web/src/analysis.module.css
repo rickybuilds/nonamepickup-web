@@ -806,3 +806,94 @@
   .mvpBoard .rank { grid-template-columns: 16px minmax(0, 1fr) auto; }
   .awardTrack { grid-column: 2 / -1; grid-row: 2; height: 5px; }
 }
+
+.recordCategories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-block: 1px solid var(--line);
+  padding: 6px 0;
+  margin-top: 12px;
+}
+.recordCategories button {
+  padding: 9px 18px;
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+.recordCategories button:hover { background: #243445; }
+.recordCategories button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #0a1019;
+}
+.recordGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.recordBoard {
+  --stat: var(--accent);
+  min-width: 0;
+  background: #101821;
+  border: 1px solid var(--line);
+  padding: 0 14px 5px;
+  container-type: inline-size;
+}
+.recordBoard[data-blue="true"] { --stat: #70bdf5; }
+.recordBoard h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #0a1017;
+  font-size: var(--text-section);
+  margin: 0 -14px;
+  padding: 12px 14px;
+}
+.recordBoard h3 svg { color: var(--accent); flex: none; }
+.recordRow, .recordPlayer > a, .recordPlayer > span:first-child,
+.recordName, .recordMatch {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+.recordRow {
+  border-top: 1px solid var(--line);
+  min-height: 58px;
+  padding: 8px 0;
+  font-size: var(--text-small);
+}
+.recordRow > small { flex: none; width: 2ch; }
+.recordPlayer { flex: 1; min-width: 0; position: relative; }
+.recordName { font-weight: 700; gap: 4px; }
+.recordName > span[role="img"] { align-self: center; margin: 0; flex: none; }
+.recordPlayer:has(.recordTrack) .recordName { padding-bottom: 12px; }
+.recordTrack {
+  position: absolute;
+  bottom: 1px;
+  left: 44px;
+  right: 0;
+  background: #2a3948;
+  pointer-events: none;
+}
+.recordTrack > span { display: block; height: 6px; background: var(--stat); }
+.recordValue { text-align: right; min-width: 5ch; max-width: 36%; }
+.recordRow:has(.recordTrack) .recordValue { flex: 0 0 clamp(86px, 25cqw, 130px); }
+.recordValue strong { font: 700 var(--text-section)/1.1 var(--display); color: var(--stat); }
+.recordValue small { font-size: var(--text-caption); }
+.recordMatch { flex: 0 1 43%; font-size: var(--text-meta); }
+.recordMatch img { width: 16cqw; aspect-ratio: 16/9; object-fit: cover; }
+.recordMatch small { color: var(--accent); }
+@container (max-width: 390px) {
+  .recordRow:has(.recordMatch) { flex-wrap: wrap; }
+  .recordMatch { order: 1; flex-basis: 100%; padding-left: 25px; }
+  .recordMatch small { display: inline; margin-left: 6px; }
+}
+@media (max-width: 1320px) {
+  .recordGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+  .recordGrid { grid-template-columns: minmax(0, 1fr); }
+  .recordCategories button { padding: 8px 12px; }
+}

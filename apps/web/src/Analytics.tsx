@@ -1,6 +1,7 @@
+import { MapImage } from "./Results";
 import { names } from "./weaponNames";
 import { useEffect, useState } from "react";
-import { Crosshair, Gamepad2, Layers, Trophy, Users } from "lucide-react";
+import { Activity, Crosshair, Flag, Gamepad2, Layers, Scale, Skull, Timer, Trophy, Users, Zap } from "lucide-react";
 import { Avatar, Gem, Failure, useSupporters } from "./PlayerUI";
 import { profile, usePlayers, type Identity } from "./players";
 import { Shell, Totals, fmt, label, useReport, views } from "./ReportUI";
@@ -70,14 +71,7 @@ function Leaders({
       {rows.map((r, i) => {
         const outcome = ["wins", "losses", "ties"].includes(metric);
         const award = outcome || metric === "Awards";
-        const value = metric.endsWith("flag_time")
-          ? fmt(Math.floor(r.value / 60)) + "m " + (r.value % 60) + "s"
-          : fmt(r.value) +
-            (["mvp_rate", "mvp_efficiency", "conversion", "win_rate"].includes(
-              metric,
-            )
-              ? "%"
-              : "");
+        const value = recordValue(r, metric);
         return (
           <div className={s.rank} key={i}>
             <span>{i + 1}</span>
@@ -248,6 +242,85 @@ function Overview({ a }: { a: Report }) {
     </div>
   );
 }
+function recordValue(r: Row, metric: string) {
+  if (metric.endsWith("flag_time"))
+    return fmt(Math.floor(r.value / 60)) + "m " + (r.value % 60) + "s";
+  const percent = ["mvp_rate", "mvp_efficiency", "conversion", "win_rate"].includes(metric);
+  return fmt(r.value) + (percent ? "%" : "");
+}
+
+function recordTitle(metric: string, group: string) {
+  if (metric === "kdr") return "K/D ratio";
+  if (metric === "worst_kdr") return "Lowest K/D ratio";
+  if (metric === "mvp_efficiency") return "MVP rate";
+  if (group === "Career") {
+    if (metric === "games") return "Games played";
+    if (metric === "kills") return "Career kills";
+    if (metric === "round_kills") return "Kills in one round";
+    if (metric === "round_damage") return "Damage in one round";
+  }
+  if (group === "Streaks") return metric === "wins" ? "Winning streak" : "Losing streak";
+  if (group === "Per game" && ["kills", "deaths", "damage", "captures"].includes(metric))
+    return label(metric) + " / game";
+  return label(metric);
+}
+
+function RecordBoard({ metric, group, rows, roster }: {
+  metric: string;
+  group: string;
+  rows: Row[];
+  roster: Map<string, Identity>;
+}) {
+  const supporters = useSupporters();
+  const high = Math.max(0, ...rows.map(row => row.value));
+  const blue = ["Per game", "Round", "Match"].includes(group) ||
+    /^(round_)|_per_|kdr|conversion/.test(metric);
+  const Icon = metric === "games" ? Gamepad2 : metric.includes("kdr") ? Scale :
+    metric.includes("damage") ? Zap : metric.includes("time") ? Timer :
+    /caps|captures|touches|conversion/.test(metric) ? Flag :
+    metric === "kills" ? Skull : metric.includes("kills") ? Crosshair :
+    /wins|mvp|win_rate/.test(metric) ? Trophy : Activity;
+  return (
+    <section className={s.recordBoard} data-blue={blue}>
+      <h3><Icon aria-hidden="true" size={20} />{recordTitle(metric, group)}</h3>
+      {!rows.length && <p>No records yet.</p>}
+      {rows.map((r, i) => {
+        const name = r.player || "Unknown";
+        const identity = <>
+          <Avatar person={r.id ? roster.get(String(r.id)) : undefined} name={name} />
+          <span className={s.recordName}>
+            <span>{name}</span>
+            {r.id && supporters?.has(String(r.id)) && <Gem />}
+          </span>
+        </>;
+        return (
+          <div className={s.recordRow} key={i}>
+            <small>{i + 1}</small>
+            <div className={s.recordPlayer}>
+              {r.id ? <a href={profile(r.id)}>{identity}</a> : <span>{identity}</span>}
+              {!r.match_id && <span className={s.recordTrack} aria-hidden="true">
+                <span style={{width: (high ? 100 * r.value / high : 0) + "%"}} />
+              </span>}
+            </div>
+            {r.match_id && (
+              <a className={s.recordMatch} href={"match.html?id=" + encodeURIComponent(r.match_id)}>
+                {r.map && <MapImage name={r.map} />}
+                <span>{r.map}<small>#{r.match_id}{r.round_num != null && " · R" + r.round_num}</small></span>
+              </a>
+            )}
+            <div className={s.recordValue}>
+              <strong>{recordValue(r, metric)}</strong>
+              {!r.match_id && metric !== "games" && r.matches != null && (
+                <small>{metric === "mvp_efficiency" && r.secondary != null && fmt(r.secondary) + " MVPs / "}{fmt(r.matches)} games</small>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Records({ a, per }: { a: Report; per: boolean }) {
   const groups: Record<string, Group> = per
     ? { "Per game": a.per_game }
@@ -261,23 +334,13 @@ function Records({ a, per }: { a: Report; per: boolean }) {
         Chaos: a.chaos,
       };
   const [group, set] = useState(Object.keys(groups)[0]);
+  const players = usePlayers();
+  const roster = new Map<string, Identity>(players.data?.all.map(p => [p.id, p]));
   return (
     <>
       <div className={s.row}>
-        <h2>{per ? "Efficiency leaders" : "Player records"}</h2>
-        {!per && (
-          <select
-            value={group}
-            aria-label="Record category"
-            onChange={(e) => set(e.target.value)}
-          >
-            {Object.keys(groups).map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
-        )}
-      </div>
-      <p>
+        <h2>{per ? <>Efficiency <em>leaders</em></> : <>Player <em>records</em></>}</h2>
+        <small>
         {group === "Streaks"
           ? "Ties preserve a streak."
           : group === "Flags"
@@ -289,20 +352,18 @@ function Records({ a, per }: { a: Report; per: boolean }) {
                   a.qualification.minimum_games +
                   " games."
                 : "Individual highs in a single " + group.toLowerCase() + "."}
-      </p>
-      <div className={s.grid}>
-        {Object.entries(groups[group]).map(([k, rows]) => (
-          <Leaders
-            key={k}
-            title={
-              label(k) +
-              (per && ["kills", "deaths", "damage", "captures"].includes(k)
-                ? " / game"
-                : "")
-            }
-            metric={k}
-            rows={rows}
-          />
+        </small>
+      </div>
+      {!per && (
+        <div className={s.recordCategories} role="group" aria-label="Record category">
+          {Object.keys(groups).map(k => (
+            <button key={k} aria-pressed={group === k} onClick={() => set(k)}>{k}</button>
+          ))}
+        </div>
+      )}
+      <div className={s.recordGrid}>
+        {Object.entries(groups[group]).map(([metric, rows]) => (
+          <RecordBoard key={metric} metric={metric} group={group} rows={rows} roster={roster} />
         ))}
       </div>
     </>
