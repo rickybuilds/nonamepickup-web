@@ -619,3 +619,167 @@
     gap: 6px;
   }
 }
+
+.overview {
+  --monthly: #70b5ed;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.summaryStrip, .overviewPair > section, .careerPanel {
+  border: 1px solid var(--line);
+  background: #0f161e;
+}
+.summaryStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.summaryStrip > div {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.5vw, 24px);
+  padding: 16px clamp(14px, 2vw, 32px);
+  color: var(--soft);
+  font-weight: 600;
+  font-size: var(--text-small);
+}
+.summaryStrip > div + div { border-left: 1px solid var(--line); }
+.summaryStrip svg { color: var(--accent); width: 36px; height: 36px; flex: none; }
+.summaryStrip strong {
+  display: block;
+  color: white;
+  font: 700 var(--text-feature)/1.2 var(--display);
+}
+.overviewPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.overviewPair > section, .careerPanel { padding: 0 18px 12px; min-width: 0; }
+.overview header {
+  display: flex;
+  gap: 8px 16px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.overview header h2 { font-size: var(--text-panel); }
+.overview header select { padding: 6px 12px; font-size: var(--text-small); }
+.recordLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  color: var(--accent);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.monthScroll { overflow-x: auto; margin-bottom: 8px; }
+.monthPlot {
+  position: relative;
+  margin: 32px 4px 34px 46px;
+  min-width: 480px;
+  height: clamp(210px, 16vw, 270px);
+  display: flex;
+  gap: clamp(4px, .6vw, 10px);
+  font-size: var(--text-meta);
+}
+.gridLine, .highLine {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid #303e4e;
+  pointer-events: none;
+}
+.gridLine span {
+  position: absolute;
+  right: calc(100% + 9px);
+  transform: translateY(-50%);
+  color: var(--soft);
+}
+.highLine { border-top: 2px dashed var(--accent); z-index: 1; }
+.month {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  text-align: center;
+  min-width: 0;
+}
+.month i {
+  flex: none;
+  background: linear-gradient(to top, #417fb2, var(--monthly));
+}
+.month:last-child i { background: var(--accent); }
+.month b {
+  flex: none;
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  background: #0f161e;
+  padding: 0 2px;
+  margin-bottom: 3px;
+}
+.monthLabel { position: absolute; top: calc(100% + 6px); width: 100%; }
+.monthDetail {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  padding: 8px;
+  width: 158px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 35%;
+  background: #0a1019;
+  border: 1px solid var(--accent);
+}
+.month:nth-last-child(-n+2) .monthDetail { left: auto; right: 0; transform: none; }
+.month:nth-last-child(n+11) .monthDetail { left: 0; transform: none; }
+.month:is(:hover, :focus-visible) .monthDetail { display: block; }
+.month:is(:hover, :focus-visible) i { filter: brightness(1.2); }
+.leaderName {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+}
+.leaderName > :first-child { margin-right: 5px; }
+.leaderName > span[role="img"] { align-self: center; margin: 0; flex: none; }
+.overview .rank { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; }
+.overview .rank strong { color: var(--accent); }
+.mvpBoard .rank { grid-template-columns: 20px minmax(0, 1.2fr) minmax(45px, 1fr) auto; }
+.mvpBoard .rank strong { color: white; min-width: 4ch; text-align: right; }
+.mvpBoard .rank small { margin-left: 43px; }
+.awardTrack { background: #293a4a; height: 9px; }
+.awardTrack span { display: block; height: 100%; background: var(--accent); }
+.careerGrid, .careerGrid > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.careerGrid .board h3 { font: 700 var(--text-section)/1.2 var(--display); text-transform: uppercase; }
+.careerGrid .board:last-child .rank strong { color: var(--monthly); }
+.careerGrid .rank small { margin-left: 43px; }
+@media (max-width: 1240px) {
+  .careerGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1000px) {
+  .overviewPair { grid-template-columns: minmax(0, 1fr); }
+  .summaryStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summaryStrip > div:nth-child(3) { border: 0; }
+}
+@media (max-width: 650px) {
+  .careerGrid > div { grid-template-columns: minmax(0, 1fr); }
+  .summaryStrip > div { gap: 7px; padding: 10px; }
+  .summaryStrip svg { width: 22px; height: 22px; }
+  .summaryStrip strong { font-size: var(--text-panel); }
+  .overviewPair > section, .careerPanel { padding-inline: 10px; }
+  .mvpBoard .rank { grid-template-columns: 16px minmax(0, 1fr) auto; }
+  .awardTrack { grid-column: 2 / -1; grid-row: 2; height: 5px; }
+}

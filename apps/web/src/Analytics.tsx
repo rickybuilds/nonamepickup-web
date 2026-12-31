@@ -1,8 +1,9 @@
 import { names } from "./weaponNames";
 import { useEffect, useState } from "react";
-import { Gem, Failure, useSupporters } from "./PlayerUI";
-import { profile } from "./players";
-import { Bars, Shell, Totals, fmt, label, useReport, views } from "./ReportUI";
+import { Crosshair, Gamepad2, Layers, Trophy, Users } from "lucide-react";
+import { Avatar, Gem, Failure, useSupporters } from "./PlayerUI";
+import { profile, usePlayers, type Identity } from "./players";
+import { Shell, Totals, fmt, label, useReport, views } from "./ReportUI";
 import RoundComparison from "./RoundComparison";
 import Ratings from "./Ratings";
 import s from "./analysis.module.css";
@@ -53,10 +54,12 @@ function Leaders({
   rows,
   title,
   metric = "",
+  roster,
 }: {
   rows: Row[];
   title: string;
   metric?: string;
+  roster?: Map<string, Identity>;
 }) {
   const supporters = useSupporters();
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
@@ -80,8 +83,9 @@ function Leaders({
             <span>{i + 1}</span>
             <div>
               {r.id ? (
-                <a href={profile(r.id)}>
-                  {r.player} {supporters?.has(String(r.id)) && <Gem />}
+                <a href={profile(r.id)} className={roster ? s.leaderName : undefined}>
+                  {roster && <Avatar person={roster.get(String(r.id))} name={r.player || "?"} />}
+                  <span>{r.player}</span> {supporters?.has(String(r.id)) && <Gem />}
                 </a>
               ) : (
                 r.player || <a href={mapLink(r.map!)}>{r.map}</a>
@@ -109,8 +113,11 @@ function Leaders({
                 )
               )}
             </div>
+            {roster && metric ? (
+              <span className={s.awardTrack}><span style={{ width: (Math.abs(r.value) / max) * 100 + "%" }} /></span>
+            ) : null}
             <strong>{value}</strong>
-            <i style={{ width: (Math.abs(r.value) / max) * 100 + "%" }} />
+            {!roster && <i style={{ width: (Math.abs(r.value) / max) * 100 + "%" }} />}
           </div>
         );
       })}
@@ -118,6 +125,8 @@ function Leaders({
   );
 }
 function Overview({ a }: { a: Report }) {
+  const players = usePlayers();
+  const roster = new Map<string, Identity>(players.data?.all.map(p => [p.id, p]));
   const [metric, set] = useState("Awards");
   const options: Group = {
     Awards: a.mvps,
@@ -126,6 +135,9 @@ function Overview({ a }: { a: Report }) {
   };
   const t = a.summary;
   const record = a.top_month;
+  const peak = Math.max(1, record?.matches ?? 0, ...a.activity.map(r => r.matches));
+  const step = Math.ceil(peak / 25) * 5;
+  const ceiling = step * 5;
   const monthLabel = (month: string, year?: "numeric") =>
     new Date(month + "-01T00:00:00Z").toLocaleDateString("en-US", {
       month: "short",
@@ -133,34 +145,53 @@ function Overview({ a }: { a: Report }) {
       timeZone: "UTC",
     });
   return (
-    <>
-      <Totals
-        items={{
-          Matches: fmt(t.matches),
-          "Stat players": fmt(t.players),
-          Rounds: fmt(t.rounds),
-          Kills: fmt(t.total_kills),
-        }}
-      />
-      <div className={s.split}>
+    <div className={s.overview}>
+      <div className={s.summaryStrip}>
+        {([
+          [Gamepad2, "Matches", t.matches],
+          [Users, "Stat players", t.players],
+          [Layers, "Rounds", t.rounds],
+          [Crosshair, "Kills", t.total_kills],
+        ] as const).map(([Icon, title, value]) => (
+          <div key={title}><Icon aria-hidden="true" /><div>{title}<strong>{fmt(value)}</strong></div></div>
+        ))}
+      </div>
+      <div className={s.overviewPair}>
         <section>
-          <h2>Completed matches</h2>
-          <Bars
-            benchmark={record ? ["Top Month", record.matches] : undefined}
-            items={a.activity.map((r) => [monthLabel(r.month), r.matches])}
-          />
-          <p>
-            {record && (
-              <strong className={s.record}>
-                Top Month · {monthLabel(record.month, "numeric")} · {fmt(record.matches)} matches
-              </strong>
-            )}
-            {a.activity[0]?.month} – {a.activity.at(-1)?.month} · Current month
-            in progress
-          </p>
+          <header><h2>Completed matches</h2><small>Last 12 months</small></header>
+          {record && <div className={s.recordLabel}>
+            <Trophy size={17} aria-hidden="true" />
+            All-time high · {monthLabel(record.month, "numeric")} · {fmt(record.matches)} matches
+          </div>}
+          {a.activity.length ? <>
+            <div className={s.monthScroll}>
+              <div className={s.monthPlot}>
+                {Array.from({length: 6}, (_, i) => (
+                  <div key={i} className={s.gridLine} style={{bottom: i * 20 + "%"}}>
+                    <span>{fmt(step * i)}</span>
+                  </div>
+                ))}
+                {record && <div className={s.highLine} style={{bottom: record.matches / ceiling * 100 + "%"}} />}
+                {a.activity.map(({month, matches}, i) => {
+                  const previous = a.activity[i - 1]?.matches;
+                  const change = previous ? (matches - previous) * 100 / previous : null;
+                  const detail = monthLabel(month, "numeric") + " · " + fmt(matches) + " matches" +
+                    (change == null ? "" : " · " + (change > 0 ? "+" : "") + change.toFixed(1) + "% vs previous month") +
+                    (i === a.activity.length - 1 ? " (in progress)" : "");
+                  return <div key={month} className={s.month} tabIndex={0} role="img" aria-label={detail}>
+                    <span className={s.monthDetail}>{detail}</span>
+                    <b>{fmt(matches)}</b>
+                    <i style={{height: matches / ceiling * 100 + "%"}} />
+                    <span className={s.monthLabel}>{monthLabel(month)}</span>
+                  </div>;
+                })}
+              </div>
+            </div>
+            <small>{monthLabel(a.activity[0].month, "numeric")} – {monthLabel(a.activity.at(-1)!.month, "numeric")} · Current month in progress</small>
+          </> : <p>No activity recorded.</p>}
         </section>
-        <section>
-          <div className={s.row}>
+        <section className={s.mvpBoard}>
+          <header>
             <h2>MVP leaders</h2>
             <select
               aria-label="MVP metric"
@@ -173,8 +204,9 @@ function Overview({ a }: { a: Report }) {
                 </option>
               ))}
             </select>
-          </div>
+          </header>
           <Leaders
+            roster={roster}
             title={
               metric === "MVP rate"
                 ? "MVP games / rated games · 25+ games"
@@ -187,24 +219,26 @@ function Overview({ a }: { a: Report }) {
           />
         </section>
       </div>
-      <h2>Career vs. per game</h2>
-      <div className={s.grid}>
+      <section className={s.careerPanel}>
+      <header><h2>Career vs. per game</h2><small>{a.qualification.minimum_games}+ games for per-game rankings</small></header>
+      <div className={s.careerGrid}>
         {["kills", "damage"].map((k) => (
-          <section key={k}>
+          <div key={k}>
             <Leaders
+              roster={roster}
               title={"Career " + k}
               rows={a.combat[k === "damage" ? "enemy_damage" : k]}
             />
             <Leaders
-              title={
-                k + " / game · " + a.qualification.minimum_games + "+ games"
-              }
+              roster={roster}
+              title={label(k) + " / game"}
               rows={a.per_game[k]}
             />
-          </section>
+          </div>
         ))}
       </div>
-    </>
+      </section>
+    </div>
   );
 }
 function Records({ a, per }: { a: Report; per: boolean }) {
