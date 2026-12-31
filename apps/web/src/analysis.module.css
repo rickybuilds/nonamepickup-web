@@ -346,6 +346,24 @@
 }
 .recent {
   margin-bottom: 32px;
+  gap: 12px 20px;
+}
+.recent a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.recent img {
+  width: 80px;
+  height: 48px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+.recent a:is(:hover, :focus-visible, [aria-current]) img {
+  border-color: var(--accent);
+}
+.recent small {
+  color: var(--soft);
 }
 .formula b {
   font-size: var(--text-panel);

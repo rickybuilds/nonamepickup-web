@@ -4,6 +4,7 @@ import { read, type Match } from "./feeds";
 import { Shell, fmt, signed, label } from "./ReportUI";
 import { reportPlayerId, type Game as Roster } from "./matchIdentity";
 import { SupporterGem, MatchFailure, Failure, useSupporters } from "./PlayerUI";
+import { MapImage } from "./Results";
 import s from "./analysis.module.css";
 type Field = {
   raw: number;
@@ -323,7 +324,8 @@ export default function Breakdown() {
             aria-current={current === m.id ? "page" : undefined}
             href={"mvp-breakdown.html?id=" + encodeURIComponent(m.id)}
           >
-            {m.map} · {m.id}
+            <MapImage name={m.map} />
+            <span>{m.map}<small>{m.id}</small></span>
           </a>
         ))}
       </div>}
