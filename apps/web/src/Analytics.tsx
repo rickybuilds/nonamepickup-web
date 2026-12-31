@@ -116,7 +116,14 @@ function Leaders({
             {roster && metric ? (
               <span className={s.awardTrack}><span style={{ width: (Math.abs(r.value) / max) * 100 + "%" }} /></span>
             ) : null}
-            <strong>{value}</strong>
+            <strong>
+              {value}
+              {roster && !metric && (
+                <span className={s.statTrack} aria-hidden="true">
+                  <span style={{ width: (Math.abs(r.value) / max) * 100 + "%" }} />
+                </span>
+              )}
+            </strong>
             {!roster && <i style={{ width: (Math.abs(r.value) / max) * 100 + "%" }} />}
           </div>
         );
@@ -158,7 +165,7 @@ function Overview({ a }: { a: Report }) {
       </div>
       <div className={s.overviewPair}>
         <section>
-          <header><h2>Completed matches</h2><small>Last 12 months</small></header>
+          <header><h2>Completed <em>matches</em></h2><small>Last 12 months</small></header>
           {record && <div className={s.recordLabel}>
             <Trophy size={17} aria-hidden="true" />
             All-time high · {monthLabel(record.month, "numeric")} · {fmt(record.matches)} matches
@@ -192,7 +199,7 @@ function Overview({ a }: { a: Report }) {
         </section>
         <section className={s.mvpBoard}>
           <header>
-            <h2>MVP leaders</h2>
+            <h2>MVP <em>leaders</em></h2>
             <select
               aria-label="MVP metric"
               value={metric}
@@ -220,7 +227,7 @@ function Overview({ a }: { a: Report }) {
         </section>
       </div>
       <section className={s.careerPanel}>
-      <header><h2>Career vs. per game</h2><small>{a.qualification.minimum_games}+ games for per-game rankings</small></header>
+      <header><h2>Career vs. <em>per game</em></h2><small>{a.qualification.minimum_games}+ games for per-game rankings</small></header>
       <div className={s.careerGrid}>
         {["kills", "damage"].map((k) => (
           <div key={k}>

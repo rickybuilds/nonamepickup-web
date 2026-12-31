@@ -761,11 +761,34 @@
 .careerGrid, .careerGrid > div {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px 32px;
 }
 .careerGrid .board h3 { font: 700 var(--text-section)/1.2 var(--display); text-transform: uppercase; }
 .careerGrid .board:last-child .rank strong { color: var(--monthly); }
 .careerGrid .rank small { margin-left: 43px; }
+.careerGrid .rank strong { text-align: right; }
+.statTrack {
+  display: block;
+  min-width: clamp(66px, 6vw, 112px);
+  margin-top: 5px;
+  background: #293a4a;
+}
+.statTrack > span { display: block; height: 4px; background: currentColor; }
+.careerGrid > div, .careerGrid .board { position: relative; }
+.careerGrid > div + div::before,
+.careerGrid .board + .board::before {
+  content: "";
+  position: absolute;
+  background: var(--line);
+  inset: 14px auto 0 -16px;
+  width: 1px;
+}
+@media (max-width: 1240px) {
+  .careerGrid > div + div::before { inset: -8px 0 auto; width: auto; height: 1px; }
+}
+@media (max-width: 650px) {
+  .careerGrid .board + .board::before { inset: -8px 0 auto; width: auto; height: 1px; }
+}
 @media (max-width: 1240px) {
   .careerGrid { grid-template-columns: minmax(0, 1fr); }
 }
