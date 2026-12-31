@@ -185,6 +185,13 @@ function createMatchesRouter({
 
       let rounds=[];
       let roundPlayerStats=nnInputs.roundPlayerStats;
+      const roundClassTimes=db.prepare(`
+        SELECT round_num,player_key,class_name,SUM(seconds) AS seconds
+        FROM match_player_classes
+        WHERE match_id=? AND round_num>0 AND seconds>0
+        GROUP BY round_num,player_key,class_name
+        ORDER BY seconds DESC
+      `).all(matchId);
       let roundMvps=[];
       const flagCarrierKills=nnInputs.flagCarrierKills;
       let capTimeline=[];
@@ -523,6 +530,9 @@ function createMatchesRouter({
           round_num:Number(p.round_num||0),
           team_name:p.team_name,
           role:p.role,
+          class_times:roundClassTimes
+            .filter(c=>c.round_num===p.round_num && c.player_key===p.player_key)
+            .map(({class_name,seconds})=>({class_name,seconds})),
           kills:Number(p.kills||0),
           team_kills:Number(p.team_kills||0),
           conced_kills:Number(p.conced_kills||0),

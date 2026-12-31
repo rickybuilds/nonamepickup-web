@@ -254,6 +254,10 @@
   vertical-align: middle;
   background: url("../images/tfc_dmsg_transparent.png") no-repeat;
 }
+.round-board .matchup-classes[title],
+.round-board .round-player > td[title] {
+  cursor: help;
+}
 .round-board .matchup-classes {
   margin-left: 4px;
   font-size: 12px;

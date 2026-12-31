@@ -69,7 +69,7 @@ function createDashboard({
       const ids=[id,key].filter(Boolean);
       const matches=ids.length?rows.filter(r=>ids.includes(r.steam_id)||ids.includes(r.player_key))
         :rows.filter(r=>name&&r.display_name===name);
-      return matches.length===1?matches[0].role:null;
+      return matches.length===1?matches[0]:null;
     }
     for(const event of damageEvents){
       event.otherClasses=roundClasses(event.round_num,event.otherId,null,event.otherName);
@@ -178,9 +178,15 @@ function createDashboard({
     return `<i aria-hidden="true" class="round-sprite" style="width:${w}px;height:${h}px;background-position:-${x}px -${y}px"></i>`;
   }
 
-  function matchupName(name,roles) {
-    const classes=[...new Set(String(roles||"").split(",").map(c=>c.trim()).filter(Boolean).map(classLabel))];
-    return esc(name||"Unknown player")+(classes.length?` <small class="matchup-classes">${esc(classes.join(" / "))}</small>`:"");
+  function classTimeTitle(row) {
+    if(!row?.class_times?.length)return "";
+    const lines=row.class_times.map(c=>`${classLabel(c.class_name)} · ${clock(num(c.seconds))}`);
+    return ` title="${attr([`Round ${row.round_num} class time`,...lines].join("\n"))}"`;
+  }
+
+  function matchupName(name,row) {
+    const classes=[...new Set(String(row?.role||"").split(",").map(c=>c.trim()).filter(Boolean).map(classLabel))];
+    return esc(name||"Unknown player")+(classes.length?` <small class="matchup-classes"${classTimeTitle(row)}>${esc(classes.join(" / "))}</small>`:"");
   }
 
   function roundWeaponBars(p) {
@@ -534,7 +540,7 @@ function createDashboard({
         const name=p.player.name||p.player.display_name||"Player";
         const url="player.html?id="+encodeURIComponent(p.player.id||p.stats.player_key||"");
         return `<tr class="round-player"><th scope="row" data-value="${attr(name)}"><button type="button" data-round-detail data-player-id="${attr(p.player.id||"")}" aria-expanded="false" aria-label="${roundLabel} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
-          <td data-value="${attr(p.stats.main_class||"")}">${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>
+          <td data-value="${attr(p.stats.main_class||"")}"${classTimeTitle(p.rounds[0])}>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>
           ${renderRatings?`<td data-nn-row="${p.rounds.length===1?match.round_player_stats.indexOf(p.rounds[0]):-1}">—</td>`:""}${cells(p.metrics)}</tr>
           <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>${roundLabel} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${roundDetails(p)}</td></tr>`;
       }
