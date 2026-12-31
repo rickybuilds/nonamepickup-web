@@ -148,6 +148,6 @@ export type Shared = {
       p2_win_pct: number;
     };
   };
-  matches: (Match & { relation: string; result: string })[];
+  matches: (Match & { relation: string; result: string; winner: string })[];
   count: number;
 };

@@ -1,3 +1,4 @@
+import { eloBand, rankMedal } from "./playerRanks";
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, LockKeyhole } from "lucide-react";
 import {
@@ -20,17 +21,6 @@ import { Events } from "./Events";
 import { site, showClassic } from "./feeds";
 import h from "./home.module.css";
 import s from "./players.module.css";
-
-const medals = import.meta.glob<string>(
-  "../../../assets/images/icons/webp/nn-rank-*.webp",
-  { eager: true, import: "default" },
-);
-
-function eloBand(elo: number) {
-  const limits = [300, 720, 1050, 1390, 1640, 2000, 2460, 2730, 3010, 3200, 3599];
-  const band = limits.findIndex(max => elo <= max);
-  return band < 0 ? "S" : band === 0 ? "NR" : String(band);
-}
 
 function Trend({ history }: { history: Point[] }) {
   const [size, set] = useState(50);
@@ -297,7 +287,7 @@ export default function Profile() {
   const rank = legacy
     ? board.data?.ranks.get(id)
     : data?.ratings.standings_rank;
-  const medal = medals[`../../../assets/images/icons/webp/nn-rank-${rank}.webp`];
+  const medal = rankMedal(rank);
   const [map, setMap] = useState("");
   const controls = useProfileTab(tabs);
   const { tab } = controls;

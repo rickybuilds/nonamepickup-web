@@ -1,7 +1,12 @@
-import { useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { eloBand, rankMedal } from "./playerRanks";
+import { MapImage } from "./Results";
+import c from "./compare.module.css";
+import { useState, type ReactNode } from "react";
+import { ArrowLeftRight, ArrowRight, Swords, Users } from "lucide-react";
 import {
   type Shared,
+  type PlayerData,
+  signed,
   type Standing,
   usePlayers,
   useData,
@@ -12,18 +17,20 @@ import {
   date,
 } from "./players";
 
-import { SupporterGem, Name, Failure, useSupporters } from "./PlayerUI";
+import { SupporterGem, Avatar, Failure, useSupporters } from "./PlayerUI";
 import h from "./home.module.css";
 import s from "./players.module.css";
 
 function Picker({
   side,
+  rank,
   players,
   id,
   other,
   choose,
 }: {
   side: string;
+  rank?: number;
   players: Standing[];
   id: string;
   other: string;
@@ -32,23 +39,23 @@ function Picker({
   const [term, set] = useState("");
   const supporters = useSupporters();
   const selected = players.find((p) => p.id === id);
-  if (selected)
+  if (selected) {
+    const medal = rankMedal(rank);
     return (
-      <div className={s.picked}>
+      <div className={c.player}>
+        <Avatar person={selected} name={selected.player} />
         <div>
-          <Name person={selected} support={supporters?.has(selected.id)} />
-          <small>
-            {selected.hidden || selected.elo == null
-              ? "Elo private"
-              : selected.elo + " Elo"}{" "}
-            · {selected.games} {selected.games === 1 ? "game" : "games"}
-          </small>
+          <a className={c.person} href={profile(id)}>
+            {selected.player}<SupporterGem id={id} />
+          </a>
+          <b>{selected.hidden ? "Elo private" : selected.elo == null ? "Unrated" :
+            selected.elo + " Elo · Rank " + eloBand(selected.elo)}</b>
+          <button aria-label={"Change " + side} onClick={() => choose("")}>Change player ▾</button>
         </div>
-        <button aria-label={"Change " + side} onClick={() => choose("")}>
-          Change
-        </button>
+        {medal && !selected.hidden && <img className={c.medal} src={medal} alt={"Leaderboard #" + rank} />}
       </div>
     );
+  }
   const choices = players.filter((p) => p.id !== other && matches(p, term));
   return (
     <div className={s.picker}>
@@ -70,7 +77,7 @@ function Picker({
                   choose(p.id);
                 }}
               >
-                <span>{p.player}<SupporterGem id={p.id} /></span>
+                <span className={c.person}>{p.player}<SupporterGem id={p.id} /></span>
                 <small>{p.id.slice(-5)}</small>
               </button>
             ))
@@ -116,8 +123,8 @@ export default function Compare() {
   const team = data?.stats.teammate,
     vs = data?.stats.opponent;
   return (
-    <main className={s.page}>
-      <div className={s.mast}>
+    <main className={s.page + " " + c.compare}>
+      <div className={s.mast + " " + c.banner}>
         <div className={h.wrap}>
           <a className={h.label} href="leaderboard.html">
             ← Leaderboard
@@ -125,15 +132,12 @@ export default function Compare() {
           <h1>
             Compare <em>players</em>
           </h1>
-        </div>
-      </div>
-      <div className={h.wrap}>
         {roster.isError ? (
           <Failure retry={roster.refetch} what="players" />
         ) : roster.data ? (
-          <div className={s.duel}>
+          <div className={c.duel}>
             <Picker
-              side="first player"
+              side="first player" rank={roster.data.ranks.get(a)}
               players={roster.data.all}
               id={a}
               other={b}
@@ -143,7 +147,7 @@ export default function Compare() {
               <ArrowLeftRight size={22} />
             </button>
             <Picker
-              side="second player"
+              side="second player" rank={roster.data.ranks.get(b)}
               players={roster.data.all}
               id={b}
               other={a}
@@ -153,96 +157,128 @@ export default function Compare() {
         ) : (
           <p>Loading players…</p>
         )}
+        </div>
+      </div>
+      <div className={h.wrap}>
+        {ready && <Career a={a} b={b} />}
         {!ready ? (
           <p>Choose two different players.</p>
         ) : isError ? (
           <Failure retry={refetch} what="shared matches" />
         ) : data && team && vs ? (
           <>
-            <div className={s.split}>
-              <section>
-                <h2>As teammates</h2>
-                <p>
-                  {team.gp} {team.gp === 1 ? "match" : "matches"} ·{" "}
-                  {team.w + team.l ? team.win_pct + "% of decided games won" : "No decisions"}
-                </p>
-                <div className={s.figures}>
-                  <span>{team.w} {team.w === 1 ? "win" : "wins"}</span>
-                  <span>{team.l} {team.l === 1 ? "loss" : "losses"}</span>
-                  <span>{team.t} {team.t === 1 ? "tie" : "ties"}</span>
+
+            <div className={c.records}>
+              <RecordPanel title="As teammates" total={team.gp}
+                labels={["Wins", "Losses", "Ties"]} values={[team.w, team.l, team.t]}>
+                {team.w + team.l ? (100 * team.w / (team.w + team.l)).toFixed(1) + "% win rate excluding ties" : "No decided games together"}
+              </RecordPanel>
+              <RecordPanel title="Head to head" total={vs.gp} duel
+                labels={[<PlayerLink key={a} person={data.players.p1} />, "Ties", <PlayerLink key={b} person={data.players.p2} />]}
+                values={[vs.p1_w, vs.t, vs.p2_w]}>
+                {!vs.gp ? "No matches against each other" : vs.p1_w === vs.p2_w ? "Level on wins" :
+                  (vs.p1_w > vs.p2_w ? data.players.p1.name : data.players.p2.name) +
+                  " leads by " + Math.abs(vs.p1_w - vs.p2_w) + (Math.abs(vs.p1_w - vs.p2_w) === 1 ? " win" : " wins")}
+              </RecordPanel>
+            </div>
+            <section className={c.panel}>
+              <header>
+                <h2>Shared matches</h2>
+                <div className={s.tabs} role="group" aria-label="Filter shared matches">
+                  {Object.entries({ all: "All " + (team.gp + vs.gp), teammate: "Teammates " + team.gp, opponent: "Opponents " + vs.gp }).map(([value, label]) => (
+                    <button key={value} aria-pressed={relation === value}
+                      onClick={() => { setRelation(value); setOffset(0); }}>{label}</button>
+                  ))}
                 </div>
-              </section>
-              <section>
-                <h2>Head to head</h2>
-                <p>
-                  {vs.gp} {vs.gp === 1 ? "match" : "matches"} · {vs.t}{" "}
-                  {vs.t === 1 ? "tie" : "ties"}
-                </p>
-                {[data.players.p1, data.players.p2].map((p, i) => (
-                  <a className={s.bar} key={p.id} href={profile(p.id)}>
-                    <b>{p.name}<SupporterGem id={p.id} /></b>
-                    <meter
-                      min={0}
-                      max={vs.p1_w + vs.p2_w || 1}
-                      value={i ? vs.p2_w : vs.p1_w}
-                    />
-                    <strong>
-                      {i ? vs.p2_w : vs.p1_w}{" "}
-                      {(i ? vs.p2_w : vs.p1_w) === 1 ? "win" : "wins"}{" "}
-                      {vs.p1_w + vs.p2_w > 0 && (
-                        <small>
-                          {i ? vs.p2_win_pct : vs.p1_win_pct}% decided
-                        </small>
-                      )}
-                    </strong>
+              </header>
+              {!!data.matches.length && <div className={c.list}>
+                <div className={c.match}>
+                  <span>Date / ID</span><span>Map</span><span>Matchup</span>
+                  <PlayerLink person={data.players.p1} /><span>Blue : Red</span>
+                  <PlayerLink person={data.players.p2} /><span>Report</span>
+                </div>
+                {data.matches.map(m => (
+                  <a className={c.match} key={m.id} href={"match.html?id=" + encodeURIComponent(m.id)}>
+                    <small>{date(m.created_at)}<b>#{m.id}</b></small>
+                    <b><MapImage name={m.map_name} />{m.map_name}</b>
+                    <span>{m.relation === "teammate" ? <><Users size={16}/> Teammates</> : <><Swords size={16}/> Opponents</>}</span>
+                    <Result game={m} id={a} />
+                    <strong>{m.score_blue ?? "—"} : {m.score_red ?? "—"}</strong>
+                    <Result game={m} id={b} />
+                    <ArrowRight size={18} />
                   </a>
                 ))}
-              </section>
-            </div>
-            <h2>Shared matches</h2>
-            <div className={s.tabs} role="group" aria-label="Filter shared matches">
-              {Object.entries({ all: "All", teammate: "Teammates", opponent: "Opponents" }).map(([value, label]) => (
-                <button
-                  key={value}
-                  aria-pressed={relation === value}
-                  onClick={() => {
-                    setRelation(value);
-                    setOffset(0);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p>
-              {data.count ? (offset + 1) + "–" + (offset + data.matches.length) + " of " + data.count : "No shared matches"}
-              {data.offset !== undefined && data.count > 25 && <>
-                {" "}<button disabled={!offset} onClick={() => setOffset(offset - 25)}>Previous</button>
-                {" "}<button disabled={offset + 25 >= data.count} onClick={() => setOffset(offset + 25)}>Next</button>
-              </>}
-              {" "}<button onClick={() => update("", "")}>Reset players</button>
-            </p>
-            {data.matches.map((m) => (
-              <a
-                className={s.row}
-                key={m.id}
-                href={"match.html?id=" + encodeURIComponent(m.id)}
-              >
-                <small>{date(m.created_at)}</small>
-                <b>{m.map_name}</b>
-                <span>{m.relation}</span>
-                <span>{m.result}</span>
-                <strong>
-                  <span className={s.blue}>{m.score_blue ?? "—"}</span> :{" "}
-                  <span className={s.red}>{m.score_red ?? "—"}</span>
-                </strong>
-              </a>
-            ))}
+              </div>}
+              <footer>
+                {data.count ? (offset + 1) + "–" + (offset + data.matches.length) + " of " + data.count : "No shared matches"}
+                {data.offset !== undefined && data.count > 25 && <>
+                  <button disabled={!offset} onClick={() => setOffset(offset - 25)}>Previous</button>
+                  <button disabled={offset + 25 >= data.count} onClick={() => setOffset(offset + 25)}>Next</button>
+                </>}
+                <button onClick={() => update("", "")}>Reset players</button>
+              </footer>
+            </section>
           </>
-        ) : (
-          <p>Loading comparison…</p>
-        )}
+        ) : <p>Loading comparison…</p>}
       </div>
     </main>
   );
+}
+
+function PlayerLink({ person }: { person: Shared["players"]["p1"] }) {
+  return <a className={c.person} href={profile(person.id)}>{person.name}<SupporterGem id={person.id} /></a>;
+}
+
+function Result({ game, id }: { game: Shared["matches"][number]; id: string }) {
+  const side = game.blueTeam.some(p => p.id === id) ? "BLUE" :
+    game.redTeam.some(p => p.id === id) ? "RED" : null;
+  const result = game.winner === "TIE" ? "T" :
+    !side || !["BLUE", "RED"].includes(game.winner) ? "—" : game.winner === side ? "W" : "L";
+  return <b title={side ?? undefined} data-result={result}>{result}</b>;
+}
+
+function RecordPanel({ title, total, labels, values, duel, children }: {
+  title: string; total: number; labels: ReactNode[]; values: number[];
+  duel?: boolean; children: ReactNode;
+}) {
+  const unknown = total - values.reduce((sum, n) => sum + n, 0);
+  return <section className={c.panel} data-duel={duel}>
+    <header><h2>{title}</h2><small>{total} {total === 1 ? "match" : "matches"}</small></header>
+    <div className={c.numbers}>
+      {values.map((n, i) => <div key={i}>{labels[i]} <strong>{n}</strong></div>)}
+    </div>
+    <div className={c.stack} aria-hidden="true">
+      {values.map((n, i) => <span key={i} style={{width: 100 * n / (total || 1) + "%"}} />)}
+    </div>
+    <p>{children}{unknown > 0 && " · " + unknown + " unconfirmed"}</p>
+  </section>;
+}
+
+function Career({ a, b }: { a: string; b: string }) {
+  const left = useData<PlayerData>("player/" + encodeURIComponent(a) + "/v3");
+  const right = useData<PlayerData>("player/" + encodeURIComponent(b) + "/v3");
+  if (left.isError || right.isError)
+    return <Failure what="career stats" retry={() => { left.refetch(); right.refetch(); }} />;
+  if (!left.data || !right.data) return <p>Loading career stats…</p>;
+  const stats = [left.data, right.data];
+  const rows: [string, (p: PlayerData) => number | null, (n: number) => string][] = [
+    ["Games", p => p.ratings.games, String],
+    ["Win rate", ({ratings: r}) => r.wins + r.losses ? 100 * r.wins / (r.wins + r.losses) : null, n => n.toFixed(1) + "%"],
+    ["MVPs", p => p.hampalyzer.linked ? p.hampalyzer.mvp_games : null, String],
+    ["Best streak", p => p.ratings.best_streak, String],
+    ["Elo change (up to 20 games)", p => p.ratings.hidden ? null : p.ratings.elo_window.delta, signed],
+  ];
+  return <section className={c.panel}>
+    <header><h2>Career comparison</h2><small>All time</small></header>
+    {rows.map(([label, read, format]) => {
+      const [x, y] = stats.map(read);
+      const scale = label === "Win rate" ? 100 : Math.max(Math.abs(x ?? 0), Math.abs(y ?? 0), 1);
+      const bar = (n: number | null) => <span><i data-loss={n != null && n < 0} style={{width: Math.abs(n ?? 0) * 100 / scale + "%"}} /></span>;
+      return <div key={label} className={c.metric}>
+        <strong>{x == null ? "—" : format(x)}</strong>{bar(x)}
+        <b>{label}</b>
+        {bar(y)}<strong>{y == null ? "—" : format(y)}</strong>
+      </div>;
+    })}
+  </section>;
 }
