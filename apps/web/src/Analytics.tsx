@@ -371,7 +371,7 @@ function Records({ a, per }: { a: Report; per: boolean }) {
 }
 function Explorer({ a, maps }: { a: Report; maps: boolean }) {
   const key = maps ? "map" : "weapon";
-  const rows = maps ? a.maps.details : a.weapons.totals;
+  const rows = maps ? a.maps.details : a.weapons.totals.filter(row => row.weapon !== "suicide");
   const [standing, rankBy] = useState<
     "matches" | "total_kills" | "average_team_score"
   >("matches");
@@ -417,7 +417,7 @@ function Explorer({ a, maps }: { a: Report; maps: boolean }) {
       )}
       <div className={s.grid}>
         <Leaders
-          title={id === "suicide" ? "Suicides" : "Player kills"}
+          title="Player kills"
           rows={leaders}
         />
         {maps ? (

@@ -932,32 +932,14 @@ function buildAnalytics(db, limit = 10, options = {}) {
               FROM match_player_weapons w
               JOIN matches m ON m.match_id = w.match_id
               CROSS JOIN cutoffs c
-              WHERE w.weapon IS NOT NULL AND w.weapon != '' AND m.status = 'completed'
+              WHERE w.weapon IS NOT NULL AND w.weapon NOT IN ('', 'suicide') AND m.status = 'completed'
               GROUP BY w.weapon
               HAVING value > 0
-              ORDER BY value DESC, matches DESC, weapon COLLATE NOCASE
-              LIMIT 11
-            ),
-            suicide_totals AS (
-              SELECT
-                'suicide' AS weapon,
-                SUM(COALESCE(s.suicides, 0)) AS value,
-                COUNT(DISTINCT CASE WHEN COALESCE(s.suicides, 0) > 0 THEN s.match_id END) AS matches,
-                SUM(CASE WHEN m.created_at >= c.days_30 THEN COALESCE(s.suicides, 0) ELSE 0 END) AS last_30_days,
-                COUNT(DISTINCT CASE WHEN m.created_at >= c.days_30 AND COALESCE(s.suicides, 0) > 0 THEN s.match_id END) AS last_30_matches,
-                SUM(CASE WHEN m.created_at >= c.days_90 THEN COALESCE(s.suicides, 0) ELSE 0 END) AS last_90_days,
-                COUNT(DISTINCT CASE WHEN m.created_at >= c.days_90 AND COALESCE(s.suicides, 0) > 0 THEN s.match_id END) AS last_90_matches
-              FROM match_player_round_stats s
-              JOIN matches m ON m.match_id = s.match_id
-              CROSS JOIN cutoffs c
-              WHERE m.status = 'completed'
+              -- Reserve one of the twelve slots for Dispenser when it has kills.
+              ORDER BY (w.weapon = 'weapon-16') DESC, value DESC, matches DESC, weapon COLLATE NOCASE
+              LIMIT 12
             )
-            SELECT weapon, value, matches, last_30_days, last_30_matches, last_90_days, last_90_matches
-            FROM (
-              SELECT weapon, value, matches, last_30_days, last_30_matches, last_90_days, last_90_matches FROM weapon_totals
-              UNION ALL
-              SELECT weapon, value, matches, last_30_days, last_30_matches, last_90_days, last_90_matches FROM suicide_totals WHERE value > 0
-            )
+            SELECT * FROM weapon_totals
             ORDER BY value DESC, matches DESC, weapon COLLATE NOCASE
           `).all(cutoff30Days, cutoff90Days).map(row => ({
             weapon: row.weapon,
@@ -983,7 +965,7 @@ function buildAnalytics(db, limit = 10, options = {}) {
                 ON ps.match_id = w.match_id
                AND ps.player_key = w.player_key
               WHERE w.weapon IS NOT NULL
-                AND w.weapon != ''
+                AND w.weapon NOT IN ('', 'suicide')
                 AND COALESCE(ps.identity, NULLIF(w.player_key, '')) IS NOT NULL
               GROUP BY w.weapon, COALESCE(ps.identity, w.player_key)
             ),
@@ -1016,26 +998,11 @@ function buildAnalytics(db, limit = 10, options = {}) {
               FROM match_player_weapons w
               JOIN matches m ON m.match_id = w.match_id
               WHERE w.weapon IS NOT NULL
-                AND w.weapon != ''
+                AND w.weapon NOT IN ('', 'suicide')
                 AND m.status = 'completed'
                 AND m.map_name IS NOT NULL
                 AND m.map_name != ''
               GROUP BY w.weapon, m.map_name
-
-              UNION ALL
-
-              SELECT
-                'suicide' AS weapon,
-                m.map_name,
-                SUM(COALESCE(s.suicides, 0)) AS value,
-                COUNT(DISTINCT CASE WHEN COALESCE(s.suicides, 0) > 0 THEN s.match_id END) AS matches
-              FROM match_player_round_stats s
-              JOIN matches m ON m.match_id = s.match_id
-              WHERE m.status = 'completed'
-                AND m.map_name IS NOT NULL
-                AND m.map_name != ''
-              GROUP BY m.map_name
-              HAVING value > 0
             ),
             ranked AS (
               SELECT
