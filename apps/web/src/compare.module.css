@@ -36,7 +36,24 @@
 }
 .player > div { min-width: 0; }
 .player b { display: block; color: var(--side); }
-.player button { color: var(--soft); font-size: var(--text-small); padding: 4px 0; }
+.player button {
+  margin-top: 8px;
+  padding: 8px 14px;
+  min-height: 38px;
+  border: 1px solid var(--side);
+  background: #0a1019;
+  color: var(--side);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+.compare .player button:is(:hover, :focus-visible) {
+  background: var(--side);
+  color: #0a1019;
+}
+.player button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
 .person {
   gap: .18em;
   overflow-wrap: anywhere;
