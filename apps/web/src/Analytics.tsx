@@ -1,10 +1,11 @@
+import "./weaponArt.css";
 import { MapImage } from "./Results";
 import { names } from "./weaponNames";
 import { useEffect, useState } from "react";
 import { Activity, Crosshair, Flag, Gamepad2, Layers, Scale, Skull, Timer, Trophy, Users, Zap } from "lucide-react";
 import { Avatar, Gem, Failure, useSupporters } from "./PlayerUI";
 import { profile, usePlayers, type Identity } from "./players";
-import { Shell, Totals, fmt, label, useReport, views } from "./ReportUI";
+import { Shell, fmt, label, useReport, views } from "./ReportUI";
 import RoundComparison from "./RoundComparison";
 import Ratings from "./Ratings";
 import s from "./analysis.module.css";
@@ -369,6 +370,47 @@ function Records({ a, per }: { a: Report; per: boolean }) {
     </>
   );
 }
+function ExplorerRanks({ rows, players }: { rows: Row[]; players?: Map<string, Identity> }) {
+  const supporters = useSupporters();
+  const [expanded, expand] = useState(false);
+  const high = Math.max(1, ...rows.map(row => row.value));
+  if (!rows.length) return <p>No records yet.</p>;
+  return (
+    <>
+      {rows.slice(0, expanded ? rows.length : 5).map((row, i) => {
+        const name = row.player || "Unknown";
+        const person = <>
+          <Avatar name={name} person={row.id ? players?.get(String(row.id)) : undefined} />
+          <span>{name}</span>
+          {row.id && supporters?.has(String(row.id)) && <Gem />}
+        </>;
+        return (
+          <div className={s.explorerRank} key={(players ? row.id : row.map) ?? i}>
+            <small>{i + 1}</small>
+            {players ? (
+              row.id ? <a className={s.leaderName} href={profile(row.id)}>{person}</a>
+                : <span className={s.leaderName}>{person}</span>
+            ) : (
+              <a className={s.mapName} href={mapLink(row.map!)}>
+                <MapImage name={row.map!} />{row.map}
+              </a>
+            )}
+            <span className={s.explorerTrack} aria-hidden="true">
+              <span style={{width: 100 * row.value / high + "%"}} />
+            </span>
+            <strong title={row.matches != null ? fmt(row.matches) + " games" : undefined}>{fmt(row.value)}</strong>
+          </div>
+        );
+      })}
+      {rows.length > 5 && (
+        <button className={s.expandMaps} aria-expanded={expanded} onClick={() => expand(!expanded)}>
+          {expanded ? "Show top 5" : "Show all " + rows.length + " maps"}
+        </button>
+      )}
+    </>
+  );
+}
+
 function Explorer({ a, maps }: { a: Report; maps: boolean }) {
   const key = maps ? "map" : "weapon";
   const rows = maps ? a.maps.details : a.weapons.totals.filter(row => row.weapon !== "suicide");
@@ -376,85 +418,85 @@ function Explorer({ a, maps }: { a: Report; maps: boolean }) {
     "matches" | "total_kills" | "average_team_score"
   >("matches");
   const [choice, set] = useState("");
-  const entry = rows.find((r) => r[key] === choice) || rows[0];
+  const players = usePlayers();
+  const roster = new Map<string, Identity>(players.data?.all.map(p => [p.id, p]));
+  const entry = rows.find(r => r[key] === choice) || rows[0];
   if (!entry) return <p>No records available.</p>;
   const id = entry[key]!;
-  const leaders = (maps ? a.maps : a.weapons).leaders.filter(
-    (r) => r[key] === id,
-  );
+  const leaders = (maps ? a.maps : a.weapons).leaders.filter(r => r[key] === id);
+  const rankings = maps ? a.maps.details
+    .filter(r => r[standing] != null && (standing !== "average_team_score" ||
+      r.matches! >= a.qualification.minimum_map_games))
+    .map(r => ({ ...r, value: r[standing]! }))
+    .sort((a, b) => b.value - a.value)
+    : a.weapons.maps.filter(r => r.weapon === id);
+  const display = (value: string) => maps ? value : names[value] || value;
+  const art = (value: string) => maps ? <MapImage name={value} preview={false} /> :
+    <span aria-hidden="true" className={"analytics-weapon-art " + s.weaponArt + " " + value} />;
+  const featured = rows.slice(0, maps ? 5 : 6);
+  if (!featured.includes(entry)) featured[featured.length - 1] = entry;
+  const stats = [
+    ["Games", fmt(entry.matches)],
+    ["Total kills", fmt(maps ? entry.total_kills : entry.value)],
+    [maps ? "Games · 30 days" : "Kills · 30 days", fmt(entry.last_30_days)],
+    [maps ? "Games · 90 days" : "Kills · 90 days", fmt(entry.last_90_days)],
+  ];
+  if (maps) stats.push(["Avg team score", fmt(entry.average_team_score)]);
   return (
-    <>
+    <div className={s.explorer}>
       <div className={s.row}>
-        <h2>{maps ? "Map records" : "Weapon records"}</h2>
-        <select
-          aria-label={key}
-          value={id}
-          onChange={(e) => set(e.target.value)}
-        >
-          {rows.map((r) => (
-            <option key={r[key]} value={r[key]}>
-              {maps ? r.map : names[r.weapon!] || r.weapon}
-            </option>
-          ))}
+        <h2>{maps ? "Map" : "Weapon"} <em>records</em></h2>
+        <select aria-label={maps ? "Browse all maps" : "Browse all weapons"}
+          value={id} onChange={e => set(e.target.value)}>
+          {rows.map(r => <option key={r[key]} value={r[key]}>{display(r[key]!)}</option>)}
         </select>
       </div>
-      <Totals
-        items={{
-          Games: fmt(entry.matches),
-          [maps ? "Kills" : "Total"]: fmt(
-            maps ? entry.total_kills : entry.value,
-          ),
-          [maps ? "Games · 30 days" : "Last 30 days"]: fmt(entry.last_30_days),
-          [maps ? "Games · 90 days" : "Last 90 days"]: fmt(entry.last_90_days),
-        }}
-      />
-      {maps && (
-        <p>
-          Maps with {a.qualification.minimum_map_archive_games}+ games · Average
-          team score {fmt(entry.average_team_score)} ·{" "}
-          <a href={mapLink(id)}>Open {id} →</a>
-        </p>
-      )}
-      <div className={s.grid}>
-        <Leaders
-          title="Player kills"
-          rows={leaders}
-        />
-        {maps ? (
-          <section>
-            <select
-              aria-label="Rank maps by"
-              value={standing}
-              onChange={(e) => rankBy(e.target.value as typeof standing)}
-            >
-              <option value="matches">Most played</option>
-              <option value="total_kills">Total kills</option>
-              <option value="average_team_score">Average team score</option>
-            </select>
-            <Leaders
-              title={label(standing)}
-              metric={standing === "matches" ? "games" : standing}
-              rows={a.maps.details
-                .filter(
-                  (r) =>
-                    r[standing] != null &&
-                    (standing !== "average_team_score" ||
-                      r.matches! >= a.qualification.minimum_map_games),
-                )
-                .map((r) => ({ ...r, value: r[standing]! }))
-                .sort((a, b) => b.value - a.value)}
-            />
-          </section>
-        ) : (
-          <Leaders
-            title="By map"
-            rows={a.weapons.maps.filter((r) => r.weapon === id)}
-          />
-        )}
+      <div className={s.artPicker} data-maps={maps}>
+        {featured.map(r => (
+          <button key={r[key]} aria-pressed={id === r[key]} onClick={() => set(r[key]!)}>
+            {art(r[key]!)}<b>{display(r[key]!)}</b>
+          </button>
+        ))}
       </div>
-    </>
+      <section className={s.selection} aria-live="polite">
+        {art(id)}
+        <div>
+          <div className={s.row}>
+            <h3>{display(id)}</h3>
+            {maps && <a href={mapLink(id)}>Open map ↗</a>}
+          </div>
+          <dl>
+            {stats.map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}
+          </dl>
+        </div>
+      </section>
+      <div className={s.explorerBoards}>
+        <section>
+          <header><h3>Player <em>kills</em></h3></header>
+          <ExplorerRanks rows={leaders} players={roster} />
+        </section>
+        <section>
+          <header>
+            <h3>{maps ? <>Map <em>rankings</em></> : <>Kills by <em>map</em></>}</h3>
+            {maps && (
+              <select aria-label="Rank maps by" value={standing}
+                onChange={e => rankBy(e.target.value as typeof standing)}>
+                <option value="matches">Most played</option>
+                <option value="total_kills">Total kills</option>
+                <option value="average_team_score">Average team score</option>
+              </select>
+            )}
+          </header>
+          <ExplorerRanks rows={rankings} />
+          {maps && <small>Maps with {standing === "average_team_score"
+            ? Math.max(a.qualification.minimum_map_games, a.qualification.minimum_map_archive_games)
+            : a.qualification.minimum_map_archive_games}+ games</small>}
+        </section>
+      </div>
+    </div>
   );
 }
+
 function Data({ view }: { view: string }) {
   const { data, dataUpdatedAt, isError, isFetching, refetch, failureCount } = useReport<Report>(
     "/api/analytics?limit=5",

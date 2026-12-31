@@ -12,6 +12,7 @@ import "../../../assets/js/match-analytics.js";
 import "../../../assets/css/match-dashboard.css";
 import "../../../assets/css/map-vision.css";
 import "./dashboard.css";
+import "./weaponArt.css";
 
 import { playerKeys, matchNormName, matchLinks, type Player, type Game } from "./matchIdentity";
 export type { Game } from "./matchIdentity";
