@@ -58,12 +58,6 @@ function createDashboard({
       {...row,direction:"taken",otherId:row.steam_id,otherName:row.display_name,
         steam_id:row.victim_id,display_name:row.victim_name}
     ]);
-    const attackers=(match.kill_victims||[]).map(v=>({
-      round_num:v.round_num, player_key:v.victim_key, steam_id:v.victim_steam_id,
-      display_name:v.victim_name, attacker_name:v.display_name,
-      otherClasses:roundClasses(v.round_num,v.steam_id,v.player_key,v.display_name),
-      team_kill:v.team_kill, kills:v.kills, weapons:v.weapons, events:v.events
-    }));
     const roster=[...(match.blueTeam||[]),...(match.redTeam||[])].map(player=>({
       player,stats:findStatsForPlayer(match.player_stats||[],player)||{}
     }));
@@ -82,6 +76,12 @@ function createDashboard({
     for(const event of damageEvents){
       event.otherClasses=roundClasses(event.round_num,event.otherId,null,event.otherName);
     }
+    const attackers=(match.kill_victims||[]).map(v=>({
+      round_num:v.round_num, player_key:v.victim_key, steam_id:v.victim_steam_id,
+      display_name:v.victim_name, attacker_name:v.display_name,
+      otherClasses:roundClasses(v.round_num,v.steam_id,v.player_key,v.display_name),
+      team_kill:v.team_kill, kills:v.kills, weapons:v.weapons, events:v.events
+    }));
     const victims=(match.kill_victims||[]).map(v=>({...v,
       otherClasses:roundClasses(v.round_num,v.victim_steam_id,v.victim_key,v.victim_name)}));
     const roundIds=[...new Set([...rounds,...roundRows].map(r=>Number(r.round_num)).filter(n=>n>0))].sort((a,b)=>a-b);
