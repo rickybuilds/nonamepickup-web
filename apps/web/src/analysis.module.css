@@ -934,15 +934,29 @@
   aspect-ratio: 2.15;
   object-fit: cover;
 }
-.weaponArt {
-  display: block;
-  width: 100%;
-  height: clamp(74px, 7vw, 115px);
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
+.artPicker[data-maps="false"] {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 8px;
 }
-.artPicker .weaponArt { width: 82%; margin-top: 12px; }
+.artPicker[data-maps="false"] button, .weaponViewer {
+  background: radial-gradient(ellipse at 50% 40%, #253444, #101821 78%);
+}
+.artPicker[data-maps="false"] img {
+  height: clamp(66px, 5vw, 90px);
+  object-fit: contain;
+  padding: 5px;
+}
+.artPicker[data-maps="false"] b {
+  font-size: var(--text-meta);
+  padding: 3px 6px 9px;
+}
+.artPicker [data-weapon="weapon-19"] b { color: #70bdf5; }
+.artPicker [data-weapon="weapon-18"] b { color: #ffd166; }
+.weaponViewer { min-width: 0; text-align: center; }
+.weaponViewer :is(canvas,img) { width: 100%; aspect-ratio: 2.3; object-fit: contain; }
+.weaponViewer canvas { cursor: grab; touch-action: pan-y; }
+.weaponViewer canvas:active { cursor: grabbing; }
+.weaponViewer button { color: var(--accent); padding: 6px; }
 .selection {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
@@ -955,7 +969,7 @@
   height: clamp(125px, 10vw, 180px);
   object-fit: cover;
 }
-.selection .weaponArt { height: clamp(120px, 10vw, 160px); }
+.selection:has(.weaponViewer) { grid-template-columns: 1fr 2fr; }
 .selection .row { justify-content: start; gap: 16px; }
 .selection h3, .explorerBoards h3 { margin: 0; font-size: var(--text-panel); }
 .selection dl {
@@ -997,6 +1011,7 @@
 .explorerBoards section:last-child .explorerTrack span { background: #70bdf5; }
 .expandMaps { color: var(--accent); padding: 10px 0; }
 @media (max-width: 1150px) {
+  .artPicker[data-maps="false"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .explorerRank { grid-template-columns: 20px minmax(0, 1.8fr) 1fr 7ch; gap: 8px; }
 }
 @media (max-width: 960px) {
@@ -1005,7 +1020,7 @@
   .selection dl { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .selection dl div + div { border: none; padding: 0; }
   .selection dd { font-size: var(--text-panel); }
-  .artPicker, .artPicker[data-maps="true"] {
+  .artPicker[data-maps="true"] {
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 165px;
@@ -1014,8 +1029,18 @@
   }
 }
 @media (max-width: 600px) {
-  .selection { grid-template-columns: minmax(0, 1fr); }
+  .selection, .selection:has(.weaponViewer) { grid-template-columns: minmax(0, 1fr); }
   .selection dl { grid-template-columns: repeat(2, 1fr); }
   .explorerRank { grid-template-columns: 20px minmax(0, 1fr) auto; }
   .explorerTrack { grid-row: 2; grid-column: 2 / -1; height: 5px; }
+}
+@media (max-width: 960px) {
+  .artPicker[data-maps="false"] {
+    grid-template-columns: none;
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    grid-auto-columns: 140px;
+    overflow-x: auto;
+    padding: 4px 4px 10px;
+  }
 }

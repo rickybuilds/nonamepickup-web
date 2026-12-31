@@ -1,4 +1,4 @@
-import "./weaponArt.css";
+import { WeaponViewer, weaponIds, thumbnail } from "./WeaponViewer";
 import { MapImage } from "./Results";
 import { names } from "./weaponNames";
 import { useEffect, useState } from "react";
@@ -413,16 +413,17 @@ function ExplorerRanks({ rows, players }: { rows: Row[]; players?: Map<string, I
 
 function Explorer({ a, maps }: { a: Report; maps: boolean }) {
   const key = maps ? "map" : "weapon";
-  const rows = maps ? a.maps.details : a.weapons.totals.filter(row => row.weapon !== "suicide");
+  const rows = maps ? a.maps.details : a.weapons.totals.filter(row => weaponIds.includes(row.weapon!));
+  const ids = maps ? rows.map(row => row.map!) : weaponIds;
   const [standing, rankBy] = useState<
     "matches" | "total_kills" | "average_team_score"
   >("matches");
   const [choice, set] = useState("");
   const players = usePlayers();
   const roster = new Map<string, Identity>(players.data?.all.map(p => [p.id, p]));
-  const entry = rows.find(r => r[key] === choice) || rows[0];
-  if (!entry) return <p>No records available.</p>;
-  const id = entry[key]!;
+  const id = ids.includes(choice) ? choice : rows[0]?.[key] ?? ids[0];
+  if (!id) return <p>No records available.</p>;
+  const entry = rows.find(r => r[key] === id);
   const leaders = (maps ? a.maps : a.weapons).leaders.filter(r => r[key] === id);
   const rankings = maps ? a.maps.details
     .filter(r => r[standing] != null && (standing !== "average_team_score" ||
@@ -431,40 +432,41 @@ function Explorer({ a, maps }: { a: Report; maps: boolean }) {
     .sort((a, b) => b.value - a.value)
     : a.weapons.maps.filter(r => r.weapon === id);
   const display = (value: string) => maps ? value : names[value] || value;
-  const art = (value: string) => maps ? <MapImage name={value} preview={false} /> :
-    <span aria-hidden="true" className={"analytics-weapon-art " + s.weaponArt + " " + value} />;
-  const featured = rows.slice(0, maps ? 5 : 6);
-  if (!featured.includes(entry)) featured[featured.length - 1] = entry;
-  const stats = [
+  const featured = maps ? ids.slice(0, 5) : ids;
+  if (!featured.includes(id)) featured[featured.length - 1] = id;
+  const stats = entry ? [
     ["Games", fmt(entry.matches)],
     ["Total kills", fmt(maps ? entry.total_kills : entry.value)],
     [maps ? "Games · 30 days" : "Kills · 30 days", fmt(entry.last_30_days)],
     [maps ? "Games · 90 days" : "Kills · 90 days", fmt(entry.last_90_days)],
-  ];
-  if (maps) stats.push(["Avg team score", fmt(entry.average_team_score)]);
+  ] : [];
+  if (maps && entry) stats.push(["Avg team score", fmt(entry.average_team_score)]);
   return (
     <div className={s.explorer}>
       <div className={s.row}>
         <h2>{maps ? "Map" : "Weapon"} <em>records</em></h2>
         <select aria-label={maps ? "Browse all maps" : "Browse all weapons"}
           value={id} onChange={e => set(e.target.value)}>
-          {rows.map(r => <option key={r[key]} value={r[key]}>{display(r[key]!)}</option>)}
+          {ids.map(value => <option key={value} value={value}>{display(value)}</option>)}
         </select>
       </div>
       <div className={s.artPicker} data-maps={maps}>
-        {featured.map(r => (
-          <button key={r[key]} aria-pressed={id === r[key]} onClick={() => set(r[key]!)}>
-            {art(r[key]!)}<b>{display(r[key]!)}</b>
+        {featured.map(value => (
+          <button key={value} data-weapon={maps ? undefined : value}
+            aria-pressed={id === value} onClick={() => set(value)}>
+            {maps ? <MapImage name={value} preview={false} /> : <img src={thumbnail(value)} alt="" />}
+            <b>{display(value)}</b>
           </button>
         ))}
       </div>
       <section className={s.selection} aria-live="polite">
-        {art(id)}
+        {maps ? <MapImage name={id} preview={false} /> : <WeaponViewer id={id} />}
         <div>
           <div className={s.row}>
             <h3>{display(id)}</h3>
             {maps && <a href={mapLink(id)}>Open map ↗</a>}
           </div>
+          {!entry && <p>No recorded stats for this weapon.</p>}
           <dl>
             {stats.map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}
           </dl>

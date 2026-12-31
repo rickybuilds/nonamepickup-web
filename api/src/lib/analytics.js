@@ -934,10 +934,6 @@ function buildAnalytics(db, limit = 10, options = {}) {
               CROSS JOIN cutoffs c
               WHERE w.weapon IS NOT NULL AND w.weapon NOT IN ('', 'suicide') AND m.status = 'completed'
               GROUP BY w.weapon
-              HAVING value > 0
-              -- Reserve one of the twelve slots for Dispenser when it has kills.
-              ORDER BY (w.weapon = 'weapon-16') DESC, value DESC, matches DESC, weapon COLLATE NOCASE
-              LIMIT 12
             )
             SELECT * FROM weapon_totals
             ORDER BY value DESC, matches DESC, weapon COLLATE NOCASE
@@ -966,6 +962,7 @@ function buildAnalytics(db, limit = 10, options = {}) {
                AND ps.player_key = w.player_key
               WHERE w.weapon IS NOT NULL
                 AND w.weapon NOT IN ('', 'suicide')
+                AND EXISTS (SELECT 1 FROM matches m WHERE m.match_id = w.match_id AND m.status = 'completed')
                 AND COALESCE(ps.identity, NULLIF(w.player_key, '')) IS NOT NULL
               GROUP BY w.weapon, COALESCE(ps.identity, w.player_key)
             ),
