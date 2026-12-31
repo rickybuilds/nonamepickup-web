@@ -1,4 +1,5 @@
 import playerStyles from "./players.module.css";
+import "./mapPreview";
 // Provide only the helpers used by the shared timer UI.
 const supporters = new Set<string>();
 Object.assign(window, {
@@ -29,6 +30,7 @@ Object.assign(window, {
     const name = encodeURIComponent(map.trim());
     if (img.dataset.currentMap === name) return;
     img.dataset.currentMap = name;
+    img.dataset.mapPreview = map;
     img.alt = options.alt ?? map + " map preview";
     const sources = [
       "/assets/images/maps/" + name + ".webp",
