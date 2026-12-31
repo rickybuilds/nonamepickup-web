@@ -41,10 +41,13 @@ class ReportStore {
       handle = await fs.open(this.file(kind), "r");
       if ((await handle.stat()).size > this.maxBytes) return null;
       const saved = JSON.parse(await handle.readFile("utf8"));
-      if (saved.version !== reportVersion(kind) || saved.databaseKey !== this.databaseKey ||
+      // V2 analytics has the same response shape but limited weapon coverage.
+      // Serve it only as stale while the background worker builds V3.
+      const legacy = kind === "analytics" && saved.version === 2 && reportVersion(kind) === 3;
+      if ((!legacy && saved.version !== reportVersion(kind)) || saved.databaseKey !== this.databaseKey ||
           !Number.isFinite(saved.generatedAt) || saved.generatedAt > this.now() + 60_000 ||
           this.now() - saved.generatedAt > this.maxAgeMs || !validBodies(kind, saved.bodies)) return null;
-      return { generatedAt: saved.generatedAt, bodies: saved.bodies, revision: saved.revision };
+      return { generatedAt: saved.generatedAt, bodies: saved.bodies, revision: legacy ? undefined : saved.revision };
     } catch { return null; } // Missing, unreadable or incomplete snapshots are cold starts.
     finally { if (handle) await handle.close(); }
   }
