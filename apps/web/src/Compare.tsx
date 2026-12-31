@@ -21,6 +21,12 @@ import { SupporterGem, Avatar, Failure, useSupporters } from "./PlayerUI";
 import h from "./home.module.css";
 import s from "./players.module.css";
 
+function ratingLabel(player: Standing) {
+  if (player.hidden) return "Elo private";
+  if (player.elo == null) return "Unrated";
+  return player.elo + " Elo · Rank " + eloBand(player.elo);
+}
+
 function Picker({
   side,
   rank,
@@ -48,8 +54,7 @@ function Picker({
           <a className={c.person} href={profile(id)}>
             {selected.player}<SupporterGem id={id} />
           </a>
-          <b>{selected.hidden ? "Elo private" : selected.elo == null ? "Unrated" :
-            selected.elo + " Elo · Rank " + eloBand(selected.elo)}</b>
+          <b>{ratingLabel(selected)}</b>
           <button aria-label={"Change " + side} onClick={() => choose("")}>Change player ▾</button>
         </div>
         {medal && !selected.hidden && <img className={c.medal} src={medal} alt={"Leaderboard #" + rank} />}
@@ -78,7 +83,7 @@ function Picker({
                 }}
               >
                 <span className={c.person}>{p.player}<SupporterGem id={p.id} /></span>
-                <small>{p.id.slice(-5)}</small>
+                <small>{ratingLabel(p)}</small>
               </button>
             ))
           ) : (
@@ -94,7 +99,7 @@ function Picker({
           <option value="">Browse players</option>
           {choices.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.player}{supporters?.has(p.id) ? " \u{1F48E}" : ""} · {p.id.slice(-5)}
+              {p.player}{supporters?.has(p.id) ? " \u{1F48E}" : ""} · {ratingLabel(p)}
             </option>
           ))}
         </select>
