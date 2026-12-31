@@ -316,7 +316,7 @@
   height: 100%;
   background: #71d9ae;
 }
-.board .form {
+:is(.board, .lastTen) .form {
   gap: 3px;
 }
 .board .trend svg {
@@ -327,7 +327,7 @@
   width: 38px;
   height: 38px;
 }
-.board .form > [data-result] {
+:is(.board, .lastTen) .form > [data-result] {
   position: relative;
   display: grid;
   place-items: center;
@@ -336,21 +336,21 @@
   background: #293444;
   font-size: 12px;
 }
-.board .form > [data-result="W"] {
+:is(.board, .lastTen) .form > [data-result="W"] {
   background: #153e34;
   color: #99f3cb;
 }
-.board .form > [data-result="L"] {
+:is(.board, .lastTen) .form > [data-result="L"] {
   background: #502629;
   color: #ffb4af;
 }
-.board .form sup {
+:is(.board, .lastTen) .form sup {
   top: -9px;
   left: 50%;
   transform: translateX(-50%);
   line-height: 1;
 }
-.board .form a:is(:hover,:focus-visible) {
+:is(.board, .lastTen) .form a:is(:hover,:focus-visible) {
   outline: 2px solid var(--accent);
 }
 .gamePreview {
@@ -702,17 +702,59 @@
 .bar meter::-webkit-meter-optimum-value {
   background: #86b8ea;
 }
+.classTime .bar {
+  grid-template-columns: minmax(112px, 1fr) 1.4fr 6ch 6ch;
+  padding: 3px 0;
+  gap: 10px;
+}
+.classTime .bar b img {
+  width: 36px;
+  height: 38px;
+  image-rendering: pixelated;
+}
+.classTime small {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .plot {
+  position: relative;
+  margin: 14px 9px 0 52px;
+  height: clamp(215px, 18vw, 290px);
   color: var(--accent);
-  height: 170px;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent 0 41px,
-    #26303c 41px 42px
-  );
   cursor: crosshair;
 }
+.tick {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid #2a3746;
+}
+.tick small {
+  position: absolute;
+  right: calc(100% + 9px);
+  transform: translateY(-55%);
+}
+.eloTip {
+  position: absolute;
+  width: 136px;
+  padding: 8px 10px;
+  background: #101923f5;
+  color: white;
+  border: 1px solid #536276;
+  font-size: var(--text-small);
+  pointer-events: none;
+  z-index: 1;
+}
+.eloTip small {
+  display: block;
+}
+.trendDelta {
+  color: #7bddb7;
+}
+.trendDelta[data-down="true"] {
+  color: #ff8784;
+}
 .plot svg {
+  position: relative;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -931,36 +973,80 @@
     grid-template-columns: 26px repeat(12, 1fr);
   }
 }
+.playerMast {
+  padding: 20px 0;
+}
+.playerMast .identity {
+  margin: 12px 0 16px;
+}
+.playerMast .identity > div:first-of-type {
+  min-width: 0;
+}
+.activityDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #8995a5;
+}
+.activityDot[data-active="true"] {
+  background: #67dfac;
+}
+.band {
+  display: block;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-bottom: 4px;
+}
+.playerMast .eloPanel {
+  width: min(21rem, 100%);
+}
 .lastTen {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 10px;
-  align-items: center;
-  margin-top: 5px;
+  flex: none;
+  margin-left: auto;
+  padding-left: clamp(20px, 3vw, 60px);
+  border-left: 1px solid #435268;
+  display: grid;
+  gap: 9px;
+}
+.lastTen > b {
+  text-transform: uppercase;
+  font-size: var(--text-small);
 }
 .lastTen .form {
-  gap: 0;
-  max-width: 100%;
+  gap: clamp(3px, .45vw, 9px);
+  margin-top: 4px;
 }
-.lastTen a {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  min-width: 0;
-  height: 30px;
-  color: #cdd8e6;
+.lastTen .form > a[data-result] {
+  width: clamp(24px, 2.2vw, 38px);
+  height: clamp(28px, 2.2vw, 38px);
+  font-size: var(--text-small);
   text-decoration: none;
 }
-.lastTen a:is(:hover, :focus-visible) {
-  background: #273646;
-  border-radius: 3px;
+@media (max-width: 1100px) {
+  .playerMast .identity {
+    flex-wrap: wrap;
+  }
+  .lastTen {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
 }
-.lastTen .form sup {
-  top: -4px;
-  left: 50%;
-  transform: translateX(-50%);
-  line-height: 1;
+@media (max-width: 800px) {
+  .playerMast .identity > div:first-of-type {
+    min-width: 130px;
+  }
+  .lastTen .form > a[data-result] {
+    width: min(8vw, 34px);
+  }
+  .playerMast .eloPanel {
+    width: 100%;
+  }
 }
 .tools label:has(input[type="checkbox"]) {
   display: flex;
@@ -1145,4 +1231,64 @@
 .mapRecord strong {
   color: #ff9e51;
   font-size: 1.4rem;
+}
+.mapOverview {
+  border-top: 1px solid var(--line);
+  margin-bottom: 28px;
+}
+.mapOverview .mapRecord {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.mapOverview label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 440px;
+  font: 700 var(--text-panel)/1 var(--display);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mapOverview select {
+  min-width: 0;
+  font: 500 var(--text-small) var(--sans);
+}
+.mapStrip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+.mapStrip button {
+  display: grid;
+  gap: 5px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding: 0;
+  color: inherit;
+}
+.mapStrip img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+.mapStrip button:is([aria-pressed="true"], :hover, :focus-visible) {
+  color: var(--accent);
+}
+.mapStrip button:is([aria-pressed="true"], :hover, :focus-visible) img {
+  border-color: var(--accent);
+}
+@media (max-width: 1000px) {
+  .mapStrip {
+    grid-auto-flow: column;
+    grid-auto-columns: 180px;
+    grid-template-columns: none;
+    overflow-x: auto;
+    padding-bottom: 10px;
+  }
+  .classTime .bar {
+    gap: 5px;
+    font-size: var(--text-small);
+  }
 }

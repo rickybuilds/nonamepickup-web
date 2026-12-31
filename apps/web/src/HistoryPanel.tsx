@@ -1,3 +1,4 @@
+import { RecentGames } from "./RecentGames";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type Game, useData, profile, date, signed, compare } from "./players";
@@ -80,30 +81,33 @@ function outcome(m: Game, id: string) {
         ? "W"
         : "L";
 }
-export function LastTen({ id }: { id: string }) {
-  // Share the overview history request, including room for admin adjustments.
+export function LastTen({ id, name, hidden }: { id: string; name: string; hidden: boolean }) {
   const { data } = useData<Game[]>("player/" + encodeURIComponent(id) + "/recent?limit=15");
-  const matches = data?.filter(m => m.status === "completed").slice(0, 10);
-  if (!matches?.length) return null;
+  const games = data?.filter(m => m.status === "completed").slice(0, 10).map(m => ({
+    match_id: m.id,
+    map_name: m.map_name,
+    created_at: m.created_at,
+    score_blue: m.score_blue,
+    score_red: m.score_red,
+    result: outcome(m, id),
+    is_mvp: m.is_mvp,
+    delta: hidden ? undefined : m.delta ?? undefined,
+  }));
+  if (!games?.length) return null;
+  const count = (result: string) => games.filter(g => g.result === result).length;
+  const summary = [
+    [count("W"), "win", "wins"],
+    [count("L"), "loss", "losses"],
+    [count("T"), "tie", "ties"],
+    [count("—"), "unknown", "unknown"],
+    [games.filter(g => g.is_mvp).length, "MVP", "MVPs"],
+  ].filter(([n]) => n).map(([n, one, many]) => n + " " + (n === 1 ? one : many));
   return (
-    <span className={s.lastTen}>
-      Last {matches.length}
-      <span className={s.form} aria-label="Recent results, newest first">
-        {matches.map(m => {
-          const result = outcome(m, id);
-          const score = m.score_blue == null || m.score_red == null ? "" :
-            team(m, id) === "RED" ? m.score_red + "–" + m.score_blue : m.score_blue + "–" + m.score_red;
-          const label = [result, m.map_name, score, date(m.created_at), m.is_mvp && "MVP"]
-            .filter(Boolean).join(" · ");
-          return (
-            <a key={m.id} href={"match.html?id=" + encodeURIComponent(m.id)}
-              title={label} aria-label={label} data-result={result}>
-              {result}{m.is_mvp && <sup>★</sup>}
-            </a>
-          );
-        })}
-      </span>
-    </span>
+    <div className={s.lastTen}>
+      <b>Last {games.length}</b>
+      <RecentGames name={name} games={games} />
+      <small>{summary.join(" · ")}</small>
+    </div>
   );
 }
 

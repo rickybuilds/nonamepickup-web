@@ -14,6 +14,7 @@ import { TrophyCabinet } from "./TrophyCabinet";
 import { WrappedLaunch } from "./WrappedLaunch";
 import { classArt, ProfileFrame, Metrics, useProfileTab } from "./ProfileFrame";
 import { Failure } from "./PlayerUI";
+import { MapImage } from "./Results";
 import { HistoryPanel, LastTen } from "./HistoryPanel";
 import { Events } from "./Events";
 import { site, showClassic } from "./feeds";
@@ -25,13 +26,20 @@ const medals = import.meta.glob<string>(
   { eager: true, import: "default" },
 );
 
+function eloBand(elo: number) {
+  const limits = [300, 720, 1050, 1390, 1640, 2000, 2460, 2730, 3010, 3200, 3599];
+  const band = limits.findIndex(max => elo <= max);
+  return band < 0 ? "S" : band === 0 ? "NR" : String(band);
+}
+
 function Trend({ history }: { history: Point[] }) {
   const [size, set] = useState(50);
   const [index, hover] = useState<number>();
   const points = history.filter((p) => Number.isFinite(p.elo)).slice(-size);
   const values = points.map((p) => p.elo);
-  const high = Math.max(...values),
-    low = Math.min(...values);
+  const step = Math.max(1, Math.ceil((Math.max(...values) - Math.min(...values)) / 5));
+  const low = Math.min(...values);
+  const high = low + 5 * step;
   const i = Math.min(index ?? points.length - 1, points.length - 1),
     point = points[i];
   const x = (j: number) => (j * 600) / Math.max(1, points.length - 1);
@@ -61,10 +69,6 @@ function Trend({ history }: { history: Point[] }) {
         <p>No rating history.</p>
       ) : (
         <>
-          <p aria-live="polite">
-            {date(point.ts)} · <strong>{point.elo} Elo</strong> (
-            {signed(point.delta)})
-          </p>
           <div
             className={s.plot}
             onPointerLeave={() => hover(undefined)}
@@ -81,6 +85,20 @@ function Trend({ history }: { history: Point[] }) {
               );
             }}
           >
+            {Array.from({ length: 6 }, (_, tick) => {
+              const value = high - tick * step;
+              return <span key={tick} className={s.tick} style={{ top: y(value) / 1.7 + "%" }}>
+                <small>{value.toLocaleString()}</small>
+              </span>;
+            })}
+            <div className={s.eloTip} style={{
+              left: `clamp(0px, calc(${x(i) / 6}% - 68px), 100% - 136px)`,
+              top: y(point.elo) < 85 ? "62%" : "6%",
+            }}>
+              <small>{date(point.ts)}</small>
+              <strong>{point.elo.toLocaleString()} Elo</strong>{" "}
+              <b className={s.trendDelta} data-down={point.delta < 0}>{signed(point.delta)}</b>
+            </div>
             <svg
               viewBox="0 0 600 170"
               preserveAspectRatio="none"
@@ -101,7 +119,7 @@ function Trend({ history }: { history: Point[] }) {
                 </linearGradient>
               </defs>
               <polygon
-                points={"0,170 " + line + " 600,170"}
+                points={"0,170 " + line + " " + x(points.length - 1) + ",170"}
                 fill="url(#rating)"
               />
               <polyline
@@ -127,7 +145,7 @@ function Trend({ history }: { history: Point[] }) {
             value={i}
             onChange={(e) => hover(Number(e.target.value))}
             aria-label="Explore Elo by game"
-            aria-valuetext={date(point.ts) + " " + point.elo + " Elo"}
+            aria-valuetext={date(point.ts) + " " + point.elo + " Elo " + signed(point.delta)}
           />
           <div className={s.between}>
             <small>{date(points[0].ts)}</small>
@@ -162,15 +180,19 @@ function MapRecord({ ratings, map, select }: {
       <output aria-live="polite">
         <strong>{wins}W &middot; {losses}L &middot; {ties}T</strong>
         <span>{games.toLocaleString()} {games === 1 ? "game" : "games"}</span>
-        <span>{wins + losses ? Math.round(wins * 100 / (wins + losses)) + "%" : "–"} win rate</span>
+        <span>{wins + losses ? (wins * 100 / (wins + losses)).toFixed(1) + "%" : "–"} win rate</span>
         {unknown > 0 && <span>{unknown} unconfirmed</span>}
       </output>
     </div>
   );
 }
 
-function Overview({ data }: { data: PlayerData }) {
+function Overview({ data, map, select }: { data: PlayerData; map: string; select: (map: string) => void }) {
   const { ratings: r, hampalyzer: c, classes } = data;
+  const records = r.mapRecords ?? [];
+  const maps = [...records].sort((a, b) => b.games - a.games).slice(0, 5);
+  const selected = records.find(row => row.map === map);
+  if (selected && !maps.includes(selected)) maps[4] = selected;
   const unknown = r.games - r.wins - r.losses - r.ties;
   return (
     <>
@@ -179,7 +201,7 @@ function Overview({ data }: { data: PlayerData }) {
         items={{
           Games: r.games,
           "W–L–T": r.record,
-          "Win rate": r.wins + r.losses ? r.win_pct + "%" : "—",
+          "Win rate": r.wins + r.losses ? (100 * r.wins / (r.wins + r.losses)).toFixed(1) + "%" : "—",
           "Best streak": r.best_streak,
           "Games / week": r.pugs_per_week,
           MVPs: c.linked ? c.mvp_games : "—",
@@ -201,7 +223,7 @@ function Overview({ data }: { data: PlayerData }) {
         ) : (
           <Trend history={r.history} />
         )}
-        <section>
+        <section className={s.classTime}>
           <h2>Class time</h2>
           {!classes.length && <p>No class time recorded.</p>}
           {classes.map((row) => (
@@ -213,13 +235,28 @@ function Overview({ data }: { data: PlayerData }) {
                 {row.class}
               </b>
               <meter min={0} max={100} value={row.pct} />
-              <small>
-                {row.hours}h · {row.pct}%
-              </small>
+              <small>{row.hours}h</small>
+              <small>{row.pct}%</small>
             </div>
           ))}
         </section>
       </div>
+      {!!maps.length && <section className={s.mapOverview}>
+        <MapRecord ratings={r} map={map} select={select} />
+        <div className={s.mapStrip}>
+          {maps.map(row => (
+            <button key={row.map} aria-pressed={map === row.map}
+              onClick={() => select(map === row.map ? "" : row.map)}>
+              <MapImage name={row.map} />
+              <b>{row.map}</b>
+              <small>
+                {row.games} {row.games === 1 ? "game" : "games"} · {row.wins}W {row.losses}L {row.ties}T
+                {row.wins + row.losses > 0 && " · " + (100 * row.wins / (row.wins + row.losses)).toFixed(1) + "%"}
+              </small>
+            </button>
+          ))}
+        </div>
+      </section>}
       <h2>Combat & objectives</h2>
       {c.linked && c.matches ? (
         <>
@@ -287,11 +324,12 @@ export default function Profile() {
       back={["leaderboard.html", "All players"]}
       subtitle={
         <>
+          <span className={s.activityDot} data-active={r.is_active} />
           {r.is_active ? "Active" : "Inactive"} · Last match{" "}
           {date(r.last_game_at)}
-          {r.is_active && <LastTen id={id} />}
         </>
       }
+      form={<LastTen id={id} name={p.name} hidden={r.hidden} />}
       rating={
         r.hidden ? (
           <span className={s.privateRating}>
@@ -300,18 +338,23 @@ export default function Profile() {
         ) : (
           <div className={s.eloPanel}>
             {medal ? (
-              <img src={medal} alt={"Rank " + rank} />
+              <img src={medal} alt={"Leaderboard #" + rank} title={"Leaderboard #" + rank} />
             ) : rank ? (
               <b className={s.rankNumber}>
-                <span>Rank</span> #{rank}
+                <span>Leaderboard</span> #{rank}
               </b>
             ) : (
               <b>{!legacy || board.data ? "Unranked" : "Current rating"}</b>
             )}
             <div>
-              <strong>{r.elo ?? "—"} <span>Elo</span></strong>
+              {r.elo != null && (
+                <b className={s.band} title="Elo band · use !elo to check your rank">
+                  Rank {eloBand(r.elo)}
+                </b>
+              )}
+              <strong>{r.elo?.toLocaleString() ?? "—"} <span>Elo</span></strong>
               <small>
-                Peak {r.peak_elo ?? "—"}
+                {r.elo != null && r.peak_elo === r.elo ? "Career high" : "Peak " + (r.peak_elo?.toLocaleString() ?? "—")}
                 {r.elo_window.delta != null && (
                   <>
                     {" · "}
@@ -353,8 +396,8 @@ export default function Profile() {
       }
     >
       {tab === 0 && <TrophyCabinet id={id} />}
-      {tab <= 2 && !!r.mapRecords?.length && <MapRecord ratings={r} map={map} select={setMap} />}
-      {tab === 0 && <Overview data={data} />}
+      {(tab === 1 || tab === 2) && !!r.mapRecords?.length && <MapRecord ratings={r} map={map} select={setMap} />}
+      {tab === 0 && <Overview data={data} map={map} select={setMap} />}
       {tab === 4 ? (
         <Events path={path} />
       ) : (

@@ -40,6 +40,7 @@ export function ProfileFrame({
   name,
   back,
   subtitle,
+  form,
   rating,
   primary,
   links,
@@ -52,6 +53,7 @@ export function ProfileFrame({
   name: string;
   back: [string, string];
   subtitle: ReactNode;
+  form?: ReactNode;
   rating: ReactNode;
   primary: ReactNode;
   links: ReactNode;
@@ -60,7 +62,7 @@ export function ProfileFrame({
   const support = useSupporters();
   return (
     <main className={s.page}>
-      <div className={s.mast}>
+      <div className={form ? s.playerMast + " " + s.mast : s.mast}>
         <div className={h.wrap}>
           <a href={back[0]} className={h.label}>
             ← {back[1]}
@@ -73,6 +75,7 @@ export function ProfileFrame({
               </h1>
               <small>{subtitle}</small>
             </div>
+            {form}
             <div className={s.rating}>{rating}</div>
           </div>
           <div className={s.links}>
