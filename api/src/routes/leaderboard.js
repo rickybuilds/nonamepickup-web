@@ -115,6 +115,9 @@ function buildLeaderboard(db, limit, days, parseIdList) {
           rc.delta,
           rc.ts,
           m.created_at,
+          m.map_name,
+          m.score_blue,
+          m.score_red,
           m.winner,
           m.blue_ids,
           m.red_ids,
@@ -172,6 +175,9 @@ function buildLeaderboard(db, limit, days, parseIdList) {
         before: row.before == null ? null : Number(row.before),
         delta: Number(row.delta || 0),
         created_at: Number(row.created_at),
+        map_name: row.map_name,
+        score_blue: row.score_blue,
+        score_red: row.score_red,
         result,
         is_mvp: !!row.is_mvp,
       });
@@ -204,6 +210,12 @@ function buildLeaderboard(db, limit, days, parseIdList) {
     const recentForm = history.slice(-10);
     row.recent_results = recentForm.map((item) => item.result || "?");
     row.recent_form = recentForm.map((item) => ({
+      match_id: item.match_id,
+      map_name: item.map_name,
+      score_blue: item.score_blue,
+      score_red: item.score_red,
+      created_at: item.created_at,
+      delta: Math.round(item.delta),
       result: item.result || "?",
       is_mvp: item.is_mvp,
     }));

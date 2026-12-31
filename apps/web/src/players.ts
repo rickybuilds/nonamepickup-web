@@ -35,7 +35,16 @@ export type Standing = Identity & {
   is_active: boolean;
   elo_delta_recent: number | null;
   elo_trend: number[];
-  recent_form: { result: string; is_mvp: boolean }[];
+  recent_form: {
+    result: string;
+    is_mvp: boolean;
+    match_id?: string;
+    map_name?: string | null;
+    score_blue?: number | null;
+    score_red?: number | null;
+    created_at?: number;
+    delta?: number;
+  }[];
 };
 export function useData<T>(path: string, enabled = true) {
   return useQuery({
