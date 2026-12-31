@@ -12,7 +12,7 @@ import {
   date,
 } from "./players";
 
-import { Name, Failure } from "./PlayerUI";
+import { SupporterGem, Name, Failure, useSupporters } from "./PlayerUI";
 import h from "./home.module.css";
 import s from "./players.module.css";
 
@@ -30,12 +30,13 @@ function Picker({
   choose: (v: string) => void;
 }) {
   const [term, set] = useState("");
+  const supporters = useSupporters();
   const selected = players.find((p) => p.id === id);
   if (selected)
     return (
       <div className={s.picked}>
         <div>
-          <Name person={selected} />
+          <Name person={selected} support={supporters?.has(selected.id)} />
           <small>
             {selected.hidden || selected.elo == null
               ? "Elo private"
@@ -69,7 +70,7 @@ function Picker({
                   choose(p.id);
                 }}
               >
-                <span>{p.player}</span>
+                <span>{p.player}<SupporterGem id={p.id} /></span>
                 <small>{p.id.slice(-5)}</small>
               </button>
             ))
@@ -86,7 +87,7 @@ function Picker({
           <option value="">Browse players</option>
           {choices.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.player} · {p.id.slice(-5)}
+              {p.player}{supporters?.has(p.id) ? " \u{1F48E}" : ""} · {p.id.slice(-5)}
             </option>
           ))}
         </select>
@@ -179,7 +180,7 @@ export default function Compare() {
                 </p>
                 {[data.players.p1, data.players.p2].map((p, i) => (
                   <a className={s.bar} key={p.id} href={profile(p.id)}>
-                    <b>{p.name}</b>
+                    <b>{p.name}<SupporterGem id={p.id} /></b>
                     <meter
                       min={0}
                       max={vs.p1_w + vs.p2_w || 1}

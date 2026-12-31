@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { classSplit, metrics, useRounds, roundKey, type Round, type Group } from "./roundRatings";
 import { useResults, type Match } from "./feeds";
-import { Failure } from "./PlayerUI";
+import { Failure, Gem } from "./PlayerUI";
 import { fmt, label, Totals } from "./ReportUI";
 import s from "./analysis.module.css";
 
@@ -31,7 +31,7 @@ function Breakdown({ rows, selected }: { rows: Round[]; selected: Round }) {
     <>
       <div className={s.focus}>
         <div>
-          <h3>{selected.name} · {matchLink(selected)}</h3>
+          <h3>{selected.name}{selected.supporter && <Gem />} · {matchLink(selected)}</h3>
           {selected.classTimes && <small>{classSplit(selected)}</small>}
         </div>
         <div>{new Date(selected.date * 1000).toLocaleDateString()}</div>
@@ -45,7 +45,7 @@ function Breakdown({ rows, selected }: { rows: Round[]; selected: Round }) {
       <div className={s.grid}>
         <section>
           <h3>Round breakdown</h3>
-          <p>Rival · {rival.name} · {matchLink(rival)} · NN {rival.rating}</p>
+          <p>Rival · {rival.name}{rival.supporter && <Gem />} · {matchLink(rival)} · NN {rival.rating}</p>
           <div className={s.scroll}>
             <table className={s.statTable}>
               <thead><tr><th>Stat</th><th>Selected</th><th>Average</th><th>Rival</th></tr></thead>
@@ -74,7 +74,7 @@ function Breakdown({ rows, selected }: { rows: Round[]; selected: Round }) {
                   <tr key={r.rank} data-active={r === selected}>
                     <td>#{r.rank}</td>
                     <td><button aria-pressed={r === rival} onClick={() => choose(comparisonKey(r))}>
-                      {r.name}
+                      {r.name}{r.supporter && <Gem />}
                     </button><small className={s.mobileMatch}>{matchLink(r)}</small></td>
                     <td>{matchLink(r)}</td><td>{r.rating}</td>
                   </tr>
@@ -143,7 +143,7 @@ function MapRounds({ map, match, target }: { map: string; match: string; target?
                     if (node) node.parentElement!.scrollTop = node.offsetTop - node.parentElement!.offsetTop;
                   } : undefined}
                   onClick={() => select(comparisonKey(r))}>
-                  <b>{r.name}</b> <em>#{fmt(r.rank)} of {fmt(g.rounds.length)}</em>
+                  <b>{r.name}{r.supporter && <Gem />}</b> <em>#{fmt(r.rank)} of {fmt(g.rounds.length)}</em>
                   <small>R{r.round} · {title(g)}</small>
                   {browsing && <small>#{r.match} · {new Date(r.date * 1000).toLocaleDateString()}</small>}
                 </button>
@@ -155,7 +155,7 @@ function MapRounds({ map, match, target }: { map: string; match: string; target?
       </section>
       {active && (
         <section className={s.roundDetail} aria-label="Selected round">
-          <p role="status"><strong>{active.r.name}</strong> ranked <em>#{fmt(active.r.rank)} of {fmt(active.g.rounds.length)}</em> in {title(active.g)} on {map}.</p>
+          <p role="status"><strong>{active.r.name}{active.r.supporter && <Gem />}</strong> ranked <em>#{fmt(active.r.rank)} of {fmt(active.g.rounds.length)}</em> in {title(active.g)} on {map}.</p>
           <Breakdown key={comparisonKey(active.r)} rows={active.g.rounds} selected={active.r} />
         </section>
       )}

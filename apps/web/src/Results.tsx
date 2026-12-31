@@ -1,3 +1,4 @@
+import { SupporterGem } from "./PlayerUI";
 import { useState } from "react";
 import { ArrowRight, ChevronRight, Search } from "lucide-react";
 import { type Match, useResults } from "./feeds";
@@ -49,7 +50,7 @@ function Report({ match }: { match: Match }) {
                 key={player.id}
                 href={"player.html?id=" + encodeURIComponent(player.id)}
               >
-                {player.name}
+                {player.name}<SupporterGem id={player.id} />
               </a>
             ))}
           </div>

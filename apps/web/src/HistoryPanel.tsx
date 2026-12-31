@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type Game, useData, profile, date, signed, compare } from "./players";
-import { Failure } from "./PlayerUI";
+import { SupporterGem, Failure } from "./PlayerUI";
 import { MapImage } from "./Results";
 import { checkRatingsResponse, ratingsRetry } from "./roundRatings";
 
@@ -244,7 +244,7 @@ export function HistoryPanel({
                         <tbody>
                           {rows.map((row) => (
                             <tr key={row.id}>
-                              <td><a href={profile(row.id)} title={row.name}>{row.name}</a></td>
+                              <td><a href={profile(row.id)} title={row.name}>{row.name}<SupporterGem id={row.id} /></a></td>
                               <td>
                                 <a href={compare(id, row.id)} aria-label={"Compare with " + row.name}>
                                   Compare

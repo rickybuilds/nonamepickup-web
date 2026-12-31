@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useData } from "./players";
 import { names } from "./weaponNames";
-import { Failure } from "./PlayerUI";
+import { SupporterGem, Failure } from "./PlayerUI";
 
 import s from "./players.module.css";
 
@@ -45,8 +45,8 @@ type Log = {
     round: number;
     eventTimeText: string;
     weapon: string;
-    attacker: { class: string; name: string };
-    victim: { name: string };
+    attacker: { discord_id?: string; class: string; name: string };
+    victim: { discord_id?: string; name: string };
   }[];
 };
 export function Events({ path }: { path: string }) {
@@ -187,6 +187,7 @@ export function Events({ path }: { path: string }) {
                 p.victimName,
                 p.kills,
                 () => drill({ victim: p.victimId || p.victimName, rival: "" }),
+                p.victimId,
               ]),
               "Biggest rivals": data.biggestRivals.map((p) => [
                 p.attackerName,
@@ -194,6 +195,7 @@ export function Events({ path }: { path: string }) {
                 p.attackerId
                   ? () => drill({ rival: p.attackerId!, victim: "" })
                   : null,
+                p.attackerId,
               ]),
               "Aliases · kills": data.aliasHistory.map((p) => [
                 p.name,
@@ -213,14 +215,14 @@ export function Events({ path }: { path: string }) {
                 rows.length > 0 && (
                   <details key={label}>
                     <summary>{label}</summary>
-                    {rows.map(([name, v, action], i) => (
+                    {rows.map(([name, v, action, badgeId], i) => (
                       <div key={i} className={s.between}>
                         {typeof action === "function" ? (
                           <button onClick={action}>
-                            {String(name || "Unknown")}
+                            {String(name || "Unknown")}{typeof badgeId === "string" && <SupporterGem id={badgeId} />}
                           </button>
                         ) : (
-                          <span>{String(name || "Unknown")}</span>
+                          <span>{String(name || "Unknown")}{typeof badgeId === "string" && <SupporterGem id={badgeId} />}</span>
                         )}
                         <strong>{String(v)}</strong>
                       </div>
@@ -249,10 +251,10 @@ export function Events({ path }: { path: string }) {
                   R{e.round} · {e.eventTimeText}
                 </span>
                 <span>
-                  {e.attacker.name} · {e.attacker.class || "Unknown class"}
+                  {e.attacker.name}<SupporterGem id={e.attacker.discord_id} /> · {e.attacker.class || "Unknown class"}
                 </span>
                 <span>
-                  {weaponLabel(e.weapon)} → {e.victim.name || "Unknown"}
+                  {weaponLabel(e.weapon)} → {e.victim.name || "Unknown"}<SupporterGem id={e.victim.discord_id} />
                 </span>
               </a>
             ))

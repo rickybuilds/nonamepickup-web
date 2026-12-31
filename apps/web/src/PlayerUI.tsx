@@ -12,9 +12,7 @@ export function Gem() {
       aria-label="Server supporter"
       role="img"
       className={s.gem}
-    >
-      💎
-    </span>
+    />
   );
 }
 
@@ -44,10 +42,14 @@ export function useSupporters() {
         signal,
         credentials: "omit",
       });
-      return new Set<string>((await response.json()).supporters ?? []);
+      return new Set<string>(((await response.json()).supporters ?? []).map(String));
     },
     staleTime: 300000,
   }).data;
+}
+export function SupporterGem({ id }: { id?: string | number | null }) {
+  const supporters = useSupporters();
+  return id && supporters?.has(String(id)) ? <Gem /> : null;
 }
 export function Name({
   person,

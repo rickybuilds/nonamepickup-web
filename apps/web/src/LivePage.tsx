@@ -3,7 +3,7 @@ import { Radio, Play, ArrowUpRight } from "lucide-react";
 import { type Player, usePending, useQueue } from "./feeds";
 import { sessions, waiting } from "./liveData";
 import { profile, query } from "./players";
-import { Gem, useSupporters, Failure } from "./PlayerUI";
+import { Gem, useSupporters, Failure, SupporterGem } from "./PlayerUI";
 import { report, arena } from "./MatchList";
 import { MapImage } from "./Results";
 import { classArt } from "./ProfileFrame";
@@ -110,6 +110,10 @@ function Stream({
 }
 function Scoreboard({ game }: { game: Session }) {
   const { state: l, map, id, blue, red, scores } = game;
+  const captureId = (name?: string) => {
+    const matches = [...blue, ...red].filter(p => name && p.name === name);
+    return matches.length === 1 ? matches[0].id : undefined;
+  };
   const events = l.events?.length ? l.events : l.lastCap ? [l.lastCap] : [];
   return (
     <section className={s.board}>
@@ -157,7 +161,7 @@ function Scoreboard({ game }: { game: Session }) {
         events.map((e, i) => (
           <div className={s.event} key={i}>
             <div>
-              <strong>{e.player || "Unknown player"}</strong>
+              <strong>{e.player || "Unknown player"}<SupporterGem id={captureId(e.player)} /></strong>
               <small>
                 {e.teamLabel ||
                   (e.player && e.text?.startsWith(e.player + " ")

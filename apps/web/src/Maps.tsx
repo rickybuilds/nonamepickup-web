@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useFeed } from "./communityFeeds";
 import { profile, compare, date, query, useData } from "./players";
-import { Gem, useSupporters, Failure } from "./PlayerUI";
+import { SupporterGem, Gem, useSupporters, Failure } from "./PlayerUI";
 import { MapImage } from "./Results";
 import { MapLayer } from "./MapLayer";
 import {
@@ -109,7 +109,7 @@ function Pairs({ games }: { games: Fixture[] }) {
           {count(duos).map(({ a, b, n }) => (
             <a className={s.pair} key={a.id + b.id} href={compare(a.id, b.id)}>
               <strong>
-                {a.name} {duos ? "+" : "vs"} {b.name}
+                {a.name}<SupporterGem id={a.id} /> {duos ? "+" : "vs"} {b.name}<SupporterGem id={b.id} />
               </strong>
               <small>
                 {n} {duos ? "wins" : "games"}
@@ -248,7 +248,7 @@ function MapProfile({ name }: { name: string }) {
           )}
           {most && (
             <a href={profile(most.id)}>
-              Most games · {most.player} ({most.gp}) →
+              Most games · {most.player}<SupporterGem id={most.id} /> ({most.gp}) →
             </a>
           )}
         </div>

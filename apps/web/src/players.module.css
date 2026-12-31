@@ -969,11 +969,14 @@
     padding: 10px;
   }
 }
-.gem {
+.gem:not([hidden]) {
   display: inline-block;
-  font-size: var(--text-small);
-  line-height: 1;
-  vertical-align: middle;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: 0.22em;
+  font-size: 0.93em;
+  vertical-align: -0.12em;
+  background: url("./supporter.svg") center / contain no-repeat;
   flex: none;
 }
 .identity .gem {

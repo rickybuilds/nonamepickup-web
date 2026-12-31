@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SupporterGem } from "./PlayerUI";
 import { Heart } from "lucide-react";
 import s from "./premiere.module.css";
 
@@ -43,7 +44,7 @@ export function MessagePreview({
       <small>PRIVATE REHEARSAL // MESSAGE PREVIEW ONLY · NOTHING SENT</small>
       {games > 0 && games === wins + losses + ties ? (
         <>
-          <h1>{recap.name}, your 2026 Wrapped is here!</h1>
+          <h1>{recap.name}<SupporterGem id={id} />, your 2026 Wrapped is here!</h1>
           <p>
             You played the pickups. You captured the flags. You blamed the bot.
             We kept the receipts.

@@ -1,3 +1,4 @@
+import { SupporterGem } from "./PlayerUI";
 import { support, publicSeason, review } from "./Premiere";
 import { useYears } from "./WrappedLaunch";
 import { useState, type MouseEvent } from "react";
@@ -19,7 +20,7 @@ import s from "./community.module.css";
 function Player({ person }: { person: Person }) {
   return person.id ? (
     <a href={"player.html?id=" + encodeURIComponent(person.id)}>
-      {person.player}
+      {person.player}<SupporterGem id={person.id} />
     </a>
   ) : (
     <span>{person.player}</span>

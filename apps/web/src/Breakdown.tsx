@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { read, type Match } from "./feeds";
 import { Shell, fmt, signed, label } from "./ReportUI";
-import { MatchFailure, Failure } from "./PlayerUI";
+import { reportPlayerId, type Game as Roster } from "./matchIdentity";
+import { SupporterGem, MatchFailure, Failure, useSupporters } from "./PlayerUI";
 import s from "./analysis.module.css";
 type Field = {
   raw: number;
@@ -26,9 +27,9 @@ type Candidate = {
   };
   reasons?: string[];
 };
-type Game = Match & {
+type Game = Match & Roster & {
   mvp_source: string;
-  match_mvps: { mvp_display_name: string; rounds: number[] }[];
+  match_mvps: { mvp_player_key?: string; mvp_display_name: string; rounds: number[] }[];
   nn_mvp?: {
     available: boolean;
     reason?: string;
@@ -40,6 +41,8 @@ type Game = Match & {
 };
 function Score({ game }: { game: Game }) {
   const [key, select] = useState("");
+  const supporters = useSupporters();
+  const playerId = reportPlayerId(game);
   const nn = game.nn_mvp;
   const winner = nn?.winner;
   const player = nn?.players.find((p) => p.player_key === key) || winner;
@@ -57,9 +60,11 @@ function Score({ game }: { game: Game }) {
       {!official && (
         <p>
           Hampalyzer awards ·{" "}
-          {game.match_mvps
-            .map((m) => m.mvp_display_name + " (R" + m.rounds.join(", R") + ")")
-            .join(" · ") || "No awards recorded"}
+          {game.match_mvps.length ? game.match_mvps.map((m, i) => (
+            <span key={i}>
+              {i > 0 && " · "}{m.mvp_display_name}<SupporterGem id={playerId(m.mvp_player_key, m.mvp_display_name)} /> (R{m.rounds.join(", R")})
+            </span>
+          )) : "No awards recorded"}
         </p>
       )}
       {!nn?.available || !winner || !player ? (
@@ -74,7 +79,7 @@ function Score({ game }: { game: Game }) {
                 {official ? "NoName MVP" : "NoName comparison only"} ·{" "}
                 {nn.formula_version}
               </b>
-              <h2>{winner.display_name}</h2>
+              <h2>{winner.display_name}<SupporterGem id={playerId(winner.player_key)} /></h2>
               <p>{winner.reasons?.join(" · ")}</p>
             </div>
             <div>
@@ -120,7 +125,7 @@ function Score({ game }: { game: Game }) {
                         aria-pressed={player.player_key === p.player_key}
                         onClick={() => select(p.player_key)}
                       >
-                        {p.display_name}
+                        {p.display_name}<SupporterGem id={playerId(p.player_key)} />
                       </button>
                     </td>
                     <td>{fmt(p.final_score)}</td>
@@ -142,7 +147,7 @@ function Score({ game }: { game: Game }) {
             >
               {nn.players.map((p) => (
                 <option value={p.player_key} key={p.player_key}>
-                  {p.display_name}
+                  {p.display_name}{supporters?.has(playerId(p.player_key) || "") ? " \u{1F48E}" : ""}
                 </option>
               ))}
             </select>

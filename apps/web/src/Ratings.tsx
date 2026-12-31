@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Failure, Gem, useSupporters } from "./PlayerUI";
+import { SupporterGem, Failure, Gem, useSupporters } from "./PlayerUI";
 import { profile } from "./players";
 import { fmt, signed, label, useReport, Bars } from "./ReportUI";
 import s from "./analysis.module.css";
@@ -325,7 +325,7 @@ export default function Ratings({ defense }: { defense: boolean }) {
                             aria-pressed={p === focus}
                             onClick={() => pick(p.id)}
                           >
-                            {p.player}
+                            {p.player}<SupporterGem id={p.id} />
                           </button>
                         </td>
                         {cols.map((k) => (

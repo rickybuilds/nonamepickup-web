@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
 import { read, site, showClassic, useQueue } from "./feeds";
-import { MatchFailure } from "./PlayerUI";
+import { reportPlayerId } from "./matchIdentity";
+import { SupporterGem, MatchFailure } from "./PlayerUI";
 import { MapImage } from "./Results";
 import { arena, when, type Fixture } from "./MatchList";
 import p from "./players.module.css";
@@ -16,7 +17,7 @@ type Detail = Fixture & {
   tfcstats_url?: string;
   rounds: { duration_seconds: number }[];
   player_stats: { player_key: string; display_name: string }[];
-  match_mvps: { mvp_display_name: string; display_score?: number }[];
+  match_mvps: { mvp_player_key?: string; mvp_display_name: string; display_score?: number }[];
   mvp_source: string;
 };
 function clock(t: number) {
@@ -78,6 +79,7 @@ export default function MatchReport() {
       : m.score_blue === m.score_red
         ? "TIE"
         : m.score_blue > m.score_red ? "BLUE" : "RED";
+  const playerId = reportPlayerId(m);
   const duration =
     m.rounds.length &&
     m.rounds.every(
@@ -159,7 +161,7 @@ export default function MatchReport() {
               <b>{m.mvp_source === "nn" ? "NoName" : "Hampalyzer"} MVP</b>
               {m.match_mvps.map((x, i) => (
                 <span key={i}>
-                  {x.mvp_display_name}
+                  {x.mvp_display_name}<SupporterGem id={playerId(x.mvp_player_key, x.mvp_display_name)} />
                   {x.display_score != null
                     ? " · " + x.display_score + " pts"
                     : ""}

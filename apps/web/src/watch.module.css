@@ -212,6 +212,8 @@
 }
 .queue a,
 .teams a {
+  display: inline-flex;
+  align-items: center;
   font-weight: 650;
 }
 .teams {

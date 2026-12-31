@@ -7,6 +7,12 @@ const { rankOffense } = require("../lib/offenseRoundRatings");
 const { roundStars } = require("../lib/roundStars");
 
 function compare(db, map) {
+  // Round IDs are local indices. Send only the badge state, never the profile ID.
+  const supporters = new Set();
+  try {
+    const ids = JSON.parse(require("node:fs").readFileSync(require("../config").SUPPORTERS_FILE, "utf8"));
+    if (Array.isArray(ids)) ids.forEach(id => supporters.add(String(id)));
+  } catch { /* Supporter badges are optional. */ }
   const rows = db.prepare(`
     WITH links AS (
       SELECT steam_id, max(discord_id) AS discord_id FROM player_steam_ids
@@ -84,6 +90,7 @@ function compare(db, map) {
       const split = Object.entries(JSON.parse(row.class_seconds))
         .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0));
       const round = { id: identities.get(row.identity), name: row.player_name || "Unknown",
+        supporter: supporters.has(row.profile_id) || undefined,
         classTimes: split.length > 1 ? split : undefined,
         match: String(row.match_id), round: row.round_num, date: row.created_at,
         rank: player.rank, nn: player.final_score, rating: row.rating, ...player.raw };

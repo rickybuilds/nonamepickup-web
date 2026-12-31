@@ -14,6 +14,7 @@ export type Round = Record<(typeof metrics)[number], number> & {
   rank: number;
   rating: string;
   percentile: number;
+  supporter?: boolean;
   classTimes?: [string, number][];
 };
 export function classSplit(round: Round) {

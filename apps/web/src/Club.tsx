@@ -212,7 +212,7 @@ function Kicked({ hidden }: { hidden: boolean }) {
               </div>
             ))}
             <div>
-              <b>{data.leaderboard[0]?.name || "—"}</b>Most missed ·{" "}
+              <b>{data.leaderboard[0] ? name(data.leaderboard[0]) : "—"}</b>Most missed ·{" "}
               {data.leaderboard[0]?.kicks ?? 0}
             </div>
           </div>

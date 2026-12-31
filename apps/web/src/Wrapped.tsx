@@ -18,7 +18,7 @@ import { Welcome, Support, memory, ReviewDesk, MessagePreview, review } from "./
 import launch from "./premiere.module.css";
 import { soundtrack, credits } from "./soundtrack";
 import { profile, useData, type Identity } from "./players";
-import { Avatar } from "./PlayerUI";
+import { Avatar, SupporterGem } from "./PlayerUI";
 import {
   archiveRoot,
   enabled,
@@ -137,12 +137,12 @@ function PlayerCover({ name, playing }: { name: string; playing: boolean }) {
       <div className={s.portrait}>
         <Avatar person={{ id, ...data }} name={name} />
       </div>
-      <Headline value={name} playing={playing} />
+      <Headline value={name} playing={playing} playerId={id} />
     </div>
   );
 }
 
-function Headline({ value, playing }: { value: string; playing: boolean }) {
+function Headline({ value, playing, playerId }: { value: string; playing: boolean; playerId?: string }) {
   const [prefix, map] = value.split("\n");
   const main = map || value;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -174,10 +174,10 @@ function Headline({ value, playing }: { value: string; playing: boolean }) {
     <h1 ref={heading} className={map ? s.scoreTitle : undefined}>
       {map && <span>{prefix} </span>}
       <span ref={measure} className={s.measure} aria-hidden="true">
-        {main}
+        {main}{playerId && <SupporterGem id={playerId} />}
       </span>
       <span className={s.fitted}>
-        <Count value={main} playing={playing} />
+        <Count value={main} playing={playing} />{playerId && <SupporterGem id={playerId} />}
       </span>
     </h1>
   );

@@ -64,12 +64,20 @@ function createDashboard({
       otherClasses:roundClasses(v.round_num,v.steam_id,v.player_key,v.display_name),
       team_kill:v.team_kill, kills:v.kills, weapons:v.weapons, events:v.events
     }));
+    const roster=[...(match.blueTeam||[]),...(match.redTeam||[])].map(player=>({
+      player,stats:findStatsForPlayer(match.player_stats||[],player)||{}
+    }));
+    function rosterId(row) {
+      const found=roster.filter(p=>roundRowMatchesPlayer(row,p.player,p.stats));
+      return found.length===1?found[0].player.id:null;
+    }
     function roundClasses(round,id,key,name) {
       const rows=roundRows.filter(r=>Number(r.round_num)===Number(round));
       const ids=[id,key].filter(Boolean);
       const matches=ids.length?rows.filter(r=>ids.includes(r.steam_id)||ids.includes(r.player_key))
         :rows.filter(r=>name&&r.display_name===name);
-      return matches.length===1?matches[0]:null;
+      const row=matches.length===1?matches[0]:{steam_id:id,player_key:key,display_name:name};
+      return {...row,rosterId:rosterId(row)};
     }
     for(const event of damageEvents){
       event.otherClasses=roundClasses(event.round_num,event.otherId,null,event.otherName);
@@ -109,7 +117,7 @@ function createDashboard({
     });
     const events=(match.capTimeline||[]).filter(e=>num(e.time_seconds)!==null&&Number(e.time_seconds)>=0).slice().sort((a,b)=>Number(a.time_seconds)-Number(b.time_seconds));
     const duration=sum(rounds,"duration_seconds");
-    return {match,rounds,roundIds,teams,events,duration,extent:Math.max(duration||0,...events.map(e=>Number(e.time_seconds)),1)};
+    return {match,rosterId,rounds,roundIds,teams,events,duration,extent:Math.max(duration||0,...events.map(e=>Number(e.time_seconds)),1)};
   }
 
   function roundView(data,id) {
@@ -186,7 +194,7 @@ function createDashboard({
 
   function matchupName(name,row) {
     const classes=[...new Set(String(row?.role||"").split(",").map(c=>c.trim()).filter(Boolean).map(classLabel))];
-    return esc(name||"Unknown player")+(classes.length?` <small class="matchup-classes"${classTimeTitle(row)}>${esc(classes.join(" / "))}</small>`:"");
+    return esc(name||"Unknown player")+(row?.rosterId?pageSupporterBadge(row.rosterId):"")+(classes.length?` <small class="matchup-classes"${classTimeTitle(row)}>${esc(classes.join(" / "))}</small>`:"");
   }
 
   function roundWeaponBars(p) {
@@ -415,14 +423,14 @@ function createDashboard({
     times.push(duration);
     const name=selected===null?team.label:(players[0].stats.display_name||players[0].player.name||players[0].player.display_name||"Player");
     const description=`${name}: ${format(total)} cumulative ${label.toLowerCase()}, grouped by minute`;
-    return `<div class="analytics-player-chart"><div class="analytics-player-chart-heading"><span>${esc(name)} · ${esc(label)} over time</span><strong>${format(total)}</strong></div><svg viewBox="0 0 520 158" role="img" aria-label="${attr(description)}">${valueTicks.map(value=>`<line x1="48" x2="492" y1="${y(value)}" y2="${y(value)}"/><text x="42" y="${y(value)+4}" text-anchor="end">${format(value)}</text>`).join("")}${times.map(t=>`<text x="${x(t)}" y="150" text-anchor="${t===0?"start":t===duration?"end":"middle"}">${paceClock(t)}</text>`).join("")}${segments.slice(1).map(segment=>`<line class="analytics-round-marker" x1="${x(segment.start)}" x2="${x(segment.start)}" y1="22" y2="130"/><text class="analytics-round-marker-label" x="${x(segment.start)}" y="14" text-anchor="middle">R${segment.id} starts</text>`).join("")}<polyline class="${team.color}" points="${points}"/></svg><p class="analytics-note">Cumulative ${esc(label.toLowerCase())} · grouped by minute${segments.length>1?" · dashed line marks the start of the next round":""}</p></div>`;
+    return `<div class="analytics-player-chart"><div class="analytics-player-chart-heading"><span>${esc(name)}${selected===null?"":pageSupporterBadge(players[0].player.id)} · ${esc(label)} over time</span><strong>${format(total)}</strong></div><svg viewBox="0 0 520 158" role="img" aria-label="${attr(description)}">${valueTicks.map(value=>`<line x1="48" x2="492" y1="${y(value)}" y2="${y(value)}"/><text x="42" y="${y(value)+4}" text-anchor="end">${format(value)}</text>`).join("")}${times.map(t=>`<text x="${x(t)}" y="150" text-anchor="${t===0?"start":t===duration?"end":"middle"}">${paceClock(t)}</text>`).join("")}${segments.slice(1).map(segment=>`<line class="analytics-round-marker" x1="${x(segment.start)}" x2="${x(segment.start)}" y1="22" y2="130"/><text class="analytics-round-marker-label" x="${x(segment.start)}" y="14" text-anchor="middle">R${segment.id} starts</text>`).join("")}<polyline class="${team.color}" points="${points}"/></svg><p class="analytics-note">Cumulative ${esc(label.toLowerCase())} · grouped by minute${segments.length>1?" · dashed line marks the start of the next round":""}</p></div>`;
   }
   function timeline(data,filter,state) {
     return `<div class="analytics-two-col">${data.teams.filter(t=>filter==="both"||filter===t.color).map(team=>{
       const selection=state[team.color],selected=selection.player,metric=selection.metric;
       const chart=`<div class="analytics-player-timeline ${team.color}"><div class="analytics-player-chart-controls" role="group" aria-label="Chart metric"><button type="button" data-timeline-metric="damage" data-timeline-team="${team.color}" aria-pressed="${metric==="damage"}">Enemy damage</button><button type="button" data-timeline-metric="kills" data-timeline-team="${team.color}" aria-pressed="${metric==="kills"}">Kills</button><button type="button" data-timeline-player="all" data-timeline-team="${team.color}" aria-pressed="${selected===null}">Whole team</button></div>${playerTimelineChart(data,team,selected,metric)}</div>`;
       const roundData=data.roundIds.map(id=>({id,round:data.rounds.find(r=>Number(r.round_num)===id)||{},rows:team.players.flatMap(p=>p.rounds.filter(row=>Number(row.round_num)===id))}));
-      const rounds=roundData.length?`<div class="analytics-table-scroll analytics-round-table-scroll" tabindex="0" role="region" aria-label="${team.label} round comparison"><table class="analytics-detail-table analytics-round-comparison ${team.color}"><thead><tr><th>Player</th>${roundData.map(({id,round})=>`<th>Round ${id} <small>${clock(num(round.duration_seconds))}</small></th>`).join("")}</tr></thead><tbody><tr class="analytics-round-team-totals"><th scope="row">Team totals</th>${roundData.map(({round,rows})=>`<td><span>${esc([round.offense_team?`Offense: ${round.offense_team}`:"",round.defense_team?`Defense: ${round.defense_team}`:""].filter(Boolean).join(" · "))}</span><strong>${[["K","kills"],["DMG","enemy_damage"],["Team DMG","team_damage"],["Caps","flag_captures"],["Touches","flag_touches"]].map(([label,key])=>`${format(sum(rows,key))} ${label}`).join(" · ")}</strong></td>`).join("")}</tr>${team.players.map((player,index)=>`<tr class="analytics-timeline-row ${team.color}" data-selected="${selected===index}"><th scope="row"><button type="button" class="analytics-timeline-player ${team.color}" data-timeline-team="${team.color}" data-timeline-player="${index}" aria-pressed="${selected===index}">${esc(player.stats.display_name||player.player.name||player.player.display_name||"Unknown player")}</button></th>${roundData.map(({id})=>{const rows=player.rounds.filter(row=>Number(row.round_num)===id),row=rows.length===1?rows[0]:null;return row?`<td><span>${esc(row.role||"—")}</span><strong>${format(num(row.enemy_damage))} DMG · ${format(num(row.kills))} K · ${format(roundKd(row),2)} K/D</strong></td>`:'<td>—</td>';}).join("")}</tr>`).join("")}</tbody></table></div>`:empty("No round records");
+      const rounds=roundData.length?`<div class="analytics-table-scroll analytics-round-table-scroll" tabindex="0" role="region" aria-label="${team.label} round comparison"><table class="analytics-detail-table analytics-round-comparison ${team.color}"><thead><tr><th>Player</th>${roundData.map(({id,round})=>`<th>Round ${id} <small>${clock(num(round.duration_seconds))}</small></th>`).join("")}</tr></thead><tbody><tr class="analytics-round-team-totals"><th scope="row">Team totals</th>${roundData.map(({round,rows})=>`<td><span>${esc([round.offense_team?`Offense: ${round.offense_team}`:"",round.defense_team?`Defense: ${round.defense_team}`:""].filter(Boolean).join(" · "))}</span><strong>${[["K","kills"],["DMG","enemy_damage"],["Team DMG","team_damage"],["Caps","flag_captures"],["Touches","flag_touches"]].map(([label,key])=>`${format(sum(rows,key))} ${label}`).join(" · ")}</strong></td>`).join("")}</tr>${team.players.map((player,index)=>`<tr class="analytics-timeline-row ${team.color}" data-selected="${selected===index}"><th scope="row"><button type="button" class="analytics-timeline-player ${team.color}" data-timeline-team="${team.color}" data-timeline-player="${index}" aria-pressed="${selected===index}">${esc(player.stats.display_name||player.player.name||player.player.display_name||"Unknown player")}${pageSupporterBadge(player.player.id)}</button></th>${roundData.map(({id})=>{const rows=player.rounds.filter(row=>Number(row.round_num)===id),row=rows.length===1?rows[0]:null;return row?`<td><span>${esc(row.role||"—")}</span><strong>${format(num(row.enemy_damage))} DMG · ${format(num(row.kills))} K · ${format(roundKd(row),2)} K/D</strong></td>`:'<td>—</td>';}).join("")}</tr>`).join("")}</tbody></table></div>`:empty("No round records");
       return panel(`${team.label} Round Timeline`,chart+rounds,"Select a player to update the chart");
     }).join("")}</div>`;
   }
@@ -441,9 +449,9 @@ function createDashboard({
       const tied=comparable&&events.some(other=>other!==e&&other.round===e.round&&capTeamClass(other.team)===color&&num(other.round_time_seconds)===time);
       const touchRecordsAvailable=comparable&&pickups.some(p=>Number(p.round_num)===e.round);
       const windowTouches=comparable&&!tied?pickups.filter(p=>p.color===color&&Number(p.round_num)===e.round&&num(p.game_time_seconds)!==null&&Number(p.game_time_seconds)>=0&&Number(p.game_time_seconds)<=time&&(previous===null||Number(p.game_time_seconds)>previous)).slice().sort((a,b)=>Number(a.game_time_seconds)-Number(b.game_time_seconds)):[];
-      const details=!comparable||tied?'<p class="analytics-note">Touch window unavailable for this capture.</p>':!touchRecordsAvailable?'<p class="analytics-note">No touch records available for this round.</p>':windowTouches.length?`<ul>${windowTouches.map(p=>`<li><time>${paceClock(num(p.game_time_seconds))}</time> ${esc(p.display_name||"Unknown player")}</li>`).join("")}</ul>`:'<p class="analytics-note">No recorded touches in this window.</p>';
+      const details=!comparable||tied?'<p class="analytics-note">Touch window unavailable for this capture.</p>':!touchRecordsAvailable?'<p class="analytics-note">No touch records available for this round.</p>':windowTouches.length?`<ul>${windowTouches.map(p=>`<li><time>${paceClock(num(p.game_time_seconds))}</time> ${esc(p.display_name||"Unknown player")}${pageSupporterBadge(data.rosterId(p))}</li>`).join("")}</ul>`:'<p class="analytics-note">No recorded touches in this window.</p>';
       const touchCount=comparable&&!tied&&touchRecordsAvailable?format(windowTouches.length):"—";
-      return `<tr class="analytics-capture-row ${color}"><td>${e.round===null?"—":`R${e.round}`}</td><td>${paceClock(e.round_time_seconds)}</td><td>${esc(capTeamLabel(e.team))}</td><td>${format(num(e.cap_num))}</td><td>${esc(e.capper_name||"Unknown player")}</td><td><details class="analytics-capture-details${touchCount==="1"?" analytics-single-touch":""}" name="flag-pace-captures"><summary aria-label="${attr(`${touchCount} recorded touches for ${e.capper_name||"Unknown player"}, capture ${format(num(e.cap_num))}`)}">${touchCount}</summary>${details}</details></td></tr>`;
+      return `<tr class="analytics-capture-row ${color}"><td>${e.round===null?"—":`R${e.round}`}</td><td>${paceClock(e.round_time_seconds)}</td><td>${esc(capTeamLabel(e.team))}</td><td>${format(num(e.cap_num))}</td><td>${esc(e.capper_name||"Unknown player")}${pageSupporterBadge(data.rosterId({steam_id:e.capper_steam_id,display_name:e.capper_name}))}</td><td><details class="analytics-capture-details${touchCount==="1"?" analytics-single-touch":""}" name="flag-pace-captures"><summary aria-label="${attr(`${touchCount} recorded touches for ${e.capper_name||"Unknown player"}, capture ${format(num(e.cap_num))}`)}">${touchCount}</summary>${details}</details></td></tr>`;
     }).join("");
     return panel("Flag Pace",`<div class="analytics-pace-layout"><div class="analytics-pace-chart">${captures(data,filter,rounds,pickups)}${unassigned?empty(`${unassigned} capture(s) have no verified round boundary; their round and relative time are unavailable.`):""}</div><div class="analytics-table-scroll analytics-pace-events" tabindex="0" role="region" aria-label="Capture events"><table class="analytics-detail-table"><thead><tr><th>Round</th><th>Round time</th><th>Team</th><th>Capture</th><th>Player</th><th>Touches</th></tr></thead><tbody>${captureRows||'<tr><td colspan="6">No timestamped captures for this selection.</td></tr>'}</tbody></table></div></div>`,"Each round starts at 00:00 with zero captures · expand a touch count to see earlier touches",true);
   }
@@ -542,7 +550,7 @@ function createDashboard({
         return `<tr class="round-player"><th scope="row" data-value="${attr(name)}"><button type="button" data-round-detail data-player-id="${attr(p.player.id||"")}" aria-expanded="false" aria-label="${roundLabel} details for ${attr(name)}"><span aria-hidden="true">+</span> ${playerLabel(p.player)}</button>${pageSupporterBadge(p.player.id)}${p.gameMvp?' <span class="analytics-mvp-badge" title="Match MVP">★ MVP</span>':""} ${playerRating?.(p.player)??""}</th>
           <td data-value="${attr(p.stats.main_class||"")}"${classTimeTitle(p.rounds[0])}>${classIcon(String(p.stats.main_class||"").split(",")[0].trim())}${esc(p.stats.main_class||"—")}</td>
           ${renderRatings?`<td data-nn-row="${p.rounds.length===1?match.round_player_stats.indexOf(p.rounds[0]):-1}">—</td>`:""}${cells(p.metrics)}</tr>
-          <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>${roundLabel} · ${esc(name)}</strong> <a href="${url}">Player profile ↗</a></div>${roundDetails(p)}</td></tr>`;
+          <tr hidden><td colspan="${columns}"><div class="round-detail-heading"><strong>${roundLabel} · ${esc(name)}${pageSupporterBadge(p.player.id)}</strong> <a href="${url}">Player profile ↗</a></div>${roundDetails(p)}</td></tr>`;
       }
       return `<section class="report-round"><h2>${heading}</h2>
         <div class="round-scroll" tabindex="0" role="region" aria-label="${heading} player statistics">

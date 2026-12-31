@@ -3,6 +3,7 @@ import { fillRatings, type ScoreRow } from "./roundRatings";
 import { useEffect, useRef } from "react";
 import { signed } from "./players";
 import { useSupporters } from "./PlayerUI";
+import playerStyles from "./players.module.css";
 import { names } from "./weaponNames";
 import "../../../assets/js/capture-timeline.js";
 import "../../../assets/js/map-vision-data.js";
@@ -12,21 +13,8 @@ import "../../../assets/css/match-dashboard.css";
 import "../../../assets/css/map-vision.css";
 import "./dashboard.css";
 
-type Player = {
-  hidden?: boolean;
-  delta?: number | null;
-  id?: string;
-  display_name?: string;
-  name?: string;
-  steam_id?: string;
-  player_key?: string;
-  profileurl?: string;
-};
-export type Game = {
-  blueTeam: Player[];
-  redTeam: Player[];
-  player_stats: Player[];
-};
+import { playerKeys, matchNormName, matchLinks, type Player, type Game } from "./matchIdentity";
+export type { Game } from "./matchIdentity";
 type Host = HTMLDivElement & { mapVisionCleanup?: () => void };
 declare global {
   interface Window {
@@ -54,8 +42,6 @@ const entities: Record<string, string> = {
 };
 const escapeHtml = (text: unknown) =>
   String(text ?? "").replace(/[&<>"']/g, (c) => entities[c]);
-const matchNormName = (name?: string) =>
-  name?.toLowerCase().replace(/[^a-z0-9]/g, "") || "";
 function capTeamClass(team: string) {
   const key = String(team)
     .toLowerCase()
@@ -65,25 +51,6 @@ function capTeamClass(team: string) {
     : /^2$|team2|red/.test(key)
       ? "red"
       : "neutral";
-}
-function playerKeys(p: Player, stats?: Player) {
-  const keys = [
-    p.id,
-    p.steam_id,
-    p.player_key,
-    stats?.steam_id,
-    stats?.player_key,
-  ]
-    .filter(Boolean)
-    .map(String);
-  // Public rosters can supply a profile URL instead of a log key.
-  const steam = p.profileurl?.match(/\/profiles\/(\d{17})(?:\/|$)/)?.[1];
-  if (steam) {
-    const account = BigInt(steam) - 76561197960265728n;
-    if (account >= 0n)
-      keys.push(steam, "STEAM_0:" + (account % 2n) + ":" + account / 2n);
-  }
-  return keys;
 }
 type Building = {
   levels?: Record<string, Record<string, number | null>>;
@@ -160,35 +127,7 @@ function renderEngineerBuildings(rows: Building[]) {
 }
 
 export function bindings(game: Game, support: () => Set<string> | undefined, renderRatings?: () => void) {
-  const roster = [...game.blueTeam, ...game.redTeam];
-  const claimed = new Set<Player>();
-  const links = new Map<Player, Player>();
-  // Resolve exact IDs before trying unique display names.
-  for (const byName of [false, true]) {
-    for (const p of roster) {
-      if (links.has(p)) continue;
-      const name = matchNormName(p.name);
-      if (
-        byName &&
-        (!name ||
-          roster.filter((other) => matchNormName(other.name) === name)
-            .length !== 1)
-      )
-        continue;
-      const keys = playerKeys(p);
-      const candidates = game.player_stats.filter(
-        (row) =>
-          !claimed.has(row) &&
-          (byName
-            ? matchNormName(row.display_name) === name
-            : playerKeys(row).some((k) => keys.includes(k))),
-      );
-      if (candidates.length === 1) {
-        claimed.add(candidates[0]);
-        links.set(p, candidates[0]);
-      }
-    }
-  }
+  const { roster, links } = matchLinks(game);
   const matches = (row: Player, p: Player, stats?: Player) => {
     const keys = playerKeys(p, stats);
     const ids = playerKeys(row);
@@ -226,7 +165,7 @@ export function bindings(game: Game, support: () => Set<string> | undefined, ren
     },
     playerLabel: (p: Player) => escapeHtml(p.name || p.display_name || p.id),
     pageSupporterBadge: (id: string) =>
-      `<span data-gem="${escapeHtml(id)}" role="img" aria-label="Server supporter" title="Server supporter" ${support()?.has(String(id)) ? "" : "hidden"}> 💎</span>`,
+      `<span class="${playerStyles.gem}" data-gem="${escapeHtml(id)}" role="img" aria-label="Server supporter" title="Server supporter" ${support()?.has(String(id)) ? "" : "hidden"}></span>`,
   };
 }
 export default function Dashboard({ game }: { game: Game & { id: string; map_name: string; round_player_stats?: ScoreRow[] } }) {

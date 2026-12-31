@@ -1,3 +1,4 @@
+import playerStyles from "./players.module.css";
 // Provide only the helpers used by the shared timer UI.
 const supporters = new Set<string>();
 Object.assign(window, {
@@ -17,7 +18,7 @@ Object.assign(window, {
     },
     supporterBadge: (id: string) =>
       supporters.has(String(id))
-        ? ' <span role="img" aria-label="Server supporter" class="supporter-badge" title="Server supporter">💎</span>'
+        ? `<span role="img" aria-label="Server supporter" class="supporter-badge ${playerStyles.gem}" title="Server supporter"></span>`
         : "",
   },
   setMapImageFromName(
