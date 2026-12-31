@@ -223,9 +223,9 @@ export function HistoryPanel({
           {data.length.toLocaleString()} records · Records shown from this
           player’s perspective
         </p>
-        {tab === 2 && <Activity games={games} />}
         {tab === 3 && <p>Top 10 per list · 10+ games per pairing. Ties count toward the minimum but don’t affect either percentage.</p>}
-        <div className={tab === 3 ? s.split : ""}>
+        <div className={s.split}>
+          {tab === 2 && <section className={s.activityPanel}><Activity games={games} /></section>}
           {(["maps", "with", "against"] as const)
             .filter((k) => (tab === 2 ? k === "maps" : k !== "maps"))
             .map((mode) => {
@@ -254,8 +254,10 @@ export function HistoryPanel({
                                   Compare
                                 </a>
                               </td>
-                              <td>{row.W}–{row.L}–{row.T}</td>
-                              <td>{Math.round(winRate(row) * 100)}%</td>
+                              <td>{row.W}–{row.L}–{row.T}<small className={s.pairCount}>{row.W + row.L + row.T} games</small></td>
+                              <td>{(winRate(row) * 100).toFixed(1)}%
+                                <span className={s.winBar}><span style={{width: winRate(row) * 100 + "%"}} /></span>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -277,7 +279,7 @@ export function HistoryPanel({
                         <MapImage name={row.id} />
                         {row.name}
                       </a>
-                      <span />
+                      <meter aria-label="Win rate" min={0} max={1} value={winRate(row) || 0} />
                       <span>
                         {row.W}–{row.L}–{row.T} ·{" "}
                         {row.W + row.L
@@ -304,10 +306,10 @@ export function HistoryPanel({
       .includes(term.trim().replace(/^#/, "").toLowerCase()),
   );
   return (
-    <section>
+    <section className={s.history} data-full={tab === 1} data-private={hidden}>
       <h2>{tab === 0 ? "Recent matches" : "Match history"}{selectedMap && " on " + selectedMap}</h2>
       {tab === 1 && (
-        <>
+        <div className={s.historyFilters}>
         <select className={s.field} aria-label="Match outcome" value={result} onChange={e => { setResult(e.target.value); more(20); }}>
           <option value="">All outcomes</option>
           <option value="W">Wins</option><option value="L">Losses</option><option value="T">Ties</option>
@@ -324,19 +326,26 @@ export function HistoryPanel({
           }}
         />
         <small>{filtered.length.toLocaleString()} results{data.length >= 5000 && " · latest 5,000 only"}</small>
-        </>
+        </div>
       )}
+      <div className={s.matchHead} aria-hidden="true">
+        <span>Date / ID</span><span>Map</span><span>Server</span><span>Result</span>
+        <span>Blue : Red</span>
+        {tab === 1 && <span className={s.historyRatings}><span>NN Offense</span><span>NN Defense</span></span>}
+        {!hidden && <span>Elo</span>}
+      </div>
       {filtered.slice(0, tab === 0 ? 5 : limit).map((m, index) => (
         <a
-          className={tab === 1 ? s.row + " " + s.historyRow : s.row}
+          className={s.row + " " + s.historyRow}
           href={"match.html?id=" + encodeURIComponent(m.id)}
           key={m.id}
         >
-          <small>{date(m.created_at)}{tab === 1 && <span className={s.matchId}>#{m.id}</span>}</small>
+          <small>{date(m.created_at)}<span className={s.matchId}>#{m.id}</span></small>
           <b>
             <MapImage name={m.map_name} />
             {m.map_name}
           </b>
+          <small className={s.server}>{m.server_name || m.serverKey || "—"}</small>
           <span data-result={outcome(m, id)}>
             {outcome(m, id)} {m.is_mvp ? "★ MVP" : ""}
           </span>
@@ -346,9 +355,10 @@ export function HistoryPanel({
           </span>
           {tab === 1 && <HistoryRatings game={m} player={id}
             matches={filtered.slice(index - index % 10, index - index % 10 + 10).map(g => g.id).join(",")} />}
-          <strong>
-            {!hidden && m.after != null ? signed(m.delta) + " Elo" : ""}
-          </strong>
+          {!hidden && <strong className={s.matchElo}>
+            {m.after ?? "—"}
+            {m.after != null && m.delta != null && <small data-result={m.delta > 0 ? "W" : m.delta < 0 ? "L" : ""}> {signed(m.delta)}</small>}
+          </strong>}
         </a>
       ))}
       {!filtered.length && <p>No matching games.</p>}

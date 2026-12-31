@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useData } from "./players";
 import { names } from "./weaponNames";
+import { MapImage } from "./Results";
 import { SupporterGem, Failure } from "./PlayerUI";
 
 import s from "./players.module.css";
@@ -93,7 +94,7 @@ export function Events({ path }: { path: string }) {
       <form
         key={params}
         ref={form}
-        className={s.filters}
+        className={s.filters + " " + s.eventFilters}
         onSubmit={(e) => {
           e.preventDefault();
           const q = new URLSearchParams();
@@ -164,7 +165,7 @@ export function Events({ path }: { path: string }) {
           {new URLSearchParams(params).has("rival") && (
             <p>Showing kills by the selected rival against this player.</p>
           )}
-          <div className={s.split}>
+          <div className={s.eventGroups}>
             {data.classWeapons.length > 0 && (
               <details>
                 <summary>Weapons by class</summary>
@@ -241,12 +242,12 @@ export function Events({ path }: { path: string }) {
           ) : (
             log.data.events.map((e) => (
               <a
-                className={s.row}
+                className={s.row + " " + s.eventRow}
                 key={e.id}
                 href={"match.html?id=" + encodeURIComponent(e.matchId)}
               >
                 <small>{e.matchId}</small>
-                <b>{e.map}</b>
+                <b>{e.map && <MapImage name={e.map} />}{e.map}</b>
                 <span>
                   R{e.round} · {e.eventTimeText}
                 </span>
