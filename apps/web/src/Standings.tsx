@@ -156,7 +156,7 @@ export default function Standings() {
                       {p.player} {supporters?.has(p.id) && <Gem />}
                     </b>
                     <strong>
-                      {p.elo?.toLocaleString()} <small>Elo</small>
+                      {p.elo} <small>Elo</small>
                     </strong>
                     <small>
                       {p.elo_delta_recent != null && (
@@ -248,7 +248,7 @@ export default function Standings() {
                         <Name person={p} support={supporters?.has(p.id)} />
                       </td>
                       <td>
-                        <strong>{p.elo?.toLocaleString()}</strong>
+                        <strong>{p.elo}</strong>
                       </td>
                       <td>
                         {p.elo_trend.length ? (

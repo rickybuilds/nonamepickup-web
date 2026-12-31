@@ -6,7 +6,7 @@ export const profile = (id: string) =>
 export const compare = (a: string, b = "") =>
   "compare.html?" + new URLSearchParams({ p1: a, p2: b });
 export const signed = (v: number | null) =>
-  v == null ? "—" : (v > 0 ? "+" : "") + v.toLocaleString();
+  v == null ? "—" : (v > 0 ? "+" : "") + String(v);
 export const date = (ts: number) =>
   ts
     ? new Date(ts * 1000).toLocaleDateString(undefined, {

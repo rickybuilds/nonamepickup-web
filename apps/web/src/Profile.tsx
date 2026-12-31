@@ -88,7 +88,7 @@ function Trend({ history }: { history: Point[] }) {
             {Array.from({ length: 6 }, (_, tick) => {
               const value = high - tick * step;
               return <span key={tick} className={s.tick} style={{ top: y(value) / 1.7 + "%" }}>
-                <small>{value.toLocaleString()}</small>
+                <small>{value}</small>
               </span>;
             })}
             <div className={s.eloTip} style={{
@@ -96,7 +96,7 @@ function Trend({ history }: { history: Point[] }) {
               top: y(point.elo) < 85 ? "62%" : "6%",
             }}>
               <small>{date(point.ts)}</small>
-              <strong>{point.elo.toLocaleString()} Elo</strong>{" "}
+              <strong>{point.elo} Elo</strong>{" "}
               <b className={s.trendDelta} data-down={point.delta < 0}>{signed(point.delta)}</b>
             </div>
             <svg
@@ -352,9 +352,9 @@ export default function Profile() {
                   Rank {eloBand(r.elo)}
                 </b>
               )}
-              <strong>{r.elo?.toLocaleString() ?? "—"} <span>Elo</span></strong>
+              <strong>{r.elo ?? "—"} <span>Elo</span></strong>
               <small>
-                {r.elo != null && r.peak_elo === r.elo ? "Career high" : "Peak " + (r.peak_elo?.toLocaleString() ?? "—")}
+                {r.elo != null && r.peak_elo === r.elo ? "Career high" : "Peak " + (r.peak_elo ?? "—")}
                 {r.elo_window.delta != null && (
                   <>
                     {" · "}
