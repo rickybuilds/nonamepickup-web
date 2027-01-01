@@ -1,5 +1,5 @@
 import playerStyles from "./players.module.css";
-import "./mapPreview";
+import { mapScreenshot } from "./mapPreview";
 // Provide only the helpers used by the shared timer UI.
 const supporters = new Set<string>();
 Object.assign(window, {
@@ -33,7 +33,7 @@ Object.assign(window, {
     img.dataset.mapPreview = map;
     img.alt = options.alt ?? map + " map preview";
     const sources = [
-      "/assets/images/maps/" + name + ".webp",
+      mapScreenshot(map) ?? "/assets/images/maps/" + name + ".webp",
       "/assets/images/maps/" + name + ".jpg",
       "https://tfcmaps.net/images/maps/source/" + name + ".jpg",
     ];

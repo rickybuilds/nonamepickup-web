@@ -249,13 +249,29 @@ function weaponName(id) {
   return WEAPON_NAMES[id] || id;
 }
 
+// Classic pages don't have Vite's image glob. Keep the latest available beta per map here.
+const betaPreviews = new Map([
+  ["2trof", 4], ["breakout_ost", 2], ["brutalist", 8], ["castra", 6],
+  ["demolish2", 6], ["foundry", 3], ["hammer2", 6], ["massive2", 9],
+  ["mm_chateau", 6], ["mm_crossfaded2", 9], ["nexus", 4], ["stormz3", 5],
+  ["toasted", 16], ["turbo", 10], ["welldown", 7]
+]);
+
 function mapImageSources(mapName, options = {}) {
   const encoded = encodeURIComponent(String(mapName || "").trim());
   const localBase = options.localBase || "assets/images/maps";
   const remoteBase = options.remoteBase || "https://tfcmaps.net/images/maps/source";
+  const name = encoded.toLowerCase();
+  const base = name.replace(/_b\d+[a-z0-9_-]*$/, "");
+  const candidates = new Set([encoded]);
+  if (base !== name) {
+    candidates.add(name);
+    if (betaPreviews.has(base)) candidates.add(base + "_b" + betaPreviews.get(base));
+    candidates.add(base);
+  }
 
   return [
-    `${localBase}/${encoded}.webp`,
+    ...Array.from(candidates, candidate => `${localBase}/${candidate}.webp`),
     `${localBase}/${encoded}.jpg`,
     `${remoteBase}/${encoded}.jpg`
   ];

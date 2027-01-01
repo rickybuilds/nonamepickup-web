@@ -3,12 +3,7 @@ import { useState } from "react";
 import { ArrowRight, ChevronRight, Search } from "lucide-react";
 import { type Match, useResults } from "./feeds";
 import s from "./home.module.css";
-import "./mapPreview";
-
-const maps = import.meta.glob<string>("../../../assets/images/maps/*.webp", {
-  eager: true,
-  import: "default",
-});
+import { mapScreenshot, noMap } from "./mapPreview";
 const date = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
@@ -17,8 +12,8 @@ const date = new Intl.DateTimeFormat(undefined, {
 });
 
 export function MapImage({ name, preview = true }: { name: string; preview?: boolean }) {
-  const screenshot = maps["../../../assets/images/maps/" + name + ".webp"];
-  const src = screenshot ?? maps["../../../assets/images/maps/NoMap.webp"];
+  const screenshot = mapScreenshot(name);
+  const src = screenshot ?? noMap;
   return src ? (
     <img loading="lazy" src={src} alt="" data-map-preview={preview && screenshot ? name : undefined} />
   ) : (

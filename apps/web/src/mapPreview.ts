@@ -1,5 +1,33 @@
 import s from "./home.module.css";
 
+const images = import.meta.glob<string>("../../../assets/images/maps/*.webp", {
+  eager: true,
+  import: "default",
+});
+const screenshots = new Map<string, string>();
+const latestBeta = new Map<string, { version: number; src: string }>();
+const betaSuffix = /_b(\d+)[a-z0-9_-]*$/;
+export const noMap = images["../../../assets/images/maps/NoMap.webp"];
+
+for (const [path, src] of Object.entries(images)) {
+  if (src === noMap) continue;
+  const name = path.slice(path.lastIndexOf("/") + 1, -5).toLowerCase();
+  screenshots.set(name, src);
+  const beta = betaSuffix.exec(name);
+  if (!beta) continue;
+  const base = name.slice(0, beta.index);
+  const version = Number(beta[1]);
+  if (version >= (latestBeta.get(base)?.version ?? 0)) latestBeta.set(base, { version, src });
+}
+
+export function mapScreenshot(map: string) {
+  const name = map.trim().toLowerCase();
+  const base = name.replace(betaSuffix, "");
+  return screenshots.get(name) ?? (base !== name
+    ? latestBeta.get(base)?.src ?? screenshots.get(base)
+    : undefined);
+}
+
 // Share one floating preview across React pages and the timer's dynamic rows.
 let dismiss: (() => void) | undefined;
 document.addEventListener("pointerover", (event) => {
