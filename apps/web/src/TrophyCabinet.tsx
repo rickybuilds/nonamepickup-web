@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
-  Award, Crown, Flag, HeartCrack, Moon, Rocket, Shield,
+  Award, Bot, Code, Crown, Flag, Globe, HeartCrack, Moon, Rocket, Shield,
   Skull, Swords, Target, Timer, Users, Wrench, type LucideIcon,
 } from "lucide-react";
 import { archiveRoot, readWrapped, useYears } from "./WrappedLaunch";
@@ -13,6 +13,7 @@ const emblems: Record<string, LucideIcon> = {
   carrierKills: Shield, conc_jumps: Rocket, rivalry: Swords,
   sentry_kills: Wrench, team_kills: Target, kills: Skull,
   narrowLosses: HeartCrack, winsStreak: Crown, MVP: Award,
+  website: Globe, bot: Bot, developer: Code,
 };
 
 function Cup({ category, year }: { category: string; year: string }) {
@@ -57,7 +58,16 @@ export function TrophyCabinet({ id }: { id: string }) {
         const result = await readWrapped<{ data: Recap }>(
           archiveRoot + year + "/" + encodeURIComponent(id) + ".json", signal,
         );
-        return profileAwards(result.data);
+        const awards = profileAwards(result.data);
+        if (id === "255834576742645761" && year === "2026") {
+          const unanimous = { shared: false, partners: [], result: "By unanimous vote · 1 vote" };
+          awards.push(
+            { ...unanimous, key: "website", title: "Best Website" },
+            { ...unanimous, key: "bot", title: "Best Bot" },
+            { ...unanimous, key: "developer", title: "Most Underappreciated Developer" },
+          );
+        }
+        return awards;
       },
     })),
   });
