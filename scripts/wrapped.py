@@ -468,7 +468,6 @@ for m in matches:
             s["afterHours"] += 1
         half = "early" if dt.month <= 6 else "late"
         mp[half] += 1
-        mp[half + "Wins"] += int(team == winner)
         mp["mates"] = mp.get("mates", set()) | {
             i for i, t in roster.items() if t == team and i != pid
         }
@@ -488,6 +487,9 @@ for m in matches:
         )
         s[result] += 1
         mp[result] += 1
+        if result in ("wins", "losses"):
+            mp[half + "Decided"] += 1
+            mp[half + "Wins"] += int(result == "wins")
         if None not in score:
             margin = abs(score[0] - score[1])
             if scoreboard_eligible:
@@ -867,13 +869,16 @@ for pid, p in people.items():
         k, n = best(p["maps"], lambda r: len(r["mates"]) if "mates" in r else 0)
         p["social"]["mapFriends"] = [k, n]
         halves = {
-            k: r for k, r in p["maps"].items() if min(r["early"], r["late"]) >= minimum
+            k: r for k, r in p["maps"].items()
+            if min(r["early"], r["late"]) >= minimum
+            and r["earlyDecided"] and r["lateDecided"]
         }
         if halves:
             p["social"]["improved"] = best(
                 halves,
                 lambda r: round(
-                    100 * (r["lateWins"] / r["late"] - r["earlyWins"] / r["early"]), 1
+                    100 * (r["lateWins"] / r["lateDecided"]
+                           - r["earlyWins"] / r["earlyDecided"]), 1
                 ),
             )
     for group, metrics in [
@@ -890,12 +895,14 @@ for pid, p in people.items():
             }
             if metric in ("rate", "worst", "games", "elo", "wins", "losses"):
                 pool = {i: r for i, r in pool.items() if r["games"]}
+            if metric in ("rate", "worst"):
+                pool = {i: r for i, r in pool.items() if r["wins"] + r["losses"]}
             if not pool or (pid == "community" and metric in ("rate", "worst", "elo")):
                 continue
             pick = best(
                 pool,
                 lambda r: (
-                    round(100 * r["wins"] / r["games"], 1)
+                    round(100 * r["wins"] / (r["wins"] + r["losses"]), 1)
                     * (-1 if metric == "worst" else 1)
                     if metric in ("rate", "worst")
                     else r[metric]

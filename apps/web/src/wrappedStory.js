@@ -182,6 +182,7 @@ export function story(p, community, weaponNames = {}) {
     )[0];
 
   const { stats: s, period: t, social: r, records: b, elo, classes } = p;
+  const decided = (s.wins || 0) + (s.losses || 0);
   const who = community ? "The server" : p.name;
   const num = (k) => fmt(s[k] || 0);
   const tally = (key, unit, plural) => count(s[key], unit, plural);
@@ -270,8 +271,8 @@ export function story(p, community, weaponNames = {}) {
         '<div class="' + key + '"><dt>' + label + "</dt><dd>" + num(key) + "</dd></div>"
       ).join("") + "</dl>" +
       statRows([
-        !community && s.games >= t.minimum &&
-          ["Win rate (ties included)", fmt(100 * (s.wins || 0) / s.games) + "%"],
+        !community && s.games >= t.minimum && decided > 0 &&
+          ["Win rate (ties excluded)", fmt(100 * (s.wins || 0) / decided) + "%"],
         s.seconds && [community ? "Combined player time" : "Time played", duration(s.seconds)],
         ["First game", date(p.first[0]) + " ↗", "", p.first[1]],
         ["Last game", date(p.last[0]) + " ↗", "", p.last[1]],
@@ -346,7 +347,7 @@ export function story(p, community, weaponNames = {}) {
     r.mapsgames[0],
     r.mapsgames[1] +
       (r.mapsgames[1] === 1 ? " pickup here." : " pickups here."),
-    compareMaps ? "Win rates include maps with " + t.minimum + "+ pickups." :
+    compareMaps ? "Maps with " + t.minimum + "+ pickups. Win rates exclude ties." :
       s.games === 1 ? "Your first stop of the year." : "By now the walls probably recognize you.",
     "",
     mapTable([
