@@ -697,6 +697,8 @@
 .gridLine span {
   position: absolute;
   right: calc(100% + 9px);
+  width: max-content;
+  white-space: nowrap;
   transform: translateY(-50%);
   color: var(--soft);
 }
