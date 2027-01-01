@@ -1,5 +1,5 @@
 import { eloBand, rankMedal } from "./playerRanks";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftRight, LockKeyhole } from "lucide-react";
 import {
@@ -22,6 +22,93 @@ import { Events } from "./Events";
 import { site, showClassic } from "./feeds";
 import h from "./home.module.css";
 import s from "./players.module.css";
+
+function WanderingMedic() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const medic = ref.current;
+    if (!medic) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const between = (low: number, high: number) => low + Math.random() * (high - low);
+    const point = () => ({
+      x: between(16, Math.max(16, window.innerWidth - medic.offsetWidth - 16)),
+      y: between(16, Math.max(16, window.innerHeight - (medic.offsetHeight || 204) - 16)),
+    });
+    let current = { x: 0, y: 0 };
+    let walk: Animation | undefined;
+    let timer: number | undefined;
+
+    function syncVisibility() {
+      if (document.hidden) walk?.pause();
+      else walk?.play();
+    }
+
+    const wander = () => {
+      const distance = (p: typeof current) => Math.hypot(p.x - current.x, p.y - current.y);
+      const minimum = Math.hypot(window.innerWidth, window.innerHeight) * 0.24;
+      let next = point();
+      for (let i = 0; i < 8 && distance(next) < minimum; i++) next = point();
+      medic.style.setProperty("--facing", next.x >= current.x ? "1" : "-1");
+      const transform = `translate3d(${next.x}px, ${next.y}px, 0)`;
+      walk = medic.animate([{ transform: medic.style.transform }, { transform }], {
+        fill: "forwards",
+        duration: Math.min(16000, Math.max(3200, distance(next) / between(55, 95) * 1000)),
+      });
+      walk.onfinish = () => {
+        medic.style.transform = transform;
+        walk?.cancel();
+        current = next;
+        walk = undefined;
+        timer = window.setTimeout(wander, between(550, 2400));
+      };
+      syncVisibility();
+    };
+    const stop = () => {
+      window.clearTimeout(timer);
+      if (walk) {
+        walk.onfinish = null;
+        walk.cancel();
+        walk = undefined;
+      }
+    };
+    const restart = () => {
+      stop();
+      if (reduced.matches) return;
+      current = point();
+      medic.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+      wander();
+    };
+    const resize = () => {
+      stop();
+      timer = window.setTimeout(restart, 160);
+    };
+    document.addEventListener("visibilitychange", syncVisibility);
+    window.addEventListener("resize", resize);
+    reduced.addEventListener("change", restart);
+    restart();
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", syncVisibility);
+      window.removeEventListener("resize", resize);
+      reduced.removeEventListener("change", restart);
+    };
+  }, []);
+
+  return createPortal(
+    <div ref={ref} className={s.wheaties} aria-hidden="true">
+      <div>
+        <svg viewBox="0 0 30 128">
+          {[6, 3].map(width => (
+            <path key={width} strokeWidth={width} stroke={width === 6 ? "#2b180f" : "#8b552f"}
+              d="M23 10 C23 3 13 1 9 7 C6 12 9 17 15 18 L12 123" />
+          ))}
+        </svg>
+        <img src={classArt("medic")} alt="" />
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 function Trend({ history }: { history: Point[] }) {
   const [size, set] = useState(50);
@@ -386,20 +473,7 @@ export default function Profile() {
         </>
       }
     >
-      {id === "700890663385956393" && createPortal(
-        <div className={s.wheaties} aria-hidden="true">
-          <div>
-            <svg viewBox="0 0 30 128">
-              {[6, 3].map(width => (
-                <path key={width} strokeWidth={width} stroke={width === 6 ? "#2b180f" : "#8b552f"}
-                  d="M23 10 C23 3 13 1 9 7 C6 12 9 17 15 18 L12 123" />
-              ))}
-            </svg>
-            <img src={classArt("medic")} alt="" />
-          </div>
-        </div>,
-        document.body,
-      )}
+      {id === "700890663385956393" && <WanderingMedic />}
       {tab === 0 && <TrophyCabinet id={id} />}
       {(tab === 1 || tab === 2) && !!r.mapRecords?.length && <MapRecord ratings={r} map={map} select={setMap} />}
       {tab === 0 && <Overview data={data} map={map} select={setMap} />}
