@@ -751,6 +751,20 @@ export function story(p, community, weaponNames = {}) {
           (minimum ? "<p>" + esc(minimum) + "</p>" : ""),
       );
     }
+    if (Number(t.year) === 2026) {
+      add(
+        "NoName Awards  /  2026",
+        "By unanimous vote",
+        "",
+        "",
+        "",
+        '<dl class="honors">' +
+          "<div><dt>Best Website</dt><dd><strong>Ricky</strong></dd></div>" +
+          "<div><dt>Best Bot</dt><dd><strong>Ricky</strong></dd></div>" +
+          "<div><dt>Most Underappreciated Developer</dt><dd><strong>Also Ricky</strong></dd></div>" +
+          "</dl><p>Votes cast: 1</p>",
+      );
+    }
   }
   const recordTable = (entries, showRound = false) =>
     mapTable(entries.filter(([key]) => b[key]).map(([key, label]) => [
