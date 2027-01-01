@@ -1,5 +1,14 @@
 "use strict";
 const { safePublicUrl } = require("../helpers/urls");
+const easternMonth = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", year: "numeric", month: "2-digit"
+});
+
+function monthKey(timestampMs) {
+  const [month, year] = easternMonth.format(timestampMs).split("/");
+  return year + "-" + month;
+}
+
 const IDENTITY_CTES = `
   WITH steam_links AS (
     SELECT steam_id, MAX(discord_id) AS discord_id
@@ -188,27 +197,31 @@ function buildAnalytics(db, limit = 10, options = {}) {
             (SELECT SUM(COALESCE(kills, 0)) FROM match_player_stats) AS total_kills
         `).get());
 
-        const monthly = timedAnalytics("analytics:activity", () => db.prepare(`
-          SELECT
-            strftime('%Y-%m', created_at, 'unixepoch') AS month,
-            COUNT(*) AS matches
-          FROM matches
-          WHERE status = 'completed'
-            AND created_at <= unixepoch('now')
-          GROUP BY month
-          ORDER BY month
-        `).all().map(row => ({
-          month: row.month,
-          matches: Number(row.matches || 0)
-        })));
+        const now = Date.now();
+        const counts = timedAnalytics("analytics:activity", () => {
+          const totals = new Map();
+          const rows = db.prepare(`
+            SELECT created_at FROM matches
+            WHERE status = 'completed' AND created_at <= ?
+          `).iterate(Math.floor(now / 1000));
+          for (const row of rows) {
+            const month = monthKey(Number(row.created_at) * 1000);
+            totals.set(month, (totals.get(month) ?? 0) + 1);
+          }
+          return totals;
+        });
 
         // Keep the earliest month in case of a tie.
-        const topMonth = monthly.reduce((best, row) =>
-          !best || row.matches > best.matches ? row : best, null);
-        const counts = new Map(monthly.map(row => [row.month, row.matches]));
-        const now = new Date();
+        let topMonth = null;
+        for (const [month, matches] of counts) {
+          if (!topMonth || matches > topMonth.matches ||
+              (matches === topMonth.matches && month < topMonth.month)) {
+            topMonth = { month, matches };
+          }
+        }
+        const [year, currentMonth] = monthKey(now).split("-").map(Number);
         const activity = Array.from({ length: 12 }, (_, i) => {
-          const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i, 1))
+          const month = new Date(Date.UTC(year, currentMonth - 12 + i, 1))
             .toISOString().slice(0, 7);
           return { month, matches: counts.get(month) ?? 0 };
         });
