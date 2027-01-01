@@ -9,6 +9,7 @@ const socket = "/run/noname-season/api.sock";
 const db = new DatabaseSync("/root/tfcbot/elo.db", { readOnly: true });
 const serve = routes.wrapped({
   db,
+  jailFile: "/root/tfcbot/wrapped-jail-2026.json",
   directory: "/srv/noname-2026/private/archive",
 });
 rmSync(socket, { force: true });

@@ -294,6 +294,18 @@ export function story(p, community, weaponNames = {}) {
         ["Longest streak", count(s.consecutive, "day")],
       ]),
     );
+  if (+t.year === 2026 && s.jailSeconds > 0) {
+    const minutes = Math.floor(s.jailSeconds / 60);
+    const served = minutes >= 60 ? Math.floor(minutes / 60) + "h " + minutes % 60 + "m"
+      : minutes ? minutes + " min" : "<1 min";
+    add(
+      "Time served",
+      served,
+      community ? "Combined time in Discord jail" : "Your time in Discord jail",
+      community ? "The jail had a busier year than the flag room." : "You finally stayed on defense.",
+      "Based on recorded jail and release or departure times. Incomplete stays excluded.",
+    );
+  }
   if (!community && s.games > 1 && s.winsStreak)
     add(
       "Momentum",

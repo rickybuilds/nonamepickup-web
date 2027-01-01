@@ -3,7 +3,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 
 // Mounted at /api/wrapped. Preview is only wired by the loopback dev server.
-function wrapped({ db, directory, preview = false }) {
+function wrapped({ db, directory, jailFile, preview = false }) {
   return async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Robots-Tag", "noindex");
@@ -77,6 +77,15 @@ function wrapped({ db, directory, preview = false }) {
         return res.end(image);
       }
       const data = JSON.parse(await fs.readFile(file, "utf8"));
+      if (year === "2026" && jailFile) {
+        // Only return the requested total. Never send audit records to the browser.
+        try {
+          const seconds = JSON.parse(await fs.readFile(jailFile, "utf8"))[id];
+          if (Number.isSafeInteger(seconds) && seconds > 0) data.stats.jailSeconds = seconds;
+        } catch (error) {
+          if (error.code !== "ENOENT") console.warn("[wrapped] Jail totals unavailable", error.code || error.name);
+        }
+      }
       // Side games and their coverage metadata never enter the public payload.
       data.extras = {};
       delete data.casino;
