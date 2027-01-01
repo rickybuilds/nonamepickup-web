@@ -145,6 +145,18 @@ for m in matches:
     for t in ("blue", "red"):
         for i in json.loads(m[t + "_ids"]):
             people[str(i)]
+# Buck's old and new Discord profiles share a verified Steam identity. Resolve
+# it once per reporting period, before caching or aggregating any contributions.
+# Never assign a shared identity if both profiles played in the period.
+verified_aliases = {
+    "STEAM_0:1:212615736": {"589649579860033575", "1535973355750948905"},
+}
+for steam, aliases in verified_aliases.items():
+    linked = links.get(steam, set())
+    active = linked.intersection(people)
+    if len(linked) > 1 and len(active) == 1 and active <= aliases:
+        links[steam] = active
+
 # Use the profile's current rating only if no later season has changed it.
 closing_ratings = dict(sql(
     """select player_id, rating from ratings
@@ -153,8 +165,8 @@ closing_ratings = dict(sql(
        )""", (hi,)
 ))
 canonical = defaultdict(set)
-for mid, key in sql("select match_id,mvp_player_key from canonical_match_mvps"):
-    canonical[mid].add(key)
+for mid, key, steam in sql("select match_id,mvp_player_key,steam_id from canonical_match_mvps"):
+    canonical[mid].add(steam if steam in verified_aliases else key)
 cache = None
 if args.live:
     from wrapped_cache import Cache
