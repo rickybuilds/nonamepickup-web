@@ -25,6 +25,7 @@ parser.add_argument(
 parser.add_argument("--zone", default="America/New_York")
 parser.add_argument("--minimum", type=int, default=10)
 parser.add_argument("--live", action="store_true")
+parser.add_argument("--import-digest", type=Path)
 args = parser.parse_args()
 if args.live and (args.side_games or args.as_of is None):
     parser.error("Live builds require --as-of and exclude side games")
@@ -47,11 +48,14 @@ db = sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)
 db.row_factory = sqlite3.Row
 sql = db.execute
 weapon_view = Path(__file__).resolve().parents[1] / "api/src/db/weaponTotals.sql"
-db.executescript(weapon_view.read_text(encoding="utf8"))
+# Include temporary weapon tables in the same snapshot as the player stats.
+db.executescript("BEGIN;\n" + weapon_view.read_text(encoding="utf8"))
 sql("pragma query_only=on")
 sql("pragma cache_size=-16384")
 sql("pragma threads=0")
-sql("begin")
+if args.import_digest:
+    from wrapped_imports import import_digest
+    args.import_digest.write_text(import_digest(db, lo, hi))
 names = dict(sql("select player_id,display_name from ratings"))
 hidden = {r[0] for r in sql("select player_id from user_prefs where hide_elo=1")}
 links = defaultdict(set)

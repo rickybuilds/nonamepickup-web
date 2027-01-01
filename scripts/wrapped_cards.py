@@ -124,6 +124,12 @@ def render_card(p, year, pid, font):
     return image
 
 
+def save_card(file, font, fast=False):
+    profile = json.loads(file.read_text(encoding="utf8"))
+    image = render_card(profile, file.parent.name, file.stem, font)
+    image.save(file.with_suffix(".png"), **({"compress_level": 1} if fast else {}))
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     font = sys.argv[2]
@@ -134,9 +140,16 @@ if __name__ == "__main__":
         years.append(folder.name)
         if len(sys.argv) > 3 and folder.name != sys.argv[3]:
             continue
-        for f in folder.glob("*.json"):
-            p = json.loads(f.read_text(encoding="utf8"))
-            render_card(p, folder.name, f.stem, font).save(f.with_suffix(".png"))
+        if "--fast" in sys.argv[4:]:
+            from concurrent.futures import ProcessPoolExecutor
+            from functools import partial
+
+            # Limit concurrent image buffers and CPU use on the game host.
+            with ProcessPoolExecutor(max_workers=2) as pool:
+                list(pool.map(partial(save_card, font=font, fast=True), folder.glob("*.json")))
+        else:
+            for f in folder.glob("*.json"):
+                save_card(f, font)
     if not years:
         raise SystemExit("No generated archives")
     (root / "years.json").write_text(json.dumps(years))

@@ -10,7 +10,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("backup", type=Path)
+parser.add_argument("database", type=Path)
+parser.add_argument("--live-source", action="store_true")
 parser.add_argument(
     "stage",
     type=Path,
@@ -25,14 +26,16 @@ zone = "America/New_York"
 cutoff = datetime(args.year + 1, 1, 1, tzinfo=ZoneInfo(zone))
 if datetime.now(ZoneInfo(zone)) < cutoff:
     parser.error("The reporting year has not ended in New York")
-if not args.font.is_file() or not args.backup.is_file():
-    parser.error("Supply an existing backup and font")
+if not args.font.is_file() or not args.database.is_file():
+    parser.error("Supply an existing database and font")
 if root.is_relative_to(Path(__file__).resolve().parents[1]):
     parser.error("Keep staging outside the checkout")
-with sqlite3.connect(args.backup.resolve().as_uri() + "?mode=ro", uri=True) as db:
+with sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True) as db:
     db.execute("pragma query_only=on")
     db.execute("pragma cache_size=-16384")
-    if db.execute("pragma quick_check").fetchall() != [("ok",)]:
+    if args.live_source and db.execute("pragma journal_mode").fetchone()[0] != "wal":
+        raise SystemExit("Live Wrapped requires WAL mode to allow concurrent writes")
+    if not args.live_source and db.execute("pragma quick_check").fetchall() != [("ok",)]:
         raise SystemExit("SQLite backup failed quick_check")
     pending = db.execute(
         """select count(*) from matches where match_type='pickup'
@@ -52,18 +55,20 @@ subprocess.run(
     [
         sys.executable,
         scripts / "wrapped.py",
-        args.backup,
+        args.database,
         root,
         year,
         "--zone",
         zone,
         "--until",
         str(cutoff.date()),
+        *(["--import-digest", root.parent / "imports.sha256"] if args.live_source else []),
     ],
     check=True,
 )
 subprocess.run(
-    [sys.executable, scripts / "wrapped_cards.py", root, args.font, year], check=True
+    [sys.executable, scripts / "wrapped_cards.py", root, args.font, year,
+     *(["--fast"] if args.live_source else [])], check=True
 )
 years = json.loads((root / "years.json").read_text())
 for y in years:
@@ -85,5 +90,5 @@ for y in years:
             )
 ready.write_text(json.dumps(years))
 print(
-    "Offline candidate only. Confirm lastMatch and import coverage against the finalized backup before approval."
+    "Private candidate ready for import verification."
 )

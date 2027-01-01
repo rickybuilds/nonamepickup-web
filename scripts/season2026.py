@@ -1,5 +1,6 @@
 """Offline staging, readiness, and reversible 2026 activation. Never run from Discord input."""
 import hashlib
+from wrapped_imports import import_digest
 import json
 import os
 import re
@@ -23,6 +24,7 @@ live = Path("/root/tfcbot/elo.db")
 conf = Path("/etc/nginx/snippets/noname-wrapped-review.conf")
 old = state / "review.conf"
 new = state / "public.conf"
+inputs = state / "imports.sha256"
 receipt = state / "ready.json"
 arm = state / "approve"
 origin = "https://nonamepickup.servehalflife.com"
@@ -48,15 +50,6 @@ def db(path):
     return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
 
 
-def snapshot():
-    source = db(live)
-    target = sqlite3.connect(state / "backup.db")
-    with target:
-        source.backup(target, pages=512)
-    target.close()
-    source.close()
-
-
 def reconcile():
     period = json.loads((state / "archive/2026/community.json").read_text())
     with db(live) as source:
@@ -67,22 +60,8 @@ def reconcile():
         ).fetchall()
         require(rows and all(r[1] == "completed" for r in rows), "Unsettled pickups")
         require(len(rows) == period["stats"]["games"] and rows[-1][0] == period["last"][1], "Stale archive")
-        with db(state / "backup.db") as previous:
-            query = "select * from matches where match_type='pickup' and created_at>=? and created_at<? order by created_at,match_id"
-            require(source.execute(query,(start,end)).fetchall() == previous.execute(query,(start,end)).fetchall(), "Match data changed")
-            # Imports can replace player rows without touching the match itself.
-            for table, keys in (("match_player_stats", "s.player_key"),
-                                ("match_player_round_stats", "s.player_key,s.round_num")):
-                query = f"""select s.* from {table} s join matches m using(match_id)
-                    where m.match_type='pickup' and m.status='completed'
-                    and m.created_at>=? and m.created_at<? order by m.match_id,{keys}"""
-                latest = source.execute(query, (start, end))
-                saved = previous.execute(query, (start, end))
-                while True:
-                    batch = latest.fetchmany(256)
-                    require(batch == saved.fetchmany(256), "Player imports changed. Prepare again.")
-                    if not batch:
-                        break
+        require(import_digest(source, start, end) == inputs.read_text(),
+                "Match or player imports changed. Prepare again.")
         missing = source.execute(
             "select match_id from matches m where match_type='pickup' and status='completed' and created_at>=? and created_at<? "
             "and not exists(select 1 from match_player_stats s where s.match_id=m.match_id) order by match_id", (start,end)
@@ -97,7 +76,7 @@ def reconcile():
 def digest():
     h = hashlib.sha256()
     assets = [public_root / "nn2026" / name for name in (web / "assets.list").read_text().splitlines()]
-    for folder in [web.resolve(), *assets, state/"archive", new, old, state/"backup.db"]:
+    for folder in [web.resolve(), *assets, state/"archive", new, old, inputs]:
         for path in sorted(folder.rglob("*")) if folder.is_dir() else [folder]:
             if path.is_file():
                 h.update(str(path).encode())
@@ -174,7 +153,7 @@ def preserve_candidate():
     require(not (state/"active").exists() and "/run/noname-season/api.sock" not in conf.read_text(),
             "Cannot replace a published archive")
     previous = state / ("superseded-" + str(time.time_ns()))
-    for item in (receipt, arm, old, new, state/"archive", *state.glob("backup.db*")):
+    for item in (receipt, arm, old, new, state/"archive", inputs):
         if item.exists():
             previous.mkdir(mode=0o700, exist_ok=True)
             item.rename(previous / item.name)
@@ -195,9 +174,9 @@ def stage(rehearsal):
         print("Rehearsal only. No routing, archive, or service changes.")
         return
     preserve_candidate()
-    snapshot()
-    run("python3","scripts/prepare_wrapped.py",state/"backup.db",state/"archive","2026",
-        os.getenv("WRAPPED_FONT","/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"))
+    run("python3","scripts/prepare_wrapped.py",live,state/"archive","2026",
+        os.getenv("WRAPPED_FONT","/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        "--live-source")
     old.write_bytes(conf.read_bytes())
     new.write_text(candidate)
     check_services()
