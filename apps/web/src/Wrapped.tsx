@@ -27,7 +27,7 @@ import {
   useYears,
 } from "./WrappedLaunch";
 import { names as weaponNames } from "./weaponNames";
-import { story, fortress, personalCover, type Recap } from "./wrappedStory";
+import { served, story, fortress, personalCover, type Recap } from "./wrappedStory";
 import h from "./home.module.css";
 import s from "./wrapped.module.css";
 
@@ -500,6 +500,24 @@ function Player({
           <h2>{slide.subtitle}</h2>
           {slide.text && <p>{slide.text}</p>}
           {slide.detail && <p>{slide.detail}</p>}
+          {community && slide.tag === "Time served" && recap.jailRows && (
+            <div className={s.streaks}>
+              {recap.jailRows.length > 4 && <div>Scroll for all {recap.jailRows.length} players</div>}
+              <div className={s.streakList + " " + s.jailList} tabIndex={0}
+                onScroll={() => play(false)} onFocus={() => play(false)}>
+                <table aria-label="Recorded jail stays in 2026">
+                  <thead><tr><th>Player</th><th>Stays</th><th>Time served</th></tr></thead>
+                  <tbody>{recap.jailRows.map((row, index) => (
+                    <tr key={index}>
+                      <th scope="row">{row.name}</th>
+                      <td>{row.stays}</td>
+                      <td>{served(row.seconds)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </div>
+          )}
           {streak && (
             <StreakTable rows={recap.streakGames?.[streak]} wins={streak === "wins"} pause={() => play(false)} />
           )}

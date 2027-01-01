@@ -768,3 +768,8 @@
     animation: none !important;
   }
 }
+
+.jailList thead th { position: sticky; top: 0; background: #23303e; color: var(--tone); }
+.jailList tbody th { overflow-wrap: anywhere; }
+.jailList tr > :nth-child(2) { text-align: center; }
+.jailList thead th:last-child { text-align: right; white-space: nowrap; }

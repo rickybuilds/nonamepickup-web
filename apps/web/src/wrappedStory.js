@@ -110,6 +110,13 @@ const count = (value, unit, plural = unit + "s") => {
   const number = fmt(value ?? 0);
   return number + " " + (number === "1" ? unit : plural);
 };
+export function served(seconds) {
+  if (seconds < 60) return seconds + "s";
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return [Math.floor(hours / 24) + "d", hours % 24 + "h", minutes % 60 + "m"]
+    .filter(part => !part.startsWith("0")).join(" ");
+}
 const duration = (seconds) =>
   seconds < 60
     ? count(seconds, "second")
@@ -295,15 +302,12 @@ export function story(p, community, weaponNames = {}) {
       ]),
     );
   if (+t.year === 2026 && s.jailSeconds > 0) {
-    const minutes = Math.floor(s.jailSeconds / 60);
-    const served = minutes >= 60 ? Math.floor(minutes / 60) + "h " + minutes % 60 + "m"
-      : minutes ? minutes + " min" : "<1 min";
     add(
       "Time served",
-      served,
+      served(s.jailSeconds),
       community ? "Combined time in Discord jail" : "Your time in Discord jail",
-      community ? "The jail had a busier year than the flag room." : "You finally stayed on defense.",
-      "Based on recorded jail and release or departure times. Incomplete stays excluded.",
+      community ? "Players with at least one rated pickup in 2026." : "You finally stayed on defense.",
+      community ? "" : count(s.jailStays, "recorded stay"),
     );
   }
   if (!community && s.games > 1 && s.winsStreak)

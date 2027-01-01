@@ -78,10 +78,24 @@ function wrapped({ db, directory, jailFile, preview = false }) {
       }
       const data = JSON.parse(await fs.readFile(file, "utf8"));
       if (year === "2026" && jailFile) {
-        // Only return the requested total. Never send audit records to the browser.
+        // Use the same filtered, completed stays as the Jail Time leaderboard.
         try {
-          const seconds = JSON.parse(await fs.readFile(jailFile, "utf8"))[id];
-          if (Number.isSafeInteger(seconds) && seconds > 0) data.stats.jailSeconds = seconds;
+          const rows = JSON.parse(await fs.readFile(jailFile, "utf8"))
+            .filter(row => row.period === "2026" && Number.isSafeInteger(row.seconds) && row.seconds > 0
+              && Number.isSafeInteger(row.stays) && row.stays > 0);
+          if (id === "community" && rows.length) {
+            const names = db.prepare("SELECT display_name FROM ratings WHERE player_id=?");
+            data.jailRows = rows.map(({ id, seconds, stays }) => ({
+              name: names.get(id)?.display_name || "Player #" + id.slice(-4), seconds, stays,
+            })).sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name));
+            data.stats.jailSeconds = rows.reduce((sum, row) => sum + row.seconds, 0);
+          } else {
+            const player = rows.find(row => row.id === id);
+            if (player) {
+              data.stats.jailSeconds = player.seconds;
+              data.stats.jailStays = player.stays;
+            }
+          }
         } catch (error) {
           if (error.code !== "ENOENT") console.warn("[wrapped] Jail totals unavailable", error.code || error.name);
         }

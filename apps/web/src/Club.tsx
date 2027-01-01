@@ -4,6 +4,7 @@ import { createElement, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, ArrowUpRight } from "lucide-react";
 import { canPost, read, type Player } from "./feeds";
+import { served } from "./wrappedStory";
 import { profile } from "./players";
 import { Failure, Gem, useSupporters } from "./PlayerUI";
 import botch from "../../../assets/images/botch.webp";
@@ -163,13 +164,6 @@ function Votes() {
 
 type JailRow = Player & { period: string; seconds: number; longest: number; stays: number };
 
-function served(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  if (!minutes) return seconds + "s";
-  if (minutes < 60) return minutes + "m";
-  return Math.floor(minutes / 60).toLocaleString() + "h " + minutes % 60 + "m";
-}
-
 function JailTime() {
   const [period, choose] = useState("all");
   const [query, search] = useState("");
@@ -184,7 +178,6 @@ function JailTime() {
   const rows = data.leaderboard.filter(p => p.period === period);
   const leaders = rows.map((p, i) => ({ ...p, rank: i + 1 })).filter(p =>
     (p.name + " " + p.id).toLowerCase().includes(query.trim().toLowerCase()));
-  const max = rows[0]?.seconds || 1;
   return (
     <section>
       <div className={s.row}>
@@ -194,7 +187,7 @@ function JailTime() {
           <button aria-pressed={period === "2026"} onClick={() => choose("2026")}>2026</button>
         </div>
       </div>
-      <p>Ranked by recorded time in Discord jail. Only stays with a recorded release or departure count.</p>
+      <p>Players with at least one rated pickup in 2026. Only stays with a recorded release or departure count.</p>
       <div className={s.stats}>
         <div><b>{served(rows.reduce((n, p) => n + p.seconds, 0))}</b>Total time served</div>
         <div><b>{rows.reduce((n, p) => n + p.stays, 0).toLocaleString()}</b>Completed stays</div>
@@ -206,16 +199,20 @@ function JailTime() {
         <input type="search" aria-label="Filter jail time rankings" placeholder="Find a player by name or Discord ID"
           value={query} onChange={e => search(e.target.value)} />
       </label>
-      {leaders.map(p => (
-        <a key={p.id} className={s.bar + " " + s.jailBar} href={profile(p.id)}>
-          <small>#{p.rank}</small>
-          <span>{p.name} {gems?.has(p.id) && <Gem />}
-            <small>{p.stays} {p.stays === 1 ? "stay" : "stays"} · Longest {served(p.longest)}</small>
-          </span>
-          <i><span style={{ width: (p.seconds / max) * 100 + "%" }} /></i>
-          <strong>{served(p.seconds)}</strong>
-        </a>
-      ))}
+      {leaders.length > 0 && (
+        <table className={s.jailTable} aria-label="Jail time rankings">
+          <thead><tr><th>#</th><th>Player</th><th>Stays</th><th>Longest stay</th><th>Time served</th></tr></thead>
+          <tbody>{leaders.map(p => (
+            <tr key={p.id}>
+              <td>{p.rank}</td>
+              <th scope="row"><a href={profile(p.id)}>{p.name} {gems?.has(p.id) && <Gem />}</a></th>
+              <td>{p.stays}</td>
+              <td>{served(p.longest)}</td>
+              <td><strong>{served(p.seconds)}</strong></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
       {!leaders.length && <p>{rows.length ? "No matching players." : "No completed stays recorded."}</p>}
     </section>
   );

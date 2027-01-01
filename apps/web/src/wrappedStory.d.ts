@@ -1,5 +1,7 @@
 type StreakGame = [string, string, string, number | null, number | null];
+export function served(seconds: number): string;
 export type Recap = {
+  jailRows?: { name: string; stays: number; seconds: number }[];
   streakGames?: { wins?: StreakGame[]; losses?: StreakGame[] };
   stats: {
     games: number;
