@@ -15,7 +15,9 @@
   padding: 10px 22px;
   border-bottom: 2px solid transparent;
 }
-.vote-tabs button:last-child { --accent: #9b59b6; }
+.vote-tabs button:nth-child(2) { --accent: #9b59b6; }
+.vote-tabs button:nth-child(3) { --accent: #fbbf24; }
+@media (max-width: 480px) { .vote-tabs button { padding-inline: 10px; } }
 .vote-tabs button:is([aria-pressed=true], :hover) {
   color: white;
   background: #1b2530;

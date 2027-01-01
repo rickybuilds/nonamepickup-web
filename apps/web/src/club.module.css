@@ -493,3 +493,9 @@ button.history:hover {
     margin: 20px 0;
   }
 }
+
+.bar.jailBar { grid-template-columns: 34px minmax(0, 1.25fr) 1fr max-content; }
+@media (max-width: 520px) {
+  .bar.jailBar { grid-template-columns: 26px 1fr max-content; }
+  .jailBar i { display: none; }
+}

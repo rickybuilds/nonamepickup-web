@@ -101,6 +101,19 @@ function buildKickedPayload(rows, cleanString, playerNames = new Map()) {
   };
 }
 
+function buildJailPayload(rows, cleanString, names) {
+  const leaderboard = rows.filter(row => row && ["all", "2026"].includes(row.period) &&
+    /^\d{1,20}$/.test(row.id) && Number.isSafeInteger(row.seconds) && row.seconds > 0 &&
+    Number.isSafeInteger(row.stays) && row.stays > 0 && Number.isSafeInteger(row.longest) &&
+    row.longest > 0 && row.longest <= row.seconds)
+    .map(({ period, id, seconds, stays, longest }) => ({
+      period, id, seconds, stays, longest,
+      name: cleanString(names.get(id), 200) || "Player #" + id.slice(-4)
+    }))
+    .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name));
+  return { ok: true, leaderboard };
+}
+
 function buildStealsPayload(rows, cleanString, names) {
   const players = new Map();
   const history = [];
@@ -149,6 +162,8 @@ function createKickedRouter({
 
   const path = require("path");
   const stealsFile = process.env.STEALS_FILE || path.join(path.dirname(kickedFile), "steals.json");
+  const jailFile = process.env.JAIL_TIMES_FILE || path.join(path.dirname(kickedFile), "jail-times.json");
+  router.get("/jail-times", history(jailFile, buildJailPayload));
   router.get("/kicked", history(kickedFile, buildKickedPayload));
   router.get("/steals", history(stealsFile, buildStealsPayload));
 
@@ -167,6 +182,10 @@ function createKickedRouter({
         res.setHeader("Cache-Control", "public, max-age=5, stale-while-revalidate=15");
         res.json(build(rows, cleanString, playerNames));
       } catch (error) {
+        if (build === buildJailPayload) {
+          logRouteError("[/api/jail-times]", error);
+          return res.status(503).json({ ok: false, error: "jail_times_unavailable" });
+        }
         if (build === buildStealsPayload) {
           if (error.code === "ENOENT") return res.json(build([], cleanString, new Map()));
           logRouteError("[/api/steals]", error);

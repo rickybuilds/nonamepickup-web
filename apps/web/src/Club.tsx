@@ -145,17 +145,79 @@ function stamp(event: Vote) {
   return Number(event.timestamp_ms) || Date.parse(event.timestamp);
 }
 function Votes() {
-  const [steals, select] = useState(false);
+  const [tab, select] = useState("Kicked");
   return (
     <main className={s.page}>
-      <h1>Kicks &amp; <em>Steals</em></h1>
-      <div className="vote-tabs" role="group" aria-label="Vote statistics">
-        <button aria-pressed={!steals} onClick={() => select(false)}>Kicked</button>
-        <button aria-pressed={steals} onClick={() => select(true)}>Steals</button>
+      <h1>Kicks, Steals &amp; <em>Jail Time</em></h1>
+      <div className="vote-tabs" role="group" aria-label="Community statistics">
+        {["Kicked", "Steals", "Jail Time"].map(label => (
+          <button key={label} aria-pressed={tab === label} onClick={() => select(label)}>{label}</button>
+        ))}
       </div>
-      {steals && createElement("steals-board")}
-      <Kicked hidden={steals} />
+      {tab === "Steals" && createElement("steals-board")}
+      {tab === "Jail Time" && <JailTime />}
+      <Kicked hidden={tab !== "Kicked"} />
     </main>
+  );
+}
+
+type JailRow = Player & { period: string; seconds: number; longest: number; stays: number };
+
+function served(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  if (!minutes) return seconds + "s";
+  if (minutes < 60) return minutes + "m";
+  return Math.floor(minutes / 60).toLocaleString() + "h " + minutes % 60 + "m";
+}
+
+function JailTime() {
+  const [period, choose] = useState("all");
+  const [query, search] = useState("");
+  const gems = useSupporters();
+  const { data, isError, refetch } = useQuery({
+    queryKey: ["jail-times"],
+    queryFn: ({ signal }) => read<{ leaderboard: JailRow[] }>("/api/jail-times", signal),
+    refetchInterval: 60000,
+  });
+  if (isError) return <Failure what="jail time" retry={refetch} />;
+  if (!data) return <p>Loading jail time…</p>;
+  const rows = data.leaderboard.filter(p => p.period === period);
+  const leaders = rows.map((p, i) => ({ ...p, rank: i + 1 })).filter(p =>
+    (p.name + " " + p.id).toLowerCase().includes(query.trim().toLowerCase()));
+  const max = rows[0]?.seconds || 1;
+  return (
+    <section>
+      <div className={s.row}>
+        <h2>Time served</h2>
+        <div className="vote-tabs" role="group" aria-label="Jail time period">
+          <button aria-pressed={period === "all"} onClick={() => choose("all")}>All time</button>
+          <button aria-pressed={period === "2026"} onClick={() => choose("2026")}>2026</button>
+        </div>
+      </div>
+      <p>Ranked by recorded time in Discord jail. Only stays with a recorded release or departure count.</p>
+      <div className={s.stats}>
+        <div><b>{served(rows.reduce((n, p) => n + p.seconds, 0))}</b>Total time served</div>
+        <div><b>{rows.reduce((n, p) => n + p.stays, 0).toLocaleString()}</b>Completed stays</div>
+        <div><b>{rows.length}</b>Players</div>
+        <div><b>{served(rows.reduce((n, p) => Math.max(n, p.longest), 0))}</b>Longest stay</div>
+      </div>
+      <label className={s.search}>
+        <Search size={19} />
+        <input type="search" aria-label="Filter jail time rankings" placeholder="Find a player by name or Discord ID"
+          value={query} onChange={e => search(e.target.value)} />
+      </label>
+      {leaders.map(p => (
+        <a key={p.id} className={s.bar + " " + s.jailBar} href={profile(p.id)}>
+          <small>#{p.rank}</small>
+          <span>{p.name} {gems?.has(p.id) && <Gem />}
+            <small>{p.stays} {p.stays === 1 ? "stay" : "stays"} · Longest {served(p.longest)}</small>
+          </span>
+          <i><span style={{ width: (p.seconds / max) * 100 + "%" }} /></i>
+          <strong>{served(p.seconds)}</strong>
+        </a>
+      ))}
+      {!leaders.length && <p>{rows.length ? "No matching players." : "No completed stays recorded."}</p>}
+    </section>
   );
 }
 
