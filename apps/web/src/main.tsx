@@ -229,6 +229,11 @@ function Navigation() {
             >
               <Radio size={18} /> Watch live
             </a>
+            {(publicSeason || (review && wrappedEnabled)) &&
+              !watching && speedruns !== "replay" && !defense &&
+              !["wrapped.html", "match.html"].includes(page || "") && (
+                <Support header />
+              )}
           </div>
         </div>
       </header>
@@ -385,9 +390,6 @@ createRoot(root).render(
     <Navigation />
     {page !== "wrapped.html" && page !== "live.html" && page !== "speedrun-replay.html" &&
       <QueueNotice />}
-    {(publicSeason || (review && wrappedEnabled)) &&
-      !watching && speedruns !== "replay" && !defense && !["wrapped.html","match.html"].includes(page || "") &&
-      <Support floating />}
     <RouteBoundary>
     <Suspense fallback={createPortal(<p className={s.wrap} role="status">Loading NoName…</p>, document.body)}>
       {speedruns || defense ? null : page === "wrapped.html" && Wrapped ? (

@@ -193,7 +193,7 @@ export function Welcome({
   );
 }
 
-export function Support({ floating = false }: { floating?: boolean }) {
+export function Support({ header = false }: { header?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [loadWidget, setLoadWidget] = useState(!review);
@@ -204,11 +204,11 @@ export function Support({ floating = false }: { floating?: boolean }) {
     <>
       <button
         type="button"
-        className={floating ? s.float : s.support}
+        className={header ? s.headerSupport : s.support}
         aria-label="Support NoName on Ko-fi"
         onClick={() => setOpen(true)}
       >
-        <Heart size={18} aria-hidden="true" /> <span>Support NoName</span>
+        <Heart size={18} aria-hidden="true" /> <span>Support<span> NoName</span></span>
       </button>
       {open && (
         <dialog

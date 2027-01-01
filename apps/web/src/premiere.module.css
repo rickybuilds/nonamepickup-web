@@ -47,7 +47,7 @@
   gap: 12px;
 }
 .actions > :not(dialog),
-.float,
+.headerSupport,
 .support,
 .dialog button {
   display: inline-flex;
@@ -74,21 +74,17 @@
   padding: 18px;
   justify-content: space-between;
 }
-button:is(.float, .support) {
+button:is(.headerSupport, .support) {
   background: #ff9e50;
   color: #0c1015;
   border: 0;
 }
-.float {
+.headerSupport {
   font-size: 0.8125rem;
   padding: 8px 12px;
   gap: 6px;
   min-height: 38px;
-  position: fixed;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 10;
-  box-shadow: 0 3px 16px #0008;
+  white-space: nowrap;
 }
 .actions input {
   max-width: 100%;
@@ -129,19 +125,15 @@ button:is(.float, .support) {
 .actions > :not(dialog):hover {
   filter: brightness(1.12);
 }
-button:is(.float, .support):is(:hover, :focus-visible) {
+button:is(.headerSupport, .support):is(:hover, :focus-visible) {
   background: #ffb476;
   color: #0c1015;
 }
-@media (max-width: 700px) {
-  .float span {
-    display: none;
-  }
-  .float {
-    min-height: 44px;
-    width: 44px;
-    right: 10px;
-    padding: 0;
-    border-radius: 50%;
-  }
+@media (max-width: 520px), (min-width: 1021px) and (max-width: 1300px) {
+  .headerSupport span span { display: none; }
+  .headerSupport { padding-inline: 8px; }
+}
+@media (max-width: 379px), (min-width: 1021px) and (max-width: 1140px) {
+  .headerSupport > span { display: none; }
+  .headerSupport { width: 44px; min-height: 44px; padding: 0; }
 }
