@@ -145,6 +145,13 @@ for m in matches:
     for t in ("blue", "red"):
         for i in json.loads(m[t + "_ids"]):
             people[str(i)]
+# Use the profile's current rating only if no later season has changed it.
+closing_ratings = dict(sql(
+    """select player_id, rating from ratings
+       where player_id not in (
+         select player_id from rating_changes where ts>=? and player_id is not null
+       )""", (hi,)
+))
 canonical = defaultdict(set)
 for mid, key in sql("select match_id,mvp_player_key from canonical_match_mvps"):
     canonical[mid].add(key)
@@ -161,6 +168,7 @@ if args.live:
         hidden,
         links,
         canonical,
+        closing_ratings,
         hi == int(datetime(year + 1, 1, 1, tzinfo=zone).timestamp()),
     )
 weapons = dict(
@@ -432,8 +440,33 @@ def match_summary():
     )
 
 
-# Keep the earliest run when several streaks share the record.
-current_runs = defaultdict(list)
+def apply_streaks(p, history):
+    # Profile history is ordered by rating timestamp, even for delayed results.
+    s = p["stats"]
+    run = []
+    for _, mid, day, arena, result, own, opponent in sorted(history):
+        if result == "ties":
+            continue
+        if result == "wins" and s["lossesRun"]:
+            if s["lossesRun"] > p["records"].get("drought", [0])[0]:
+                p["records"]["drought"] = [s["lossesRun"], mid, day, arena]
+            if run == p["streakGames"]["losses"]:
+                p["streakBreaker"] = [s["lossesRun"], mid, day, arena]
+        for k in ("wins", "losses"):
+            s[k + "Run"] = s[k + "Run"] + 1 if result == k else 0
+            if result != k:
+                continue
+            if s[k + "Run"] == 1:
+                run.clear()
+            run.append([mid, day, arena, own, opponent])
+            if len(run) > s[k + "Streak"]:
+                s[k + "Streak"] = len(run)
+                p.setdefault("streakGames", {})[k] = run.copy()
+                if k == "losses":
+                    p["streakBreaker"] = None
+
+
+histories = defaultdict(list)
 for m in matches:
     mid, arena = m["match_id"], m["map_name"]
     dt = datetime.fromtimestamp(m["created_at"], zone)
@@ -442,7 +475,7 @@ for m in matches:
     roster = {str(i): t for t, ids in teams.items() for i in ids}
     winner = m["winner"].lower()
     changes = {
-        r["player_id"]: r
+        str(r["player_id"]): r
         for r in sql("select * from rating_changes where match_id=?", (mid,))
     }
     score = m["score_blue"], m["score_red"]
@@ -458,7 +491,8 @@ for m in matches:
         and all(seconds and seconds > 0 for seconds in rounds)
         and sum(rounds) > 28 * 60
     )
-    for pid, team in [("community", None), *roster.items()]:
+    rated = {i: t for i, t in roster.items() if i in changes}
+    for pid, team in [("community", None), *rated.items()]:
         p = people[pid]
         s = p["stats"]
         mp = p["maps"][arena]
@@ -469,7 +503,7 @@ for m in matches:
         half = "early" if dt.month <= 6 else "late"
         mp[half] += 1
         mp["mates"] = mp.get("mates", set()) | {
-            i for i, t in roster.items() if t == team and i != pid
+            i for i, t in rated.items() if t == team and i != pid
         }
         for k, v in [
             ("days", day),
@@ -510,39 +544,23 @@ for m in matches:
                         record(p, "upset", round(gap))
         if not team:
             continue
-        if result == "wins" and s["lossesRun"]:
-            record(p, "drought", s["lossesRun"])
-            if current_runs[pid] == p["streakGames"]["losses"]:
-                p["streakBreaker"] = [s["lossesRun"], mid, day, arena]
-        for k in ("wins", "losses"):
-            s[k + "Run"] = s[k + "Run"] + 1 if result == k else 0
-            if result != k:
-                continue
-            run = current_runs[pid]
-            if s[k + "Run"] == 1:
-                run.clear()
-            own, opponent = score if team == "blue" else score[::-1]
-            run.append([mid, day, arena, own, opponent])
-            if len(run) > s[k + "Streak"]:
-                s[k + "Streak"] = len(run)
-                p.setdefault("streakGames", {})[k] = run.copy()
-                if k == "losses":
-                    p["streakBreaker"] = None
-        c = changes.get(pid)
-        if c and pid not in hidden:
+        c = changes[pid]
+        own, opponent = score if team == "blue" else score[::-1]
+        histories[pid].append((c["ts"] or 0, mid, day, arena, result, own, opponent))
+        if pid not in hidden:
             delta = c["delta"]
             p["elo"].append([day, c["before"], c["after"], mid])
             p["monthlyElo"][month] += delta
             mp["elo"] += delta
             record(p, "gain", delta)
             record(p, "drop", delta, True)
-        for other, t in roster.items():
+        for other, t in rated.items():
             if other == pid:
                 continue
             pair = p["withTeam" if team == t else "against"][other]
             pair["games"] += 1
             pair[result] += 1
-            if c and pid not in hidden:
+            if pid not in hidden:
                 pair["elo"] += delta
     found, audit, contributions = (
         cache.get(mid, match_summary) if cache else match_summary()
@@ -590,6 +608,20 @@ for m in matches:
         first.setdefault(k, day)
     if allp["stats"]["games"] % 250 == 0:
         print(day, flush=True)
+
+for pid, history in histories.items():
+    p = people[pid]
+    apply_streaks(p, history)
+    if p["elo"]:
+        p["peakElo"] = max(
+            closing_ratings.get(pid) or 0,
+            max(after or before or 0 for _, before, after, _ in p["elo"]),
+        )
+
+# A roster appearance alone does not qualify for a personal recap.
+for pid in list(people):
+    if pid != "community" and pid not in histories:
+        del people[pid]
 
 # Side games have millisecond clocks and do not affect pickup rankings.
 tables = {r[0] for r in sql("select name from sqlite_master where type='table'")}
@@ -768,7 +800,7 @@ rivals = {
     (i, j): v + players[j]["victims"][i]
     for i, p in players.items()
     for j, v in p["victims"].items()
-    if i < j or not players[j]["victims"][i]
+    if j in players and (i < j or not players[j]["victims"][i])
 }
 for k, data in [("duo", duos), ("rivalry", rivals)]:
     honor(k, list(data.items()))

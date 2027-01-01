@@ -71,6 +71,7 @@ def fetch(path):
                 "select 1 from user_prefs where player_id=? and hide_elo=1", (pid,)
             ).fetchone():
                 profile.update(elo=[], monthlyElo={})
+                profile.pop("peakElo", None)
                 for key in ("gain", "drop", "upset"):
                     profile["records"].pop(key, None)
                 for key in ("mapselo", "withTeamelo"):

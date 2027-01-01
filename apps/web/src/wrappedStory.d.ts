@@ -11,6 +11,7 @@ export type Recap = {
   social?: { mapsgames?: [string, ...number[]] };
   name: string;
   elo: unknown[];
+  peakElo?: number;
   period: { year: number };
 };
 export function profileAwards(data: Recap): {

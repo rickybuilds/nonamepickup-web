@@ -10,7 +10,7 @@ def digest(value):
 
 class Cache:
     def __init__(
-        self, args, sql, matches, tables, names, hidden, links, canonical, closed
+        self, args, sql, matches, tables, names, hidden, links, canonical, closing_ratings, closed
     ):
         self.year = args.year
         self.db = sqlite3.connect(args.out / "live.db", timeout=15)
@@ -59,7 +59,7 @@ class Cache:
         ratings = [
             tuple(r)
             for r in sql(
-                "select match_id,player_id,before,after,delta from rating_changes"
+                "select match_id,player_id,before,after,delta,ts from rating_changes"
             )
             if r[0] in markers
         ]
@@ -69,6 +69,7 @@ class Cache:
                 sorted((k, sorted(v)) for k, v in links.items()),
                 markers,
                 ratings,
+                sorted(closing_ratings.items()),
                 sorted(names.items()),
                 sorted(hidden),
                 args.minimum,

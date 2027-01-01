@@ -299,7 +299,7 @@ export function story(p, community, weaponNames = {}) {
       "Momentum",
       num("winsStreak") + " straight",
       "Longest winning streak",
-      "The matchmaking gods blinked first.",
+      "Ties don’t break a streak.",
     );
   if (!community && s.games > 1 && s.lossesStreak) {
     const breaker = p.streakBreaker ?? (p.streakBreaker === undefined &&
@@ -309,7 +309,7 @@ export function story(p, community, weaponNames = {}) {
       breaker ? "The streak breaker" : "Tough stretch",
       tally("lossesStreak", "loss", "losses"),
       breaker ? "Then you won on " + breaker[3] + "." : "Longest losing streak",
-      "You kept queuing. We respect that.",
+      "Ties don’t break a streak.",
       "",
       breaker ? "<p>" + link(breaker[1], "Open " + breaker[3] + " • " + date(breaker[2])) + "</p>" : "",
     );
@@ -635,7 +635,8 @@ export function story(p, community, weaponNames = {}) {
     );
   }
   if (elo.length) {
-    // Adjustments between games can set a new low or peak before the next result.
+    // Older archives have no recorded peak. Exclude the opening rating from the fallback.
+    const peak = p.peakElo ?? Math.max(...elo.map(([, before, after]) => after || before || 0));
     const values = elo.flatMap(([, before, after], i) =>
       i && before === elo[i - 1][2] ? [after] : [before, after],
     );
@@ -658,7 +659,7 @@ export function story(p, community, weaponNames = {}) {
     add(
       "Rating history  /  " + count(elo.length, "rated game"),
       values[0] + " → " + values.at(-1),
-      "ELO • low " + low + " / peak " + high,
+      "ELO • low " + low + " / peak " + peak,
       "",
       "",
       statRows([

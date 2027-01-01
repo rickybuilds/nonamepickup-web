@@ -96,6 +96,7 @@ function wrapped({ db, directory, preview = false }) {
           ?.hide_elo
       ) {
         data.elo = [];
+        delete data.peakElo;
         data.monthlyElo = {};
         delete data.social.mapselo;
         delete data.social.withTeamelo;
