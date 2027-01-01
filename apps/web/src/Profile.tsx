@@ -1,5 +1,6 @@
 import { eloBand, rankMedal } from "./playerRanks";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeftRight, LockKeyhole } from "lucide-react";
 import {
   type PlayerData,
@@ -385,6 +386,20 @@ export default function Profile() {
         </>
       }
     >
+      {id === "700890663385956393" && createPortal(
+        <div className={s.wheaties} aria-hidden="true">
+          <div>
+            <svg viewBox="0 0 30 128">
+              {[6, 3].map(width => (
+                <path key={width} strokeWidth={width} stroke={width === 6 ? "#2b180f" : "#8b552f"}
+                  d="M23 10 C23 3 13 1 9 7 C6 12 9 17 15 18 L12 123" />
+              ))}
+            </svg>
+            <img src={classArt("medic")} alt="" />
+          </div>
+        </div>,
+        document.body,
+      )}
       {tab === 0 && <TrophyCabinet id={id} />}
       {(tab === 1 || tab === 2) && !!r.mapRecords?.length && <MapRecord ratings={r} map={map} select={setMap} />}
       {tab === 0 && <Overview data={data} map={map} select={setMap} />}
