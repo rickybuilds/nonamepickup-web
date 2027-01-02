@@ -15,10 +15,20 @@ async function numericRows(stream, consume) {
   for await (const line of lines) {
     if (!headers) { headers = line.replace(/^\uFEFF/, "").replace(/\r$/, "").split(","); continue; }
     if (!line) continue;
-    // Numeric columns precede v7's optional quoted inventory fields.
-    const cells = line.split(",");
-    consume(key => Number(cells[headers.indexOf(key)]));
+    const row = line.includes('"') ? parseCsv(headers.join(",") + "\n" + line, "track")[0] : null;
+    const cells = row ? null : line.split(",");
+    const raw = key => row ? row[key] : cells[headers.indexOf(key)];
+    consume(key => Number(raw(key)), raw);
   }
+}
+function recordInventory(player, time, first, second, name) {
+  const count = value => value != null && value !== "" && Number.isInteger(+value) && +value >= 0 ? +value : null;
+  const g1 = count(first), g2 = count(second);
+  const weapon = typeof name === "string" ? name.trim().slice(0, 64) : "";
+  const previous = player.inventory?.at(-1);
+  if (!previous && g1 == null && g2 == null && !weapon) return;
+  if (previous && previous[1] === g1 && previous[2] === g2 && previous[3] === weapon) return;
+  (player.inventory ||= []).push([time, g1, g2, weapon]);
 }
 async function buildPlayback({ metadata, text, stream, indexedKills = [] }) {
   const roster = normalizeRoster(parseCsv(await text("roster.csv"), "roster"));
@@ -27,13 +37,14 @@ async function buildPlayback({ metadata, text, stream, indexedKills = [] }) {
   const byId = new Map(players.map(player => [player.id, player]));
   const openLives = new Map();
   let durationMs = metadata.durationMs;
-  await stream("players.csv", input => numericRows(input, get => {
+  await stream("players.csv", input => numericRows(input, (get, raw) => {
     const player = byId.get(get("session_id"));
     if (!player) return;
     const frame = ["time_ms", "x", "y", "z", "yaw", "alive", "health", "armor", "class", "team"].map(get);
     if (!frame.every(Number.isFinite)) return;
     const time = frame[0], previousTime = player.frames.at(-STRIDE);
     if (previousTime != null && time < previousTime) return;
+    recordInventory(player, time, raw("gren1_count"), raw("gren2_count"), raw("weapon_name"));
     durationMs = Math.max(durationMs, time);
     const alive = frame[5] === 1;
     let life = openLives.get(player.id);
@@ -120,4 +131,4 @@ async function buildPlayback({ metadata, text, stream, indexedKills = [] }) {
     notes: ["Movement and health are sampled. Gaps and respawns are not interpolated.",
       "Conc rings use recorded projectile endpoints, or owner-position estimates when projectile coordinates are unavailable; removal is not verified detonation."] };
 }
-module.exports = { VERSION, playbackPath, buildPlayback };
+module.exports = { VERSION, playbackPath, buildPlayback, recordInventory };

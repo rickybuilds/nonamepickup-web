@@ -208,6 +208,35 @@
   }
   const overview = window.nnMapVision.overview;
   function frameAt(player, at) { return window.nnMapVision.frameAt(data, player, at); }
+  const shortWeapons = new Map(Object.entries({
+    assaultcannon: "AC", ac: "AC", rocketlauncher: "RL", grenadelauncher: "GL",
+    pipelauncher: "PL", pipebomblauncher: "PL", supershotgun: "SSG", shotgun: "SG",
+    singleshotgun: "SG", supernailgun: "SNG", nailgun: "NG", sniperrifle: "SR",
+    autorifle: "AR", flamethrower: "Flame", tranquilizer: "Tranq"
+  }));
+  function updateRosterPlayer(state, player, at) {
+    const frame = frameAt(player, at);
+    if (!frame || frame[5] !== 1) {
+      state.weapon.textContent = state.weapon.title = "";
+      state.label.textContent = frame ? "Dead" : "No sample";
+      state.grenades.textContent = "";
+      return;
+    }
+    const changes = player.inventory || [];
+    let low = 0, high = changes.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (changes[mid][0] <= at) low = mid + 1;
+      else high = mid;
+    }
+    const [, first, second, raw] = changes[low - 1] || [];
+    const name = String(raw || "").replace(/^(?:tf_|weapon_)+/i, "").replace(/_/g, " ");
+    const weapon = /^(unknown|none|\d+)$/i.test(name) ? "" : name;
+    state.weapon.textContent = shortWeapons.get(weapon.toLowerCase().replace(/[^a-z]/g, "")) || weapon;
+    state.weapon.title = weapon;
+    state.label.textContent = `HP ${Math.max(0, frame[6])}   Armor ${Math.max(0, frame[7])}`;
+    state.grenades.textContent = changes.length ? `Gren1 ${first ?? "—"}   Gren2 ${second ?? "—"}` : "";
+  }
   function currentLife() { const player = byId.get(Number(selected)); return $("life").value === "" ? null : player?.lives[Number($("life").value)]; }
   function flagAt(flag, at = time) { return window.nnMapVision.flagAt(data, byId, flag, at); }
   function pause() { playing = false; $("play").textContent = "Play"; $("play").setAttribute("aria-label", "Play round"); }
@@ -289,8 +318,7 @@
     $("previous-life").disabled = !player?.lives.length || $("life").value === "0";
     $("next-life").disabled = !player?.lives.length || Number($("life").value) === player.lives.length - 1;
     for (const [id, state] of rosterStates) {
-      const frame = frameAt(byId.get(id), time);
-      state.label.textContent = !frame ? "No sample" : frame[5] === 1 ? `${Math.max(0, frame[6])} HP` : "Dead";
+      updateRosterPlayer(state, byId.get(id), time);
     }
     const recent = data.events.filter(event => event.time <= time && event.type === "death" &&
       (inSelection(event.attacker) || inSelection(event.victim))).slice(-6).reverse();
@@ -587,11 +615,15 @@
         byId.set(player.id, player);
         const button = document.createElement("button"); button.type = "button"; button.setAttribute("aria-pressed", "false");
         const firstAlive = player.frames.findIndex((value, index) => index % data.stride === 5 && value === 1);
-        const classId = firstAlive >= 0 ? player.frames[firstAlive + 3] : 0;
+        const classId = firstAlive >= 0 ? player.frames[firstAlive + 3] : 0; // alive is field 5, class is field 8
         const icon = icons.get(classId); if (icon) { const image = document.createElement("img"); image.src = icon.src; image.alt = classNames[classId]; button.append(image); }
-        const name = document.createElement("span"); name.textContent = player.name;
+        const details = document.createElement("span"); details.className = "player-details";
+        const name = document.createElement("span"); name.textContent = name.title = player.name;
+        const weapon = document.createElement("span"); weapon.className = "player-weapon";
         const label = document.createElement("span"); label.className = "player-state";
-        button.append(name, label); button.onclick = () => selectPlayer(player.id); $("roster").append(button); rosterStates.set(player.id, { button, label });
+        const grenades = document.createElement("span"); grenades.className = "player-state";
+        details.append(name, weapon, label, grenades);
+        button.append(details); button.onclick = () => selectPlayer(player.id); $("roster").append(button); rosterStates.set(player.id, { button, label, weapon, grenades });
       }
       resolveFlagTeams();
       flagHeatmapCache.clear();

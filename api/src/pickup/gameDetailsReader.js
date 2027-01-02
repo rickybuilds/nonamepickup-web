@@ -6,7 +6,24 @@ const Database = require("better-sqlite3");
 const { createHash } = require("node:crypto");
 const { gunzip, gzip } = require("node:zlib");
 const { promisify } = require("node:util");
-const { VERSION } = require("./tacticalPlayback");
+const { VERSION, recordInventory } = require("./tacticalPlayback");
+
+// Older packages retained inventory in their sampled tracks only.
+function addInventory(players, source) {
+  if (!Array.isArray(source?.fields) || source.stride !== source.fields.length) return;
+  const [time, first, second, weapon] = ["time_ms", "gren1_count", "gren2_count", "weapon"]
+    .map(field => source.fields.indexOf(field));
+  if (time < 0) return;
+  for (const player of players) {
+    const frames = source.tracks?.[player.id];
+    if (player.inventory || !Array.isArray(frames)) continue;
+    const names = source.weaponNames?.[player.id];
+    for (let i = 0; i + source.stride <= frames.length; i += source.stride) {
+      recordInventory(player, frames[i + time], first < 0 ? null : frames[i + first],
+        second < 0 ? null : frames[i + second], weapon < 0 ? "" : names?.[frames[i + weapon]]);
+    }
+  }
+}
 const { parseCsv } = require("./csv");
 const { concEndpointsFromTracks } = require("./concEndpoints");
 
@@ -87,7 +104,7 @@ function createGameDetailsReader(filename, { disk = false, offline = false } = {
     }
     if (pending.has(key)) return pending.get(key);
     const work = (async () => {
-      const etag = `"tactical-db-v${VERSION}-conc3-gzip2-${row.revision}-${row.payload_sha256}"`;
+      const etag = `"tactical-db-v${VERSION}-conc3-inventory1-gzip2-${row.revision}-${row.payload_sha256}"`;
       const file = path.join(playbackDir, hash(JSON.stringify([key, etag, row.source_sha256, row.map])) + ".bin");
       if (disk) {
         const gzip = await loadPlayback(file);
@@ -120,6 +137,7 @@ function createGameDetailsReader(filename, { disk = false, offline = false } = {
           playback.concPositionVersion = 2;
         }
       }
+      addInventory(playback.players, source.tracks?.players);
       const result = { gzip: await encode(JSON.stringify(playback), { level: offline ? 6 : 1 }), etag };
       if (disk && result.gzip.length <= MAX_CACHE_BYTES) await storePlayback(file, result.gzip);
       return result;
