@@ -40,7 +40,7 @@ type Report = Record<
   | "streaks",
   Group
 > & {
-  class_kills?: Group;
+  rounds_by_class?: Record<string, Group>;
   summary: Record<string, number>;
   qualification: Record<string, number>;
   generated_at: number;
@@ -252,7 +252,6 @@ function recordValue(r: Row, metric: string) {
 }
 
 function recordTitle(metric: string, group: string) {
-  if (metric === "hwguy_kills") return "HWGuy kills";
   if (metric === "kdr") return "K/D ratio";
   if (metric === "worst_kdr") return "Lowest K/D ratio";
   if (metric === "mvp_efficiency") return "MVP rate";
@@ -325,14 +324,14 @@ function RecordBoard({ metric, group, rows, roster }: {
 }
 
 function Records({ a, per }: { a: Report; per: boolean }) {
+  const [roundClass, setRoundClass] = useState("");
   const groups: Record<string, Group> = per
     ? { "Per game": a.per_game }
     : {
         Career: a.combat,
-        ...(a.class_kills ? { "Class kills": a.class_kills } : {}),
         Flags: a.flags,
         Classes: a.roles,
-        Round: a.rounds,
+        Round: a.rounds_by_class?.[roundClass] ?? a.rounds,
         Match: a.matches,
         Streaks: a.streaks,
         Chaos: a.chaos,
@@ -345,8 +344,8 @@ function Records({ a, per }: { a: Report; per: boolean }) {
       <div className={s.row}>
         <h2>{per ? <>Efficiency <em>leaders</em></> : <>Player <em>records</em></>}</h2>
         <small>
-        {group === "Class kills"
-          ? "Most kills in one round. Only completed matches where the player used one class for that round count."
+        {group === "Round" && roundClass
+          ? "Single-class rounds in completed matches only."
           : group === "Streaks"
           ? "Ties preserve a streak."
           : group === "Flags"
@@ -364,6 +363,15 @@ function Records({ a, per }: { a: Report; per: boolean }) {
         <div className={s.recordCategories} role="group" aria-label="Record category">
           {Object.keys(groups).map(k => (
             <button key={k} aria-pressed={group === k} onClick={() => set(k)}>{k}</button>
+          ))}
+        </div>
+      )}
+      {group === "Round" && a.rounds_by_class && (
+        <div className={s.recordCategories} role="group" aria-label="Round class">
+          {["", ...Object.keys(a.rounds_by_class)].map(name => (
+            <button key={name} aria-pressed={roundClass === name} onClick={() => setRoundClass(name)}>
+              {!name ? "All classes" : name === "hwguy" ? "HWGuy" : label(name)}
+            </button>
           ))}
         </div>
       )}

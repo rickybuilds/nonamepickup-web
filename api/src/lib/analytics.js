@@ -517,14 +517,6 @@ function buildAnalytics(db, limit = 10, options = {}) {
         };
 
         const roundRecordQuery = column => topRows(getRoundRows(), row => row[column]);
-        // Round totals cannot be split across classes after a switch.
-        const classKills = Object.fromEntries(
-          ["engineer", "demoman", "hwguy", "soldier", "medic", "scout", "sniper", "pyro", "spy"]
-            .map(name => [name + "_kills", topRows(getRoundRows(), row => row.kills, {
-              filter: row => row.only_class === name && row.kills > 0
-            })])
-        );
-
         const getPlayerRoundTotals = () => {
           if (playerRoundTotalsCache) return playerRoundTotalsCache;
           playerRoundTotalsCache = timedAnalytics("analytics:playerRoundTotals", () => db.prepare(`${IDENTITY_CTES}
@@ -794,18 +786,29 @@ function buildAnalytics(db, limit = 10, options = {}) {
           };
         });
 
-        const rounds = timedAnalytics("analytics:rounds", () => ({
-          kills: roundRecordQuery("kills"),
-          damage: roundRecordQuery("enemy_damage"),
-          caps: roundRecordQuery("flag_captures"),
-          touches: roundRecordQuery("flag_touches"),
-          initial_touches: roundRecordQuery("initial_touches"),
-          flag_time: roundRecordQuery("flag_time_seconds"),
-          conc_jumps: roundRecordQuery("conc_jumps"),
-          suicides: roundRecordQuery("suicides"),
-          team_kills: roundRecordQuery("team_kills"),
-          team_damage: roundRecordQuery("team_damage")
-        }));
+        const roundBoards = rank => ({
+          kills: rank("kills"),
+          damage: rank("enemy_damage"),
+          caps: rank("flag_captures"),
+          touches: rank("flag_touches"),
+          initial_touches: rank("initial_touches"),
+          flag_time: rank("flag_time_seconds"),
+          conc_jumps: rank("conc_jumps"),
+          suicides: rank("suicides"),
+          team_kills: rank("team_kills"),
+          team_damage: rank("team_damage")
+        });
+        const rounds = timedAnalytics("analytics:rounds", () => roundBoards(roundRecordQuery));
+        // Round totals cannot be split across classes after a switch.
+        const roundsByClass = Object.fromEntries(
+          ["engineer", "demoman", "hwguy", "soldier", "medic", "scout", "sniper", "pyro", "spy"]
+            .map(name => {
+              const rows = getRoundRows().filter(row => row.only_class === name);
+              return [name, roundBoards(column => topRows(rows, row => row[column], {
+                filter: row => row[column] > 0
+              }))];
+            })
+        );
 
         const matches = timedAnalytics("analytics:matches", () => {
           const matchRowsSql = `${IDENTITY_CTES}
@@ -1181,7 +1184,7 @@ function buildAnalytics(db, limit = 10, options = {}) {
             streaks,
             per_game: perGame,
             combat,
-            class_kills: classKills,
+            rounds_by_class: roundsByClass,
             flags,
             roles,
             rounds,
