@@ -787,7 +787,7 @@
 }
 .recordFilters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 1fr 2fr 1fr 1fr;
   gap: 12px;
   margin-top: 18px;
 }
@@ -796,6 +796,12 @@
   min-width: 0;
   gap: 6px;
   color: var(--soft);
+}
+.recordPortrait {
+  height: 38px;
+  width: auto;
+  object-fit: contain;
+  flex: none;
 }
 .personalMatch {
   display: flex;
@@ -813,9 +819,11 @@
   display: block;
   color: var(--accent);
 }
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .recordFilters { grid-template-columns: 1fr 1fr; }
-  .recordFilters label:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .recordFilters label:nth-child(-n+2) { grid-column: 1 / -1; }
 }
 .field {
   width: 100%;

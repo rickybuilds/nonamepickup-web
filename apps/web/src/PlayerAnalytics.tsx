@@ -20,14 +20,18 @@ const classes = ["Engineer", "Demoman", "HWGuy", "Soldier", "Medic", "Scout", "S
 
 export function PlayerAnalytics({ id }: { id: string }) {
   const { data, isError, refetch } = useData<Round[]>("analytics/player/" + encodeURIComponent(id));
+  const [map, setMap] = useState("");
   const [match, setMatch] = useState("");
   const [selected, setSelected] = useState("");
   const [metric, setMetric] = useState<Metric>("kills");
   if (isError) return <Failure retry={refetch} what="player analytics" />;
   if (!data) return <p role="status">Loading round records…</p>;
 
-  const matches = new Map(data.map(r => [r.match_id, r]));
-  const rounds = data.filter(r => !match || r.match_id === match);
+  const maps = Array.from(new Set(data.map(r => r.map_name).filter(Boolean)))
+    .sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" }));
+  const mapRounds = map ? data.filter(r => r.map_name === map) : data;
+  const matches = new Map(mapRounds.map(r => [r.match_id, r]));
+  const rounds = match ? mapRounds.filter(r => r.match_id === match) : mapRounds;
   const boards = classes.flatMap(title => {
     const name = title.toLowerCase();
     if ((selected && selected !== name) || !showRoundMetric(name, metric)) return [];
@@ -41,6 +45,15 @@ export function PlayerAnalytics({ id }: { id: string }) {
       <h2>Personal round records</h2>
       <p>Top five rounds per class in completed matches. Rounds with class changes are excluded.</p>
       <div className={s.recordFilters}>
+        <label>Map
+          <select className={s.field} value={map} onChange={e => {
+            setMap(e.target.value);
+            setMatch("");
+          }}>
+            <option value="">All maps</option>
+            {maps.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
         <label>Match
           <select className={s.field} value={match} onChange={e => setMatch(e.target.value)}>
             <option value="">All matches</option>
@@ -71,7 +84,7 @@ export function PlayerAnalytics({ id }: { id: string }) {
       <div className={a.recordGrid}>
         {boards.map(({ title, rows }) => (
           <section key={title} className={a.recordBoard} data-blue="true">
-            <h3>{classArt(title) && <img src={classArt(title)} alt="" width="32" height="32" />}
+            <h3>{classArt(title) && <img className={s.recordPortrait} src={classArt(title)} alt="" />}
               {title} · {metrics[metric]}</h3>
             {rows.map((r, i) => (
               <a key={i} className={a.recordRow} href={"match.html?id=" + encodeURIComponent(r.match_id)}>
