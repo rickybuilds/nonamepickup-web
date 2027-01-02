@@ -16,6 +16,14 @@ type Field = {
   weight: number;
   contribution: number;
 };
+type CombatRound = {
+  round: number;
+  seconds: number;
+  side: string;
+  combat: number;
+  peers: { key: string; count: number; share: number }[];
+  metrics: { actual: number; mean: number; sd: number; z: number; points: number }[];
+};
 type Candidate = {
   rank: number;
   player_key: string;
@@ -27,7 +35,7 @@ type Candidate = {
   components: Record<string, number>;
   score_breakdown?: {
     base_score: number;
-    components: Record<string, { fields: Record<string, Field> }>;
+    components: Record<string, { fields: Record<string, Field>; rounds?: CombatRound[] }>;
   };
   reasons?: string[];
 };
@@ -42,6 +50,7 @@ type Game = Match & Omit<Roster, "player_stats"> & PreviewGame & {
     available: boolean;
     reason?: string;
     winner?: Candidate;
+    recorded_winner?: Pick<Candidate, "player_key" | "display_name" | "final_score" | "display_score">;
     formula_version: string;
     formula: { z_clamp: number; base_score: number };
     players: Candidate[];
@@ -67,6 +76,7 @@ function playedClasses(game: Game, key: string) {
 
 const months: Record<string, Benchmarks> = historyData.months;
 function projected(game: Game, full: boolean) {
+  if (game.nn_mvp?.formula_version === "nn-mvp-v3") return null;
   const stats = game.created_at > historyData.through ? historyData.latest : months[monthOf(game.created_at)];
   return stats && previewScores(game, game.nn_mvp?.players ?? [], stats, full);
 }
@@ -181,10 +191,11 @@ function Comparison({ players, game, preview, full }: { players: Candidate[]; ga
                 return <td key={p.player_key}>#{rank + 1} · {fmt(preview[rank].score)}</td>;
               })}
             </tr>}
-            {preview && game.rounds?.map(r => <tr key={r.round_num}>
+            {(preview || game.nn_mvp?.formula_version === "nn-mvp-v3") && game.rounds?.map(r => <tr key={r.round_num}>
               <th scope="row">R{r.round_num} combat<small>Class benchmark</small></th>
               {players.map(p => {
-                const detail = preview.find(x => x.p.player_key === p.player_key)?.details.find(d => d.round === r.round_num);
+                const detail = (p.score_breakdown?.components.combat?.rounds ??
+                  preview?.find(x => x.p.player_key === p.player_key)?.details)?.find(d => d.round === r.round_num);
                 return <td key={p.player_key}>{detail && <>
                   <strong>{signed(detail.combat)}</strong>
                   <small>{detail.peers.some(t => !t.key.includes("/")) ? "Side fallback" : "vs. class average"}</small>
@@ -244,6 +255,8 @@ function Score({ game }: { game: Game }) {
   const winner = nn?.winner;
   const player = nn?.players.find((p) => p.player_key === key) || winner;
   const official = game.mvp_source === "nn";
+  const adjusted = nn?.formula_version === "nn-mvp-v3";
+  const award = (official && nn?.recorded_winner) || winner;
   return (
     <>
       <div className={s.row}>
@@ -264,8 +277,9 @@ function Score({ game }: { game: Game }) {
           )) : "No awards recorded"}
         </p>
       )}
-      {!nn?.available || !winner || !player ? (
+      {!nn?.available || !winner || !player || !award ? (
         <p role="status">
+          {official && nn?.recorded_winner && <>Recorded MVP · {nn.recorded_winner.display_name}. </>}
           No NoName score available. {nn?.reason?.replaceAll("_", " ")}
         </p>
       ) : (
@@ -276,15 +290,16 @@ function Score({ game }: { game: Game }) {
                 {official ? "NoName MVP" : "NoName comparison only"} ·{" "}
                 {nn.formula_version}
               </b>
-              <h2>{winner.display_name}<SupporterGem id={playerId(winner.player_key)} /></h2>
-              <p>{winner.reasons?.join(" · ")}</p>
+              <h2>{award.display_name}<SupporterGem id={playerId(award.player_key)} /></h2>
+              <p>{award.player_key === winner.player_key && award.final_score === winner.final_score
+                ? winner.reasons?.join(" · ") : "Recorded award. The replay below differs from the saved result."}</p>
             </div>
             <div>
               <strong>
-                {fmt(winner.display_score)}
+                {fmt(award.display_score)}
                 <small> / 100</small>
               </strong>
-              Raw {fmt(winner.final_score)}
+              Raw {fmt(award.final_score)}
             </div>
           </div>
           <p>
@@ -292,7 +307,10 @@ function Score({ game }: { game: Game }) {
             within this match, with 12.5 for a fully tied category. Their sum
             gives the display score.
           </p>
-          <Preview rows={preview} alternative={projected(game, !full)} picked={picked} full={full} setFull={setFull} />
+          {adjusted ? (
+            <p><strong>Official · 100% class-adjusted combat.</strong> Each round uses historical class and side benchmarks.
+              The offense adjustment limits bonuses for rare kills. Objective, impact and penalty points still use the match average.</p>
+          ) : <Preview rows={preview} alternative={projected(game, !full)} picked={picked} full={full} setFull={setFull} />}
           <div className={s.row}>
             <h2>Compare players</h2>
             <div className={s.mvpActions}>
@@ -381,10 +399,10 @@ function Score({ game }: { game: Game }) {
             </span>
           </div>
           <p>
-            Each stat is compared with the match average. Its distance in
+            {adjusted ? "Round combat scores are weighted by duration. Other stats use the match average." : "Each stat is compared with the match average."} Distance in
             standard deviations is capped at ±{nn.formula.z_clamp} and
             multiplied by its weight. Negative weights reward below-average
-            penalties. Totals use unrounded values.
+            penalties. Displayed numbers are rounded.
           </p>
           {player.score_breakdown ? (
             Object.entries(player.score_breakdown.components).map(
@@ -399,7 +417,24 @@ function Score({ game }: { game: Game }) {
                     role="region"
                     aria-label={name}
                   >
-                    <table>
+                    {component.rounds ? <table>
+                      <thead><tr><th>Round</th><th>Stat</th><th>Actual</th><th>Mean</th><th>Std. dev.</th><th>Z</th><th>Round points</th></tr></thead>
+                      <tbody>{component.rounds.map(r => (
+                        <Fragment key={r.round}>
+                          {r.metrics.map((metric, i) => (
+                            <tr key={i}>
+                              <td>R{r.round} · {r.side === "D" ? "Defense" : "Offense"}
+                                {i === 0 && <small>{r.peers.map(t => (t.key.includes("/") ? t.key : "Side only") + " (" + t.count + ")").join(" + ")}</small>}
+                              </td>
+                              <td>{["Kills / 15 min", "Damage / 15 min", "K/D"][i]}</td>
+                              <td>{fmt(metric.actual)}</td><td>{fmt(metric.mean)}</td><td>{fmt(metric.sd)}</td>
+                              <td>{fmt(metric.z)}</td><td data-tone={Math.sign(metric.points)}>{signed(metric.points)}</td>
+                            </tr>
+                          ))}
+                          <tr className={s.mvpTotal}><td colSpan={6}>R{r.round} · {fmt(r.seconds)} seconds</td><td>{signed(r.combat)}</td></tr>
+                        </Fragment>
+                      ))}</tbody>
+                    </table> : <table>
                       <thead>
                         <tr>
                           <th>Stat</th>
@@ -426,7 +461,7 @@ function Score({ game }: { game: Game }) {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table>}
                   </div>
                 </section>
               ),

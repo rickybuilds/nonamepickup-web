@@ -455,13 +455,14 @@ function createMatchesRouter({
         matchMvp.rounds.push(Number(mvp.round_num||0));
       }
       const hampalyzerMatchMvps=Array.from(matchMvpsByIdentity.values());
+      const awarded=nnMvp.recorded_winner ?? nnMvp.winner;
       const matchMvps=mvpSource==="nn"
-        ?(nnMvp?.available&&nnMvp.winner?[{
-          mvp_display_name:nnMvp.winner.display_name,
-          mvp_player_key:nnMvp.winner.player_key,
-          steam_id:nnMvp.winner.steam_id,
-          final_score:nnMvp.winner.final_score,
-          display_score:nnMvp.winner.display_score,
+        ?(awarded?[{
+          mvp_display_name:awarded.display_name,
+          mvp_player_key:awarded.player_key,
+          steam_id:awarded.steam_id,
+          final_score:awarded.final_score,
+          display_score:awarded.display_score,
           rounds:[]
         }]:[])
         :hampalyzerMatchMvps;

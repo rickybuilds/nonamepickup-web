@@ -2,6 +2,7 @@
 
 const FORMULA_VERSION = "nn-mvp-v1";
 const NEW_FORMULA_VERSION = "nn-mvp-v2";
+const CLASS_FORMULA_VERSION = "nn-mvp-v3";
 // Matches created from October 28, 2026, 3:00:37 PM Eastern use v2.
 const NEW_FORMULA_CUTOFF = 1793214037;
 const MIN_PLAYERS = 4;
@@ -433,7 +434,37 @@ function buildNnMvp({ playerStats, roundPlayerStats, flagCarrierKills, formulaVe
   };
 }
 
+// Apply the same 100% adjustment as the published preview to the public v2
+// scores. Keep its two-decimal inputs, tie breaks and non-combat components.
+function classAdjustedMvp(base, game) {
+  const unavailable = reason => emptyPayload(reason, CLASS_FORMULA_VERSION, NEW_COMPONENTS);
+  if (!base.available) return unavailable(base.reason);
+  const scored = require("./classMvpV3").classScores(game, base.players);
+  if (!scored) return unavailable("Incomplete rounds or duplicate player identities for class scoring");
+  const players = scored.map(({ p, combat, score, details }, i) => {
+    const duration = details.reduce((sum, r) => sum + r.seconds, 0);
+    const fields = {};
+    for (const [index, name] of ["kills", "enemy_damage", "kdr"].entries()) {
+      const contribution = details.reduce((sum, r) => sum + r.metrics[index].points * r.seconds, 0) / duration;
+      fields[name] = { raw: p.raw[name], weight: NEW_COMPONENTS.combat[name],
+        contribution: roundScore(contribution) };
+    }
+    p.rank = i + 1;
+    p.components.combat = combat;
+    p.final_score = roundScore(score);
+    p.score_breakdown.components.combat = { score: roundScore(combat), fields, rounds: details };
+    p.score_breakdown.final_score = p.final_score;
+    return p;
+  });
+  addDisplayScores(players);
+  for (const p of players) p.components.combat = roundScore(p.components.combat);
+  const winner = { ...players[0], reasons: buildReasons(players[0]) };
+  return { ...base, formula_version: CLASS_FORMULA_VERSION, winner, players };
+}
+
 module.exports = {
+  CLASS_FORMULA_VERSION,
+  classAdjustedMvp,
   FORMULA_VERSION,
   NEW_FORMULA_VERSION,
   NEW_FORMULA_CUTOFF,

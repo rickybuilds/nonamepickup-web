@@ -1,5 +1,31 @@
 # Canonical NN MVP Cutover Runbook
 
+## V3 · Revised class scoring for new matches
+
+Run the standard website updater. It pulls main, builds the frontend and restarts
+the API when backend files change. No backfill is part of this rollout.
+
+```bash
+sudo bash /root/noname-v3/update.sh
+pm2 status tfcapi
+pm2 logs tfcapi --lines 100 --nostream | grep -F '[nn-mvp] v3 starts at'
+```
+
+At first API startup the database stores the first eligible Unix second in
+`nn_mvp_cutovers`. Restarts retain this boundary. Matches created before it,
+including games still underway at deployment, keep their existing rules.
+Previously recorded awards are excluded from writes by the match route and sync.
+Keep the cutover row when migrating the database.
+
+Check the first new completed match in MVP Breakdown for `nn-mvp-v3`.
+Only combat changes. The benchmark snapshot and offense deviation floor are
+fixed for this version. Incomplete rounds and duplicate identities leave scoring
+unavailable until the data is corrected and the normal sync retries.
+
+## Historical V1 rollout only
+
+The following migration steps are archived. Do not run them for V3.
+
 This rollout makes `nn-mvp-v1` canonical for completed matches created at or after Unix epoch `1791388800` (`2026-10-07 12:00:00 America/New_York`). Earlier matches continue using preserved Hampalyzer MVP rows.
 
 ## 1. Deploy the additive code

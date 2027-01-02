@@ -1,6 +1,6 @@
 "use strict";
 
-const { buildNnMvp, FORMULA_VERSION, NEW_FORMULA_VERSION, NEW_FORMULA_CUTOFF, formulaVersionForMatch } = require("./nnMvp");
+const { buildNnMvp, FORMULA_VERSION, CLASS_FORMULA_VERSION, classAdjustedMvp, formulaVersionForMatch } = require("./nnMvp");
 const { buildEloPerformance } = require("./eloPerformance");
 const { NN_MVP_CUTOFF_EPOCH } = require("./canonicalMvp");
 
@@ -90,9 +90,48 @@ function loadNnMvpInputs(db, matchId) {
   return { playerStats, roundPlayerStats, flagCarrierKills };
 }
 
+function classCutover(db) {
+  // A read-only dry run may be opening a pre-migration database.
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nn_mvp_cutovers'").get())
+    return Number.MAX_SAFE_INTEGER;
+  return db.prepare("SELECT starts_at FROM nn_mvp_cutovers WHERE version=?")
+    .get(CLASS_FORMULA_VERSION)?.starts_at ?? Number.MAX_SAFE_INTEGER;
+}
+
+// Only API startup activates the new version. Preparation and backfills cannot move the boundary.
+function activateClassMvp(db) {
+  db.prepare(`INSERT OR IGNORE INTO nn_mvp_cutovers(version, starts_at)
+    VALUES (?, CAST(strftime('%s','now') AS INTEGER) + 1)`).run(CLASS_FORMULA_VERSION);
+  return classCutover(db);
+}
+
 function calculateMatchNnMvp(db, matchId, suppliedInputs) {
-  const match = db.prepare("SELECT created_at FROM matches WHERE match_id = ?").get(matchId);
-  return buildNnMvp({ ...(suppliedInputs || loadNnMvpInputs(db, matchId)), formulaVersion: formulaVersionForMatch(match?.created_at) });
+  const match = db.prepare(`SELECT created_at, map_name, nn_mvp_status, nn_mvp_player_key,
+    nn_mvp_steam_id, nn_mvp_display_name, nn_mvp_final_score, nn_mvp_display_score
+    FROM matches WHERE match_id = ?`).get(matchId);
+  const inputs = suppliedInputs || loadNnMvpInputs(db, matchId);
+  const base = buildNnMvp({ ...inputs, formulaVersion: formulaVersionForMatch(match?.created_at) });
+  if (!match) return base;
+  if (match.created_at < classCutover(db)) {
+    // A replay can differ after log corrections. Keep the award on the match page authoritative.
+    if (match.nn_mvp_status === "available") {
+      base.recorded_winner = {
+        player_key: match.nn_mvp_player_key, steam_id: match.nn_mvp_steam_id,
+        display_name: match.nn_mvp_display_name, final_score: match.nn_mvp_final_score,
+        display_score: match.nn_mvp_display_score
+      };
+    }
+    return base;
+  }
+  const rounds = db.prepare(`SELECT round_num, duration_seconds, offense_team, defense_team
+    FROM match_rounds WHERE match_id=? ORDER BY round_num`).all(matchId);
+  const classes = db.prepare(`SELECT round_num, player_key, class_name, SUM(seconds) AS seconds
+    FROM match_player_classes WHERE match_id=? AND round_num>0 AND seconds>0
+    GROUP BY round_num, player_key, class_name ORDER BY seconds DESC`).all(matchId);
+  const round_player_stats = inputs.roundPlayerStats.map(row => ({
+    ...row, class_times: classes.filter(c => c.player_key === row.player_key && c.round_num === row.round_num)
+  }));
+  return classAdjustedMvp(base, { ...match, rounds, round_player_stats });
 }
 
 function calculateMatchEloPerformance(db, matchId, suppliedInputs) {
@@ -147,6 +186,7 @@ function storedResultMatches(row, payload) {
 function persistMatchNnMvp(db, matchId, payload, computedAt = Math.floor(Date.now() / 1000)) {
   const current = db.prepare(`
     SELECT
+      created_at,
       nn_mvp_player_key,
       nn_mvp_steam_id,
       nn_mvp_display_name,
@@ -159,6 +199,14 @@ function persistMatchNnMvp(db, matchId, payload, computedAt = Math.floor(Date.no
     WHERE match_id = ?
   `).get(matchId);
   if (!current) throw new Error(`Match not found: ${matchId}`);
+  const cutoff = classCutover(db);
+  const legacy = current.created_at < cutoff;
+  if (legacy && (current.nn_mvp_status === "available" || current.nn_mvp_player_key ||
+      current.nn_mvp_steam_id || current.nn_mvp_display_name)) return { changes: 0, unchanged: true };
+  const expected = legacy ? formulaVersionForMatch(current.created_at) : CLASS_FORMULA_VERSION;
+  if (payload.formula_version !== expected)
+    throw new Error("MVP version does not match cutover");
+  if (current.nn_mvp_status === "available" && !payload.available) return { changes: 0, unchanged: true };
   if (storedResultMatches(current, payload)) return { changes: 0, unchanged: true };
 
   const available = Boolean(payload?.available && payload?.winner);
@@ -178,7 +226,9 @@ function persistMatchNnMvp(db, matchId, payload, computedAt = Math.floor(Date.no
         nn_mvp_status = ?,
         nn_mvp_reason = ?,
         nn_mvp_computed_at = ?
-    WHERE match_id = ?
+    WHERE match_id = ? AND (created_at >= ? OR
+      (nn_mvp_status IS NOT 'available' AND nn_mvp_player_key IS NULL
+       AND nn_mvp_steam_id IS NULL AND nn_mvp_display_name IS NULL))
   `).run(
     available ? winner.player_key || null : null,
     available ? winner.steam_id || null : null,
@@ -189,7 +239,7 @@ function persistMatchNnMvp(db, matchId, payload, computedAt = Math.floor(Date.no
     status,
     reason,
     computedAt,
-    matchId
+    matchId, cutoff
   ))());
 }
 
@@ -233,10 +283,11 @@ function syncPendingNnMvps(db, options = {}) {
     FROM matches
     WHERE status = 'completed'
       AND created_at >= ?
+      AND (created_at >= ? OR (nn_mvp_status IS NOT 'available'
+        AND nn_mvp_player_key IS NULL AND nn_mvp_steam_id IS NULL AND nn_mvp_display_name IS NULL))
       AND (
         ? = 1
         OR nn_mvp_formula_version IS NULL
-        OR nn_mvp_formula_version != CASE WHEN created_at >= ? THEN ? ELSE ? END
         OR nn_mvp_status IS NULL
         OR (nn_mvp_status = 'unavailable' AND COALESCE(nn_mvp_computed_at, 0) <= ?)
       )
@@ -246,7 +297,7 @@ function syncPendingNnMvps(db, options = {}) {
       created_at,
       match_id
     LIMIT ?
-  `).all(NN_MVP_CUTOFF_EPOCH, force ? 1 : 0, NEW_FORMULA_CUTOFF, NEW_FORMULA_VERSION, FORMULA_VERSION, retryBefore, limit);
+  `).all(NN_MVP_CUTOFF_EPOCH, classCutover(db), force ? 1 : 0, retryBefore, limit);
 
   const summary = {
     processed: 0,
@@ -302,6 +353,7 @@ function syncPendingNnMvps(db, options = {}) {
 }
 
 module.exports = {
+  activateClassMvp,
   UNAVAILABLE_RETRY_SECONDS,
   loadNnMvpInputs,
   calculateMatchNnMvp,

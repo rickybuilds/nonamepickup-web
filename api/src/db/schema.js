@@ -118,6 +118,9 @@ function initializeSchema(db) {
 `);
 
   ensureColumns(db, "matches", NN_MVP_COLUMNS);
+  db.exec(`CREATE TABLE IF NOT EXISTS nn_mvp_cutovers (
+    version TEXT PRIMARY KEY, starts_at INTEGER NOT NULL
+  )`);
 
   db.exec(`
   CREATE TABLE IF NOT EXISTS match_kill_events (

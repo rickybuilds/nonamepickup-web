@@ -28,11 +28,12 @@ const { createKillLocationStore } = require("./pickup/killLocationStore");
 const { createFlagCarryStore } = require("./pickup/flagCarryStore");
 const { PickupReplayViewer } = require("./pickup/viewer");
 const { PickupLiveService } = require("./pickup/live");
-const { syncPendingNnMvps } = require("./lib/nnMvpStore");
+const { syncPendingNnMvps, activateClassMvp } = require("./lib/nnMvpStore");
 
 config.validatePickupConfiguration();
 
 const db = createDatabase(config.ELO_DB, config.ANALYTICS_RETENTION_DAYS);
+console.log("[nn-mvp] v3 starts at", new Date(activateClassMvp(db) * 1000).toISOString());
 
 const loadMatchPlayers = createMatchPlayerLoader(db);
 
