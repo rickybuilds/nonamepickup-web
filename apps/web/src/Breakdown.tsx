@@ -5,6 +5,8 @@ import { Shell, fmt, signed, label } from "./ReportUI";
 import { reportPlayerId, type Game as Roster } from "./matchIdentity";
 import { SupporterGem, MatchFailure, Failure, useSupporters } from "./PlayerUI";
 import { MapImage } from "./Results";
+import { monthOf, previewScores, type Benchmarks, type PreviewGame } from "./classMvp";
+import historyData from "./mvpBenchmarks.json";
 import s from "./analysis.module.css";
 type Field = {
   raw: number;
@@ -19,6 +21,7 @@ type Candidate = {
   player_key: string;
   display_name: string;
   final_score: number;
+  raw: { kills: number };
   display_score: number;
   display_components: Record<string, number>;
   components: Record<string, number>;
@@ -30,10 +33,9 @@ type Candidate = {
 };
 type ClassTime = { class_name: string; seconds: number };
 type StatIdentity = Pick<Roster["player_stats"][number], "player_key" | "steam_id" | "display_name">;
-type Game = Match & Omit<Roster, "player_stats"> & {
+type Game = Match & Omit<Roster, "player_stats"> & PreviewGame & {
   player_stats: (Roster["player_stats"][number] & { main_class?: string })[];
   class_stats?: (ClassTime & StatIdentity)[];
-  round_player_stats?: (StatIdentity & { round_num: number; class_times?: ClassTime[] })[];
   mvp_source: string;
   match_mvps: { mvp_player_key?: string; mvp_display_name: string; rounds: number[] }[];
   nn_mvp?: {
@@ -63,7 +65,93 @@ function playedClasses(game: Game, key: string) {
     (main ? label(main) : "Class unavailable");
 }
 
-function Comparison({ players, game }: { players: Candidate[]; game: Game }) {
+const months: Record<string, Benchmarks> = historyData.months;
+function projected(game: Game, full: boolean) {
+  const stats = game.created_at > historyData.through ? historyData.latest : months[monthOf(game.created_at)];
+  return stats && previewScores(game, game.nn_mvp?.players ?? [], stats, full);
+}
+type Projection = ReturnType<typeof projected>;
+function Preview({ rows, alternative, picked, full, setFull }: { rows: Projection; alternative: Projection; picked: string[]; full: boolean; setFull: (full: boolean) => void }) {
+  const { counts, official } = historyData.summary;
+  const changed = full ? historyData.summary.fullChanged : historyData.summary.changed;
+  const officialChanged = full ? historyData.summary.fullOfficialChanged : historyData.summary.officialChanged;
+  const top = rows?.[0].p;
+  const runner = rows?.[1];
+  const edge = rows && runner ? [
+    { label: "combat", value: rows[0].combat - runner.combat },
+    ...["objective", "impact", "penalty"].map(key => ({
+      label: key === "penalty" ? "discipline" : key,
+      value: rows[0].p.components[key] - runner.p.components[key]
+    }))
+  ].sort((a,b) => b.value - a.value)[0] : null;
+  return (
+    <details className={s.mvpExperiment}>
+      <summary>
+        <strong>Class-adjusted MVP preview</strong>
+        {top && alternative ? <>
+          <span>100% class · <strong>{(full ? top : alternative[0].p).display_name}</strong></span>
+          <span>70% blend · <strong>{(full ? alternative[0].p : top).display_name}</strong></span>
+        </> : <span>Insufficient data</span>}
+      </summary>
+      <div className={s.recordCategories} role="group" aria-label="Preview combat weighting">
+        <button aria-pressed={!full} onClick={() => setFull(false)}>70% class · 30% original</button>
+        <button aria-pressed={full} onClick={() => setFull(true)}>100% class</button>
+      </div>
+      {rows && runner && edge && <p aria-live="polite">
+        <strong>{rows[0].p.display_name}</strong> leads {runner.p.display_name} by {fmt(rows[0].score - runner.score)} points.
+        {" "}Biggest advantage · {edge.label} ({signed(edge.value)}).
+      </p>}
+      <p>Only combat changes in this preview. Official awards stay unchanged.</p>
+      {rows ? (
+        <div className={s.scroll} role="region" aria-label="Class-adjusted preview rankings" tabIndex={0}>
+          <table>
+            <thead><tr>
+              <th>Rank</th><th>Player</th><th>Original raw</th><th>Preview raw</th><th>Change</th>
+              <th>Combat before</th><th>Combat after</th><th>Damage vs. average / 15 min</th><th>Benchmark by round</th>
+            </tr></thead>
+            <tbody>
+              {rows.map(({ p, score, combat, details }, index) => (
+                <tr key={p.player_key} data-active={picked.includes(p.player_key)}>
+                  <td>#{p.rank} → #{index + 1}</td>
+                  <td><strong>{p.display_name}</strong></td>
+                  <td>{fmt(p.final_score)}</td><td><strong>{fmt(score)}</strong></td>
+                  <td data-tone={Math.sign(score - p.final_score)}>{signed(score - p.final_score)}</td>
+                  <td>{signed(p.components.combat)}</td><td>{signed(combat)}</td>
+                  <td>{details.map(d => <small key={d.round}>
+                    R{d.round} · {fmt(Math.round(d.metrics[1].actual))} vs. {fmt(Math.round(d.metrics[1].mean))}
+                  </small>)}</td>
+                  <td>{details.map(d => <small key={d.round}>
+                    R{d.round} · {d.side === "D" ? "Defense" : "Offense"} · {d.peers.map(t => {
+                      const parts = t.key.split("/");
+                      const name = parts.at(-1) || "";
+                      return (parts.length === 1 ? "Side only" : (parts.length === 3 ? "Map " : "All maps ") +
+                        (name === "hwguy" ? "HWGuy" : label(name))) + " (" + fmt(t.count) + ")" +
+                        (d.peers.length > 1 ? " " + Math.round(t.share * 100) + "%" : "");
+                    }).join(" + ")}
+                  </small>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p>This match lacks a complete set of unique candidates, rounds or prior benchmarks.</p>}
+      <p>Across {fmt(counts.compared)} comparable pickups, {fmt(changed)} NoName winners changed
+        {" "}({fmt(100 * changed / counts.compared)}%). In the official NoName period, {fmt(officialChanged)} of {fmt(official)} changed.</p>
+      <details>
+        <summary>How the preview works</summary>
+        <p>Each round uses kills and damage per 15 minutes plus K/D capped at 5.
+          We compare each stat with at least 30 earlier single-class rounds on the same map and side.
+          We fall back to the class across maps, then the side alone. Counts in parentheses are benchmark rounds.</p>
+        <p>Switches use time-weighted class averages and deviations. Incomplete class timing uses the side alone.
+          Each stat is capped at ±3 standard deviations with weights of 22, 12 and 10.
+          Round scores are averaged by duration. Historical matches use data from earlier UTC months.
+          New matches use the frozen archive through {new Date(historyData.through * 1000).toISOString().slice(0, 10)}.</p>
+      </details>
+    </details>
+  );
+}
+
+function Comparison({ players, game, preview, full }: { players: Candidate[]; game: Game; preview: Projection; full: boolean }) {
   const categories = [...new Set(players.flatMap(p => Object.keys(p.components)))];
   return (
     <section id="mvp-compare">
@@ -86,6 +174,26 @@ function Comparison({ players, game }: { players: Candidate[]; game: Game }) {
             <tr><th scope="row">Display / 100</th>
               {players.map(p => <td key={p.player_key}>{fmt(p.display_score)}</td>)}
             </tr>
+            {preview && <tr><th scope="row">Class preview<small>{full ? "100%" : "70%"} class · Raw score</small></th>
+              {players.map(p => {
+                const rank = preview.findIndex(r => r.p.player_key === p.player_key);
+                return <td key={p.player_key}>#{rank + 1} · {fmt(preview[rank].score)}</td>;
+              })}
+            </tr>}
+            {preview && game.rounds?.map(r => <tr key={r.round_num}>
+              <th scope="row">R{r.round_num} combat<small>Class benchmark</small></th>
+              {players.map(p => {
+                const detail = preview.find(x => x.p.player_key === p.player_key)?.details.find(d => d.round === r.round_num);
+                return <td key={p.player_key}>{detail && <>
+                  <strong>{signed(detail.combat)}</strong>
+                  <small>{detail.peers.some(t => !t.key.includes("/")) ? "Side fallback" : "vs. class average"}</small>
+                  {["Kills", "Damage", "K/D"].map((stat,i) => {
+                    const { actual, mean } = detail.metrics[i];
+                    return <small key={stat}>{stat}{i < 2 ? "/15m" : ""} · {fmt(actual)} vs. {fmt(mean)}</small>;
+                  })}
+                </>}</td>;
+              })}
+            </tr>)}
             {categories.map(name => {
               const fields = [...new Set(players.flatMap(p =>
                 Object.keys(p.score_breakdown?.components[name]?.fields ?? {})))];
@@ -122,9 +230,15 @@ function Comparison({ players, game }: { players: Candidate[]; game: Game }) {
 function Score({ game }: { game: Game }) {
   const [key, select] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  function toggle(key: string) {
+    setPicked(keys => keys.includes(key) ? keys.filter(k => k !== key)
+      : keys.length < 4 ? [...keys, key] : keys);
+  }
   const supporters = useSupporters();
   const playerId = reportPlayerId(game);
   const nn = game.nn_mvp;
+  const [full, setFull] = useState(true);
+  const preview = projected(game, full);
   const compared = nn?.players.filter(p => picked.includes(p.player_key)) ?? [];
   const winner = nn?.winner;
   const player = nn?.players.find((p) => p.player_key === key) || winner;
@@ -177,6 +291,7 @@ function Score({ game }: { game: Game }) {
             within this match, with 12.5 for a fully tied category. Their sum
             gives the display score.
           </p>
+          <Preview rows={preview} alternative={projected(game, !full)} picked={picked} full={full} setFull={setFull} />
           <div className={s.row}>
             <h2>Compare players</h2>
             <div className={s.mvpActions}>
@@ -185,7 +300,7 @@ function Score({ game }: { game: Game }) {
               {picked.length > 0 && <button onClick={() => setPicked([])}>Clear selection</button>}
             </div>
           </div>
-          <p>Check two to four players to compare them below. Select a name to inspect one player.</p>
+          <p>Select two to four rows to compare players. Select a row again to remove it.</p>
           <div
             className={s.scroll}
             tabIndex={0}
@@ -208,7 +323,9 @@ function Score({ game }: { game: Game }) {
                 {nn.players.map((p) => (
                   <tr
                     key={p.player_key}
-                    data-active={picked.length ? picked.includes(p.player_key) : player.player_key === p.player_key}
+                    className={s.mvpCandidate}
+                    data-active={picked.includes(p.player_key)}
+                    onClick={() => toggle(p.player_key)}
                   >
                     <td>{p.rank}</td>
                     <td>
@@ -216,16 +333,12 @@ function Score({ game }: { game: Game }) {
                         aria-label={"Compare " + p.display_name}
                         checked={picked.includes(p.player_key)}
                         disabled={picked.length >= 4 && !picked.includes(p.player_key)}
-                        onChange={() => setPicked(keys => keys.includes(p.player_key)
-                          ? keys.filter(k => k !== p.player_key)
-                          : [...keys, p.player_key])}
+                        onClick={event => event.stopPropagation()}
+                        onChange={() => toggle(p.player_key)}
                       />
-                      <button
-                        aria-pressed={player.player_key === p.player_key}
-                        onClick={() => select(p.player_key)}
-                      >
+                      <strong>
                         {p.display_name}<SupporterGem id={playerId(p.player_key)} />
-                      </button>
+                      </strong>
                       <small className={s.mvpClasses}>{playedClasses(game, p.player_key)}</small>
                     </td>
                     <td>{fmt(p.final_score)}</td>
@@ -238,7 +351,7 @@ function Score({ game }: { game: Game }) {
               </tbody>
             </table>
           </div>
-          {compared.length >= 2 && <Comparison players={compared} game={game} />}
+          {compared.length >= 2 && <Comparison players={compared} game={game} preview={preview} full={full} />}
           <div className={s.row}>
             <h2>Raw score</h2>
             <select
@@ -329,7 +442,7 @@ function Result({ id }: { id: string }) {
   const { data, isError, refetch } = useQuery({
     queryKey: ["award", id],
     queryFn: ({ signal }) =>
-      read<{ match: Game }>("/api/match/" + encodeURIComponent(id), signal),
+      read<{ match: Game }>("/api/match/" + encodeURIComponent(id) + "/preview", signal),
     retry: false,
   });
   return data?.match ? (

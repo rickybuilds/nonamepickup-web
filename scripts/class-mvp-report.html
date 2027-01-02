@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>NoName • Class-adjusted MVP backtest</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0a1017;
+      color: #edf1f5;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 36px 20px 70px;
+    }
+    header {
+      border-top: 3px solid #ffa454;
+      padding-top: 20px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0 0 10px;
+    }
+    h1 {
+      font-size: clamp(28px, 5vw, 46px);
+      letter-spacing: -0.04em;
+    }
+    h2 {
+      margin-top: 30px;
+      font-size: 22px;
+    }
+    p,
+    small,
+    label,
+    th {
+      color: #acbdcd;
+    }
+    a,
+    summary,
+    header b {
+      color: #ffa454;
+    }
+    header b {
+      letter-spacing: 0.13em;
+      font-size: 12px;
+    }
+    select,
+    input {
+      font: inherit;
+      padding: 9px 12px;
+      color: white;
+      background: #141f2a;
+      border: 1px solid #36475a;
+      max-width: 100%;
+    }
+    .filters,
+    .numbers {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 18px 0;
+    }
+    .filters label {
+      display: grid;
+      gap: 5px;
+      flex: 1 1 170px;
+    }
+    .numbers div {
+      flex: 1 1 145px;
+      padding: 16px;
+      background: #121e29;
+      border-bottom: 2px solid #45617b;
+    }
+    .numbers b {
+      display: block;
+      font-size: 28px;
+    }
+    .numbers div:first-child {
+      border-color: #ffa454;
+    }
+    .table {
+      overflow: auto;
+      max-height: 510px;
+      border: 1px solid #293949;
+    }
+    table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: 100%;
+      text-align: right;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 10px 14px;
+      border-bottom: 1px solid #263543;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #1b2835;
+      font-size: 13px;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    tbody tr:hover {
+      background: #141f2b;
+    }
+    .old,
+    .new {
+      display: block;
+      height: 5px;
+      margin: 4px 0;
+      background: #82c4ff;
+    }
+    .new {
+      background: #ffa454;
+    }
+    .up {
+      color: #83debe;
+    }
+    .down {
+      color: #ffaaaa;
+    }
+    summary {
+      cursor: pointer;
+      padding: 10px 0;
+    }
+    details {
+      margin-top: 16px;
+    }
+    p {
+      max-width: 88ch;
+    }
+    #log td {
+      text-align: left;
+    }
+    #log th {
+      text-align: left;
+    }
+    .legend {
+      color: #82c4ff;
+    }
+    .legend b {
+      color: #ffa454;
+    }
+  </style>
+  <main>
+    <header>
+      <b>NONAME PICKUPS &nbsp; / &nbsp; HISTORICAL REPLAY</b>
+      <h1>Who wins after class adjustment?</h1>
+      <p id="period"></p>
+      <p>
+        Compare the 70% blend with fully class-adjusted combat. Both keep
+        objective, impact and penalty points unchanged. All awards remain
+        untouched.
+      </p>
+    </header>
+    <div class="filters">
+      <label
+        >Combat weighting<select id="weight">
+          <option value="blend">70% class · 30% original</option>
+          <option value="full" selected>100% class</option>
+        </select></label
+      >
+      <label
+        >Period<select id="era">
+          <option value="">All matches</option>
+          <option value="yes">Official NoName period</option>
+          <option value="no">Earlier NN comparisons</option>
+        </select></label
+      >
+      <label
+        >Map<select id="maps">
+          <option value="">All maps</option>
+        </select></label
+      >
+      <label
+        >Benchmark quality<select id="quality">
+          <option value="">All comparable matches</option>
+          <option value="strict">No side-only fallbacks</option>
+        </select></label
+      >
+    </div>
+    <div class="numbers" id="totals"></div>
+    <h2>MVP rate by defensive class</h2>
+    <p>
+      Wins divided by player appearances, grouped by the most-played defensive
+      class. Each score includes offense too. Class and player skill are not
+      independent.
+    </p>
+    <p class="legend">Original NN &nbsp; / &nbsp; <b>Class preview</b></p>
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            <th>Defense</th>
+            <th>Played</th>
+            <th>Original wins</th>
+            <th>Preview wins</th>
+            <th>Original rate</th>
+            <th>Preview rate</th>
+            <th>Change</th>
+            <th>Win rate · 0–100%</th>
+          </tr>
+        </thead>
+        <tbody id="classes"></tbody>
+      </table>
+    </div>
+    <h2>Player movement</h2>
+    <p>
+      Grouped by recorded display name. Aliases may split one player's results
+      or combine namesakes. Positive rank gains mean a player moved up.
+    </p>
+    <div class="filters">
+      <label>Find a player<input id="search" placeholder="Player name" /></label
+      ><label
+        >Minimum appearances<select id="minimum">
+          <option>1</option>
+          <option>10</option>
+          <option>25</option>
+          <option>50</option>
+        </select></label
+      >
+    </div>
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            <th>Player</th>
+            <th>Played</th>
+            <th>Original wins</th>
+            <th>Preview wins</th>
+            <th>Net wins</th>
+            <th>Avg. rank gain</th>
+            <th>Avg. combat change</th>
+          </tr>
+        </thead>
+        <tbody id="players"></tbody>
+      </table>
+    </div>
+    <h2>Match ledger</h2>
+    <p>
+      Scores below are raw. Open a match ID for the full MVP breakdown. The name
+      search includes every participant in scored matches.
+    </p>
+    <select id="mode" aria-label="Match results">
+      <option value="changed">Winner changed</option>
+      <option value="all">All scored matches</option>
+      <option value="excluded">Excluded matches</option>
+    </select>
+    <p id="count"></p>
+    <div class="table">
+      <table id="log">
+        <thead>
+          <tr>
+            <th>Match</th>
+            <th>UTC date</th>
+            <th>Map</th>
+            <th>Original NN</th>
+            <th>Preview</th>
+            <th>Benchmark</th>
+          </tr>
+        </thead>
+        <tbody id="games"></tbody>
+      </table>
+    </div>
+    <details open>
+      <summary>Method and coverage</summary>
+      <p id="coverage"></p>
+      <p>
+        Each historical pickup uses benchmarks frozen at the start of its UTC
+        month. Only earlier complete single-class observations with at least 70%
+        recorded time train the benchmark. Each group needs 30 rounds. The order
+        is class on the same map and side, class on that side across all maps,
+        then side only. Short class logs use side only.
+      </p>
+      <p>
+        Per round, kills and enemy damage are scaled to 15 minutes. K/D uses at
+        least one death and is capped at 5. Each value is standardized against
+        its historical group and capped at ±3 standard deviations. Weights are
+        22, 12 and 10. Class switches use time-weighted means and deviations.
+        Rounds are averaged by duration. Only combat is replaced, using
+        published raw scores and components rounded to two decimals.
+      </p>
+      <p>
+        The reference is the date-specific NoName formula. Before the NoName
+        cutover this was a comparison, not the Hampalyzer award. Changed winners
+        measure sensitivity to the formula, not accuracy or fairness.
+      </p>
+    </details>
+  </main>
+  <script>
+    const data = MVP_ARCHIVE_DATA;
+    const full = data.map((m) => ({
+      ...m,
+      players: m.players
+        ?.slice()
+        .sort((a, b) => a[7] - b[7])
+        .map((p) => [p[0], p[1], p[2], p[3], p[8], p[5], p[9]]),
+    }));
+    const el = (id) => document.getElementById(id),
+      fmt = (n) => n.toLocaleString("en-US"),
+      pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "—");
+    const delta = (n) => (n > 0 ? "+" : "") + n,
+      tone = (n) => (n > 0 ? "up" : n < 0 ? "down" : "");
+    const title = (s) =>
+      s === "hwguy" ? "HWGuy" : s[0].toUpperCase() + s.slice(1);
+    function row(id, values) {
+      const r = el(id).insertRow();
+      for (const v of values) r.insertCell().textContent = v;
+      return r;
+    }
+    el("period").textContent =
+      fmt(data.length) +
+      " completed 4v4 pickups • " +
+      data.at(-1).date +
+      " to " +
+      data[0].date +
+      " UTC";
+    for (const m of [...new Set(data.map((x) => x.map))].sort())
+      el("maps").add(new Option(m, m));
+    const excluded = {};
+    for (const g of data)
+      if (g.reason) excluded[g.reason] = (excluded[g.reason] || 0) + 1;
+    el("coverage").textContent =
+      "Full archive exclusions • " +
+      Object.entries(excluded)
+        .map(([key, n]) => key + " " + n)
+        .join(" · ");
+    function summarize(groups, k, p, i) {
+      const x = groups.get(k) || { k, n: 0, w: 0, v: 0, gain: 0, combat: 0 };
+      x.n++;
+      x.w += p[2] === 1;
+      x.v += i === 0;
+      x.gain += p[2] - i - 1;
+      x.combat += p[6] - p[5];
+      groups.set(k, x);
+    }
+    function render() {
+      const val = (id) => el(id).value,
+        query = val("search").trim().toLowerCase();
+      const pool = (val("weight") === "full" ? full : data).filter(
+        (m) =>
+          (!val("maps") || val("maps") === m.map) &&
+          (!val("era") || m.official === (val("era") === "yes")),
+      );
+      const scored = pool.filter(
+          (m) => m.players && (!val("quality") || m.strict),
+        ),
+        changes = scored.filter((m) => m.players[0][2] !== 1);
+      const byClass = new Map(),
+        byName = new Map();
+      for (const m of scored)
+        m.players.forEach((p, i) => {
+          summarize(byClass, p[1], p, i);
+          summarize(byName, p[0], p, i);
+        });
+      for (const id of ["totals", "classes", "players", "games"])
+        el(id).replaceChildren();
+      for (const [v, text] of [
+        [pct(changes.length, scored.length), "Winner changes"],
+        [fmt(changes.length), "Different winners"],
+        [fmt(scored.length), "Compared matches"],
+        [fmt(scored.length - changes.length), "Same winner"],
+      ]) {
+        const box = document.createElement("div");
+        const b = document.createElement("b");
+        b.textContent = v;
+        box.append(b, text);
+        el("totals").append(box);
+      }
+      for (const x of [...byClass.values()].sort((a, b) => b.n - a.n)) {
+        const r = row("classes", [
+          title(x.k),
+          fmt(x.n),
+          fmt(x.w),
+          fmt(x.v),
+          pct(x.w, x.n),
+          pct(x.v, x.n),
+          delta(((100 * (x.v - x.w)) / x.n).toFixed(1)) + " pp",
+        ]);
+        r.cells[6].className = tone(x.v - x.w);
+        const c = r.insertCell();
+        for (const [v, k] of [
+          [x.w, "old"],
+          [x.v, "new"],
+        ]) {
+          const bar = document.createElement("i");
+          bar.className = k;
+          bar.style.width = (100 * v) / x.n + "%";
+          c.append(bar);
+        }
+      }
+      for (const x of [...byName.values()].sort(
+        (a, b) => Math.abs(b.v - b.w) - Math.abs(a.v - a.w) || b.n - a.n,
+      )) {
+        if (x.n < Number(val("minimum")) || !x.k.toLowerCase().includes(query))
+          continue;
+        const r = row("players", [
+          x.k,
+          fmt(x.n),
+          x.w,
+          x.v,
+          delta(x.v - x.w),
+          delta((x.gain / x.n).toFixed(2)),
+          delta((x.combat / x.n).toFixed(2)),
+        ]);
+        r.cells[4].className = tone(x.v - x.w);
+      }
+      const list =
+        val("mode") === "excluded"
+          ? pool.filter((m) => m.reason)
+          : (val("mode") === "all" ? scored : changes).filter((m) =>
+              m.players.some((p) => p[0].toLowerCase().includes(query)),
+            );
+      el("count").textContent = fmt(list.length) + " matches";
+      for (const m of list) {
+        const best = m.players?.[0],
+          old = m.players?.find((p) => p[2] === 1);
+        const r = row("games", [
+          "",
+          m.date,
+          m.map,
+          old ? old[0] + " · " + old[3] : m.reason,
+          best ? best[0] + " · " + best[4] : "—",
+          m.reason ? "—" : m.strict ? "Class" : "Side fallback",
+        ]);
+        const link = document.createElement("a");
+        link.href =
+          "https://nonamepickup.servehalflife.com/mvp-breakdown.html?id=" +
+          encodeURIComponent(m.id);
+        link.textContent = m.id;
+        link.target = "_blank";
+        link.rel = "noopener";
+        r.cells[0].append(link);
+      }
+    }
+    document.addEventListener("input", render);
+    render();
+  </script>
+</html>

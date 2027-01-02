@@ -73,7 +73,7 @@ export type Match = {
 };
 
 export async function read<T>(url: string, signal: AbortSignal): Promise<T> {
-  if (!canPost && url.startsWith("/api/match/")) {
+  if (!canPost && url.startsWith("/api/match/") && !url.endsWith("/preview")) {
     // A legacy match GET can write an MVP. Never fall back to it in preview.
     url += "/preview";
   }
