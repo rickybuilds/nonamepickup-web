@@ -316,6 +316,73 @@
 .page [data-tone="-1"] {
   color: #ff9693;
 }
+.mvpActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+.mvpActions button {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  color: var(--accent);
+  background: #151d26;
+}
+.mvpActions button:hover { background: #243445; }
+.mvpPick {
+  width: 18px;
+  height: 18px;
+  margin: 0 10px 0 0;
+  vertical-align: middle;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.mvpPick:disabled { cursor: not-allowed; opacity: .45; }
+.mvpClasses {
+  margin: 4px 0 0 28px;
+  max-width: 32ch;
+  white-space: normal;
+}
+.page section:has(> .mvpCompare) { scroll-margin-top: 90px; }
+.page .scroll.mvpCompare {
+  max-height: 70vh;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.mvpCompare thead th[scope="col"] {
+  z-index: 2;
+  text-align: right;
+  white-space: normal;
+  min-width: 165px;
+  color: var(--accent);
+  font-size: 1rem;
+}
+.mvpCompare thead th:first-child,
+.mvpCompare tbody th {
+  left: 0;
+  top: auto;
+  z-index: 1;
+  text-align: left;
+  min-width: 115px;
+  max-width: 19ch;
+  white-space: normal;
+  background: #101821;
+}
+.mvpCompare thead th:first-child { top: 0; z-index: 3; }
+.mvpCompare small { margin-top: 4px; font-weight: 400; }
+.mvpCompare td span {
+  display: inline-block;
+  min-width: 10ch;
+  font-size: var(--text-small);
+  color: var(--soft);
+}
+.mvpCompare .mvpTotal > * {
+  background: #1b2835;
+  color: #fff;
+  font-weight: 700;
+}
 .charts summary {
   font: 700 var(--text-panel) var(--display);
   cursor: pointer;

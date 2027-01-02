@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { read, type Match } from "./feeds";
 import { Shell, fmt, signed, label } from "./ReportUI";
@@ -28,7 +28,12 @@ type Candidate = {
   };
   reasons?: string[];
 };
-type Game = Match & Roster & {
+type ClassTime = { class_name: string; seconds: number };
+type StatIdentity = Pick<Roster["player_stats"][number], "player_key" | "steam_id" | "display_name">;
+type Game = Match & Omit<Roster, "player_stats"> & {
+  player_stats: (Roster["player_stats"][number] & { main_class?: string })[];
+  class_stats?: (ClassTime & StatIdentity)[];
+  round_player_stats?: (StatIdentity & { round_num: number; class_times?: ClassTime[] })[];
   mvp_source: string;
   match_mvps: { mvp_player_key?: string; mvp_display_name: string; rounds: number[] }[];
   nn_mvp?: {
@@ -40,11 +45,87 @@ type Game = Match & Roster & {
     players: Candidate[];
   };
 };
+function playedClasses(game: Game, key: string) {
+  const matches = (p: StatIdentity) => (p.player_key || p.steam_id || p.display_name) === key;
+  const names = (times: ClassTime[]) => times
+    .filter(t => t.seconds > 0 && t.class_name && !/^(unknown|spectator|unassigned)$/i.test(t.class_name))
+    .sort((a, b) => b.seconds - a.seconds)
+    .map(t => t.class_name.toLowerCase() === "hwguy" ? "HWGuy" : label(t.class_name.toLowerCase()))
+    .join(" / ");
+  const rounds = (game.round_player_stats ?? []).filter(matches)
+    .sort((a, b) => a.round_num - b.round_num)
+    .map(r => ({ round: r.round_num, classes: names(r.class_times ?? []) }));
+  if (rounds.some(r => r.classes)) {
+    return rounds.map(r => "R" + r.round + " " + (r.classes || "—")).join(" · ");
+  }
+  const main = game.player_stats.find(matches)?.main_class;
+  return names((game.class_stats ?? []).filter(matches)) ||
+    (main ? label(main) : "Class unavailable");
+}
+
+function Comparison({ players, game }: { players: Candidate[]; game: Game }) {
+  const categories = [...new Set(players.flatMap(p => Object.keys(p.components)))];
+  return (
+    <section id="mvp-compare">
+      <h2>Player <em>comparison</em></h2>
+      <p>Each stat shows the actual value and its signed contribution to the raw score. Classes are listed by time played in each round.</p>
+      <div className={s.scroll + " " + s.mvpCompare} role="region" aria-label="Side-by-side MVP scores" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Match rank</th>
+              {players.map(p => <th scope="col" key={p.player_key}>#{p.rank} · {p.display_name}
+                <small>{playedClasses(game, p.player_key)}</small>
+              </th>)}
+            </tr>
+          </thead>
+          <tbody>
+            <tr className={s.mvpTotal}><th scope="row">Raw score</th>
+              {players.map(p => <td key={p.player_key}>{fmt(p.final_score)}</td>)}
+            </tr>
+            <tr><th scope="row">Display / 100</th>
+              {players.map(p => <td key={p.player_key}>{fmt(p.display_score)}</td>)}
+            </tr>
+            {categories.map(name => {
+              const fields = [...new Set(players.flatMap(p =>
+                Object.keys(p.score_breakdown?.components[name]?.fields ?? {})))];
+              return (
+                <Fragment key={name}>
+                  <tr className={s.mvpTotal}>
+                    <th scope="row">{label(name)}<small>{name === "penalty" ? "Discipline" : "Display"} / 25</small></th>
+                    {players.map(p => <td key={p.player_key}>
+                      {p.components[name] == null ? "—" : signed(p.components[name])}
+                      <small>{fmt(p.display_components[name === "penalty" ? "discipline" : name])} / 25</small>
+                    </td>)}
+                  </tr>
+                  {fields.map(field => (
+                    <tr key={field}>
+                      <th scope="row">{label(field)}</th>
+                      {players.map(p => {
+                        const f = p.score_breakdown?.components[name]?.fields[field];
+                        return <td key={p.player_key}>{f ? <>
+                          {fmt(f.raw)} <span data-tone={Math.sign(f.contribution)}>{signed(f.contribution)} pts</span>
+                        </> : "—"}</td>;
+                      })}
+                    </tr>
+                  ))}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function Score({ game }: { game: Game }) {
   const [key, select] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
   const supporters = useSupporters();
   const playerId = reportPlayerId(game);
   const nn = game.nn_mvp;
+  const compared = nn?.players.filter(p => picked.includes(p.player_key)) ?? [];
   const winner = nn?.winner;
   const player = nn?.players.find((p) => p.player_key === key) || winner;
   const official = game.mvp_source === "nn";
@@ -96,6 +177,15 @@ function Score({ game }: { game: Game }) {
             within this match, with 12.5 for a fully tied category. Their sum
             gives the display score.
           </p>
+          <div className={s.row}>
+            <h2>Compare players</h2>
+            <div className={s.mvpActions}>
+              <span role="status">{picked.length} / 4 selected</span>
+              {picked.length >= 2 && <button onClick={() => document.getElementById("mvp-compare")?.scrollIntoView()}>View comparison ↓</button>}
+              {picked.length > 0 && <button onClick={() => setPicked([])}>Clear selection</button>}
+            </div>
+          </div>
+          <p>Check two to four players to compare them below. Select a name to inspect one player.</p>
           <div
             className={s.scroll}
             tabIndex={0}
@@ -118,16 +208,25 @@ function Score({ game }: { game: Game }) {
                 {nn.players.map((p) => (
                   <tr
                     key={p.player_key}
-                    data-active={player.player_key === p.player_key}
+                    data-active={picked.length ? picked.includes(p.player_key) : player.player_key === p.player_key}
                   >
                     <td>{p.rank}</td>
                     <td>
+                      <input type="checkbox" className={s.mvpPick}
+                        aria-label={"Compare " + p.display_name}
+                        checked={picked.includes(p.player_key)}
+                        disabled={picked.length >= 4 && !picked.includes(p.player_key)}
+                        onChange={() => setPicked(keys => keys.includes(p.player_key)
+                          ? keys.filter(k => k !== p.player_key)
+                          : [...keys, p.player_key])}
+                      />
                       <button
                         aria-pressed={player.player_key === p.player_key}
                         onClick={() => select(p.player_key)}
                       >
                         {p.display_name}<SupporterGem id={playerId(p.player_key)} />
                       </button>
+                      <small className={s.mvpClasses}>{playedClasses(game, p.player_key)}</small>
                     </td>
                     <td>{fmt(p.final_score)}</td>
                     <td>{fmt(p.display_score)}</td>
@@ -139,6 +238,7 @@ function Score({ game }: { game: Game }) {
               </tbody>
             </table>
           </div>
+          {compared.length >= 2 && <Comparison players={compared} game={game} />}
           <div className={s.row}>
             <h2>Raw score</h2>
             <select
