@@ -5,8 +5,7 @@ import { Shell, fmt, signed, label } from "./ReportUI";
 import { reportPlayerId, type Game as Roster } from "./matchIdentity";
 import { SupporterGem, MatchFailure, Failure, useSupporters } from "./PlayerUI";
 import { MapImage } from "./Results";
-import { monthOf, previewScores, type Benchmarks, type PreviewGame } from "./classMvp";
-import historyData from "./mvpBenchmarks.json";
+import type { PreviewGame } from "./classMvp";
 import s from "./analysis.module.css";
 type Field = {
   raw: number;
@@ -74,95 +73,7 @@ function playedClasses(game: Game, key: string) {
     (main ? label(main) : "Class unavailable");
 }
 
-const months: Record<string, Benchmarks> = historyData.months;
-function projected(game: Game, full: boolean) {
-  if (game.nn_mvp?.formula_version === "nn-mvp-v3") return null;
-  const stats = game.created_at > historyData.through ? historyData.latest : months[monthOf(game.created_at)];
-  return stats && previewScores(game, game.nn_mvp?.players ?? [], stats, full);
-}
-type Projection = ReturnType<typeof projected>;
-function Preview({ rows, alternative, picked, full, setFull }: { rows: Projection; alternative: Projection; picked: string[]; full: boolean; setFull: (full: boolean) => void }) {
-  const { counts, official } = historyData.summary;
-  const changed = full ? historyData.summary.fullChanged : historyData.summary.changed;
-  const officialChanged = full ? historyData.summary.fullOfficialChanged : historyData.summary.officialChanged;
-  const top = rows?.[0].p;
-  const runner = rows?.[1];
-  const edge = rows && runner ? [
-    { label: "combat", value: rows[0].combat - runner.combat },
-    ...["objective", "impact", "penalty"].map(key => ({
-      label: key === "penalty" ? "discipline" : key,
-      value: rows[0].p.components[key] - runner.p.components[key]
-    }))
-  ].sort((a,b) => b.value - a.value)[0] : null;
-  return (
-    <details className={s.mvpExperiment}>
-      <summary>
-        <strong>Class-adjusted MVP preview</strong>
-        {top && alternative ? <>
-          <span>100% class · <strong>{(full ? top : alternative[0].p).display_name}</strong></span>
-          <span>70% blend · <strong>{(full ? alternative[0].p : top).display_name}</strong></span>
-        </> : <span>Insufficient data</span>}
-      </summary>
-      <div className={s.recordCategories} role="group" aria-label="Preview combat weighting">
-        <button aria-pressed={!full} onClick={() => setFull(false)}>70% class · 30% original</button>
-        <button aria-pressed={full} onClick={() => setFull(true)}>100% class</button>
-      </div>
-      {rows && runner && edge && <p aria-live="polite">
-        <strong>{rows[0].p.display_name}</strong> leads {runner.p.display_name} by {fmt(rows[0].score - runner.score)} points.
-        {" "}Biggest advantage · {edge.label} ({signed(edge.value)}).
-      </p>}
-      <p>Only combat changes in this preview. The revised offense scoring limits the bonus for rare kills on low-damage classes. Official awards stay unchanged.</p>
-      {rows ? (
-        <div className={s.scroll} role="region" aria-label="Class-adjusted preview rankings" tabIndex={0}>
-          <table>
-            <thead><tr>
-              <th>Rank</th><th>Player</th><th>Original raw</th><th>Preview raw</th><th>Change</th>
-              <th>Combat before</th><th>Combat after</th><th>Damage vs. average / 15 min</th><th>Benchmark by round</th>
-            </tr></thead>
-            <tbody>
-              {rows.map(({ p, score, combat, details }, index) => (
-                <tr key={p.player_key} data-active={picked.includes(p.player_key)}>
-                  <td>#{p.rank} → #{index + 1}</td>
-                  <td><strong>{p.display_name}</strong></td>
-                  <td>{fmt(p.final_score)}</td><td><strong>{fmt(score)}</strong></td>
-                  <td data-tone={Math.sign(score - p.final_score)}>{signed(score - p.final_score)}</td>
-                  <td>{signed(p.components.combat)}</td><td>{signed(combat)}</td>
-                  <td>{details.map(d => <small key={d.round}>
-                    R{d.round} · {fmt(Math.round(d.metrics[1].actual))} vs. {fmt(Math.round(d.metrics[1].mean))}
-                  </small>)}</td>
-                  <td>{details.map(d => <small key={d.round}>
-                    R{d.round} · {d.side === "D" ? "Defense" : "Offense"} · {d.peers.map(t => {
-                      const parts = t.key.split("/");
-                      const name = parts.at(-1) || "";
-                      return (parts.length === 1 ? "Side only" : (parts.length === 3 ? "Map " : "All maps ") +
-                        (name === "hwguy" ? "HWGuy" : label(name))) + " (" + fmt(t.count) + ")" +
-                        (d.peers.length > 1 ? " " + Math.round(t.share * 100) + "%" : "");
-                    }).join(" + ")}
-                  </small>)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <p>This match lacks a complete set of unique candidates, rounds or prior benchmarks.</p>}
-      <p>Across {fmt(counts.compared)} comparable pickups, {fmt(changed)} NoName winners changed
-        {" "}({fmt(100 * changed / counts.compared)}%). In the official NoName period, {fmt(officialChanged)} of {fmt(official)} changed.</p>
-      <details>
-        <summary>How the preview works</summary>
-        <p>Each round uses kills and damage per 15 minutes plus K/D capped at 5.
-          We compare each stat with at least 30 earlier single-class rounds on the same map and side.
-          We fall back to the class across maps, then the side alone. Counts in parentheses are benchmark rounds.</p>
-        <p>On offense, each class keeps its own average. For kills, damage and K/D, the standard deviation is at least half the all-map offense deviation for that stat.
-          Switches use time-weighted class averages and deviations. Incomplete class timing uses the side alone.
-          Each stat is capped at ±3 standard deviations with weights of 22, 12 and 10.
-          Round scores are averaged by duration. Historical matches use data from earlier UTC months.
-          New matches use the frozen archive through {new Date(historyData.through * 1000).toISOString().slice(0, 10)}.</p>
-      </details>
-    </details>
-  );
-}
-
-function Comparison({ players, game, preview, full }: { players: Candidate[]; game: Game; preview: Projection; full: boolean }) {
+function Comparison({ players, game }: { players: Candidate[]; game: Game }) {
   const categories = [...new Set(players.flatMap(p => Object.keys(p.components)))];
   return (
     <section id="mvp-compare">
@@ -185,17 +96,10 @@ function Comparison({ players, game, preview, full }: { players: Candidate[]; ga
             <tr><th scope="row">Display / 100</th>
               {players.map(p => <td key={p.player_key}>{fmt(p.display_score)}</td>)}
             </tr>
-            {preview && <tr><th scope="row">Class preview<small>{full ? "100%" : "70%"} class · Raw score</small></th>
-              {players.map(p => {
-                const rank = preview.findIndex(r => r.p.player_key === p.player_key);
-                return <td key={p.player_key}>#{rank + 1} · {fmt(preview[rank].score)}</td>;
-              })}
-            </tr>}
-            {(preview || game.nn_mvp?.formula_version === "nn-mvp-v3") && game.rounds?.map(r => <tr key={r.round_num}>
+            {game.nn_mvp?.formula_version === "nn-mvp-v3" && game.rounds?.map(r => <tr key={r.round_num}>
               <th scope="row">R{r.round_num} combat<small>Class benchmark</small></th>
               {players.map(p => {
-                const detail = (p.score_breakdown?.components.combat?.rounds ??
-                  preview?.find(x => x.p.player_key === p.player_key)?.details)?.find(d => d.round === r.round_num);
+                const detail = p.score_breakdown?.components.combat?.rounds?.find(d => d.round === r.round_num);
                 return <td key={p.player_key}>{detail && <>
                   <strong>{signed(detail.combat)}</strong>
                   <small>{detail.peers.some(t => !t.key.includes("/")) ? "Side fallback" : "vs. class average"}</small>
@@ -249,8 +153,6 @@ function Score({ game }: { game: Game }) {
   const supporters = useSupporters();
   const playerId = reportPlayerId(game);
   const nn = game.nn_mvp;
-  const [full, setFull] = useState(true);
-  const preview = projected(game, full);
   const compared = nn?.players.filter(p => picked.includes(p.player_key)) ?? [];
   const winner = nn?.winner;
   const player = nn?.players.find((p) => p.player_key === key) || winner;
@@ -310,7 +212,7 @@ function Score({ game }: { game: Game }) {
           {adjusted ? (
             <p><strong>Official · 100% class-adjusted combat.</strong> Each round uses historical class and side benchmarks.
               The offense adjustment limits bonuses for rare kills. Objective, impact and penalty points still use the match average.</p>
-          ) : <Preview rows={preview} alternative={projected(game, !full)} picked={picked} full={full} setFull={setFull} />}
+          ) : <p><strong>Historical MVP · Previous scoring formula</strong></p>}
           <div className={s.row}>
             <h2>Compare players</h2>
             <div className={s.mvpActions}>
@@ -370,7 +272,7 @@ function Score({ game }: { game: Game }) {
               </tbody>
             </table>
           </div>
-          {compared.length >= 2 && <Comparison players={compared} game={game} preview={preview} full={full} />}
+          {compared.length >= 2 && <Comparison players={compared} game={game} />}
           <div className={s.row}>
             <h2>Raw score</h2>
             <select
