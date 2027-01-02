@@ -1,5 +1,6 @@
 "use strict";
 const { safePublicUrl } = require("../helpers/urls");
+const { singleClassRounds } = require("./roundClasses");
 const easternMonth = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", year: "numeric", month: "2-digit"
 });
@@ -497,13 +498,7 @@ function buildAnalytics(db, limit = 10, options = {}) {
               rs.team_damage
             FROM round_stats rs
             LEFT JOIN matches m USING (match_id)
-            LEFT JOIN (
-              SELECT match_id, round_num, player_key, MIN(LOWER(TRIM(class_name))) AS only_class
-              FROM match_player_classes
-              WHERE seconds > 0 AND LOWER(TRIM(class_name)) NOT IN ('spectator', 'unassigned')
-              GROUP BY match_id, round_num, player_key
-              HAVING COUNT(DISTINCT LOWER(TRIM(class_name))) = 1
-            ) c ON c.match_id = rs.match_id AND c.round_num = rs.round_num
+            LEFT JOIN (${singleClassRounds()}) c ON c.match_id = rs.match_id AND c.round_num = rs.round_num
                AND c.player_key = rs.player_key
             WHERE rs.identity IS NOT NULL AND rs.identity != ''
           `;

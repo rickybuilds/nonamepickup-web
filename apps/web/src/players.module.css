@@ -785,6 +785,38 @@
   font: inherit;
   min-width: 0;
 }
+.recordFilters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+.recordFilters label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--soft);
+}
+.personalMatch {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.personalMatch img {
+  width: 16cqw;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.personalMatch small {
+  display: block;
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  .recordFilters { grid-template-columns: 1fr 1fr; }
+  .recordFilters label:first-child { grid-column: 1 / -1; }
+}
 .field {
   width: 100%;
 }

@@ -3,6 +3,7 @@ const express = require("express");
 const compression = require("compression");
 const { Worker } = require("node:worker_threads");
 const { registerReport } = require("../helpers/reportRoute");
+const { singleClassRounds } = require("../lib/roundClasses");
 
 function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, reports }) {
   const router = express.Router();
@@ -11,6 +12,33 @@ function createAnalyticsRouter({ db, positiveInt, sendError, logRouteError, repo
     args: req => [positiveInt(req.query.limit, 5, 1, 10)]
   });
   const cache = new Map();
+  router.get("/analytics/player/:id", compression(), (req, res) => {
+    try {
+      const data = db.prepare(`
+        WITH links AS (
+          SELECT steam_id FROM player_steam_ids
+          WHERE CAST(discord_id AS TEXT) = ? AND steam_id != ''
+        ), appearances AS (
+          SELECT match_id, round_num, player_key, kills, enemy_damage AS damage,
+            flag_captures AS caps, flag_touches AS touches, initial_touches,
+            flag_time_seconds AS flag_time, conc_jumps, suicides, team_kills, team_damage
+          FROM match_player_round_stats
+          WHERE player_key IN (SELECT steam_id FROM links) OR steam_id IN (SELECT steam_id FROM links)
+        ), classes AS (${singleClassRounds(true)})
+        SELECT a.match_id, a.round_num, m.map_name, m.created_at, c.only_class AS class,
+          a.kills, a.damage, a.caps, a.touches, a.initial_touches, a.flag_time,
+          a.conc_jumps, a.suicides, a.team_kills, a.team_damage
+        FROM appearances a JOIN classes c USING(match_id, round_num, player_key)
+        JOIN matches m USING(match_id)
+        WHERE m.status = 'completed'
+        ORDER BY m.created_at DESC, a.match_id, a.round_num
+      `).all(req.params.id);
+      res.json({ ok: true, data });
+    } catch (error) {
+      logRouteError("[/api/analytics/player]", error);
+      sendError(res, 500, "player_analytics_unavailable");
+    }
+  });
   router.get("/analytics/history-stars", (req, res) => {
     const { player, matches } = req.query;
     const ids = typeof matches === "string" ? matches.split(",") : [];

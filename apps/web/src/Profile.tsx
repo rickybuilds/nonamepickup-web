@@ -19,6 +19,7 @@ import { Failure } from "./PlayerUI";
 import { MapImage } from "./Results";
 import { HistoryPanel, LastTen } from "./HistoryPanel";
 import { Events } from "./Events";
+import { PlayerAnalytics } from "./PlayerAnalytics";
 import { site, showClassic } from "./feeds";
 import h from "./home.module.css";
 import s from "./players.module.css";
@@ -364,7 +365,7 @@ function Overview({ data, map, select }: { data: PlayerData; map: string; select
     </>
   );
 }
-const tabs = ["Overview", "Matches", "Maps & activity", "Teammates", "Events"];
+const tabs = ["Overview", "Matches", "Maps & activity", "Teammates", "Events", "Analytics"];
 export default function Profile() {
   const id = query.get("id") ?? "";
   const path = "player/" + encodeURIComponent(id);
@@ -477,7 +478,9 @@ export default function Profile() {
       {tab === 0 && <TrophyCabinet id={id} />}
       {(tab === 1 || tab === 2) && !!r.mapRecords?.length && <MapRecord ratings={r} map={map} select={setMap} />}
       {tab === 0 && <Overview data={data} map={map} select={setMap} />}
-      {tab === 4 ? (
+      {tab === 5 ? (
+        <PlayerAnalytics key={id} id={id} />
+      ) : tab === 4 ? (
         <Events path={path} />
       ) : (
         <HistoryPanel key={tab + map} selectedMap={tab === 1 || tab === 2 ? map : ""} id={id} hidden={r.hidden} tab={tab} />
