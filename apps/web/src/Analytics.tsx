@@ -40,6 +40,7 @@ type Report = Record<
   | "streaks",
   Group
 > & {
+  class_kills?: Group;
   summary: Record<string, number>;
   qualification: Record<string, number>;
   generated_at: number;
@@ -251,6 +252,7 @@ function recordValue(r: Row, metric: string) {
 }
 
 function recordTitle(metric: string, group: string) {
+  if (metric === "hwguy_kills") return "HWGuy kills";
   if (metric === "kdr") return "K/D ratio";
   if (metric === "worst_kdr") return "Lowest K/D ratio";
   if (metric === "mvp_efficiency") return "MVP rate";
@@ -327,6 +329,7 @@ function Records({ a, per }: { a: Report; per: boolean }) {
     ? { "Per game": a.per_game }
     : {
         Career: a.combat,
+        ...(a.class_kills ? { "Class kills": a.class_kills } : {}),
         Flags: a.flags,
         Classes: a.roles,
         Round: a.rounds,
@@ -342,7 +345,9 @@ function Records({ a, per }: { a: Report; per: boolean }) {
       <div className={s.row}>
         <h2>{per ? <>Efficiency <em>leaders</em></> : <>Player <em>records</em></>}</h2>
         <small>
-        {group === "Streaks"
+        {group === "Class kills"
+          ? "Most kills in one round. Only completed matches where the player used one class for that round count."
+          : group === "Streaks"
           ? "Ties preserve a streak."
           : group === "Flags"
             ? "Conversion measures captures per initial touch, with at least 10 touches."

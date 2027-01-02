@@ -481,6 +481,7 @@ function buildAnalytics(db, limit = 10, options = {}) {
               rs.player,
               rs.match_id,
               rs.round_num,
+              CASE WHEN m.status = 'completed' THEN c.only_class END AS only_class,
               m.map_name,
               m.hampalyzer_url,
               m.tfcstats_url,
@@ -496,6 +497,14 @@ function buildAnalytics(db, limit = 10, options = {}) {
               rs.team_damage
             FROM round_stats rs
             LEFT JOIN matches m USING (match_id)
+            LEFT JOIN (
+              SELECT match_id, round_num, player_key, MIN(LOWER(TRIM(class_name))) AS only_class
+              FROM match_player_classes
+              WHERE seconds > 0 AND LOWER(TRIM(class_name)) NOT IN ('spectator', 'unassigned')
+              GROUP BY match_id, round_num, player_key
+              HAVING COUNT(DISTINCT LOWER(TRIM(class_name))) = 1
+            ) c ON c.match_id = rs.match_id AND c.round_num = rs.round_num
+               AND c.player_key = rs.player_key
             WHERE rs.identity IS NOT NULL AND rs.identity != ''
           `;
 
@@ -508,6 +517,13 @@ function buildAnalytics(db, limit = 10, options = {}) {
         };
 
         const roundRecordQuery = column => topRows(getRoundRows(), row => row[column]);
+        // Round totals cannot be split across classes after a switch.
+        const classKills = Object.fromEntries(
+          ["engineer", "demoman", "hwguy", "soldier", "medic", "scout", "sniper", "pyro", "spy"]
+            .map(name => [name + "_kills", topRows(getRoundRows(), row => row.kills, {
+              filter: row => row.only_class === name && row.kills > 0
+            })])
+        );
 
         const getPlayerRoundTotals = () => {
           if (playerRoundTotalsCache) return playerRoundTotalsCache;
@@ -1165,6 +1181,7 @@ function buildAnalytics(db, limit = 10, options = {}) {
             streaks,
             per_game: perGame,
             combat,
+            class_kills: classKills,
             flags,
             roles,
             rounds,

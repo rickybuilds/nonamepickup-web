@@ -5,7 +5,8 @@
 function projectAnalytics(payload, limit) {
   const data = { ...payload.data, limit };
   for (const key of ["mvps", "mvp_rate"]) data[key] = data[key].slice(0, limit);
-  for (const section of ["mvp_results", "streaks", "per_game", "combat", "flags", "roles", "rounds", "matches", "chaos"]) {
+  for (const section of ["mvp_results", "streaks", "per_game", "combat", "class_kills", "flags", "roles", "rounds", "matches", "chaos"]) {
+    if (section === "class_kills" && !data[section]) continue;
     data[section] = Object.fromEntries(Object.entries(data[section]).map(([key, rows]) =>
       [key, section === "chaos" && key === "least_flag_touches" ? rows : rows.slice(0, limit)]));
   }
