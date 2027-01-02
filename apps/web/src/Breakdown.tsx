@@ -101,7 +101,7 @@ function Preview({ rows, alternative, picked, full, setFull }: { rows: Projectio
         <strong>{rows[0].p.display_name}</strong> leads {runner.p.display_name} by {fmt(rows[0].score - runner.score)} points.
         {" "}Biggest advantage · {edge.label} ({signed(edge.value)}).
       </p>}
-      <p>Only combat changes in this preview. Official awards stay unchanged.</p>
+      <p>Only combat changes in this preview. The revised offense scoring limits the bonus for rare kills on low-damage classes. Official awards stay unchanged.</p>
       {rows ? (
         <div className={s.scroll} role="region" aria-label="Class-adjusted preview rankings" tabIndex={0}>
           <table>
@@ -142,7 +142,8 @@ function Preview({ rows, alternative, picked, full, setFull }: { rows: Projectio
         <p>Each round uses kills and damage per 15 minutes plus K/D capped at 5.
           We compare each stat with at least 30 earlier single-class rounds on the same map and side.
           We fall back to the class across maps, then the side alone. Counts in parentheses are benchmark rounds.</p>
-        <p>Switches use time-weighted class averages and deviations. Incomplete class timing uses the side alone.
+        <p>On offense, each class keeps its own average. For kills, damage and K/D, the standard deviation is at least half the all-map offense deviation for that stat.
+          Switches use time-weighted class averages and deviations. Incomplete class timing uses the side alone.
           Each stat is capped at ±3 standard deviations with weights of 22, 12 and 10.
           Round scores are averaged by duration. Historical matches use data from earlier UTC months.
           New matches use the frozen archive through {new Date(historyData.through * 1000).toISOString().slice(0, 10)}.</p>

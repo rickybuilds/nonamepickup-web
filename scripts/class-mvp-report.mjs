@@ -30,6 +30,9 @@ const data = report
       p.fullRank,
       +p.fullScore.toFixed(2),
       +(p.fullScore - p.before + p.oldCombat).toFixed(2),
+      p.priorRank,
+      +p.priorScore.toFixed(2),
+      +(p.priorScore - p.before + p.oldCombat).toFixed(2),
     ]),
   }))
   .reverse();

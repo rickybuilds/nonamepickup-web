@@ -93,6 +93,7 @@ export function previewScores<T extends Score>(
   players: T[],
   benchmarks: Benchmarks,
   fullAdjustment = false,
+  limitOffense = true,
 ) {
   if (
     !players.length ||
@@ -131,7 +132,13 @@ export function previewScores<T extends Score>(
           (v, t) => v + t.share * t.stats![1 + i * 2],
           0,
         );
-        const sd = peers.reduce((v, t) => v + t.share * t.stats![2 + i * 2], 0);
+        // A nearly constant Scout stat can turn two kills into a three-sigma
+        // performance. Bound each offensive class's scale before mixing classes.
+        const column = 2 + i * 2;
+        const minimum = limitOffense && r.side === "O" ? (benchmarks.O?.[column] ?? 0) / 2 : 0;
+        const sd = peers.reduce(
+          (v, t) => v + t.share * Math.max(t.stats![column], minimum), 0,
+        );
         const z = sd > 0 ? (r.values[i] - mean) / sd : 0;
         return {
           actual: r.values[i],

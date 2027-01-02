@@ -164,7 +164,7 @@
       <h1>Who wins after class adjustment?</h1>
       <p id="period"></p>
       <p>
-        Compare the 70% blend with fully class-adjusted combat. Both keep
+        Compare the revised offense scoring with the previous class preview. All versions keep
         objective, impact and penalty points unchanged. All awards remain
         untouched.
       </p>
@@ -172,8 +172,9 @@
     <div class="filters">
       <label
         >Combat weighting<select id="weight">
-          <option value="blend">70% class · 30% original</option>
-          <option value="full" selected>100% class</option>
+          <option value="full" selected>Revised · 100% class</option>
+          <option value="prior">Previous · 100% class</option>
+          <option value="blend">Revised · 70% class</option>
         </select></label
       >
       <label
@@ -258,7 +259,8 @@
       search includes every participant in scored matches.
     </p>
     <select id="mode" aria-label="Match results">
-      <option value="changed">Winner changed</option>
+      <option value="revision">Previous vs. revised 100% class · winner changed</option>
+      <option value="changed">Original NN vs. selected preview · winner changed</option>
       <option value="all">All scored matches</option>
       <option value="excluded">Excluded matches</option>
     </select>
@@ -270,8 +272,8 @@
             <th>Match</th>
             <th>UTC date</th>
             <th>Map</th>
-            <th>Original NN</th>
-            <th>Preview</th>
+            <th id="left">Original NN</th>
+            <th id="right">Preview</th>
             <th>Benchmark</th>
           </tr>
         </thead>
@@ -292,7 +294,9 @@
         Per round, kills and enemy damage are scaled to 15 minutes. K/D uses at
         least one death and is capped at 5. Each value is standardized against
         its historical group and capped at ±3 standard deviations. Weights are
-        22, 12 and 10. Class switches use time-weighted means and deviations.
+        22, 12 and 10. In the revised versions, each offensive class uses at least half
+        the all-map offense standard deviation for each stat. Defense is unchanged.
+        Class switches use time-weighted means and deviations.
         Rounds are averaged by duration. Only combat is replaced, using
         published raw scores and components rounded to two decimals.
       </p>
@@ -305,13 +309,16 @@
   </main>
   <script>
     const data = MVP_ARCHIVE_DATA;
-    const full = data.map((m) => ({
+    const byRank = (index) => data.map((m) => ({
       ...m,
       players: m.players
         ?.slice()
-        .sort((a, b) => a[7] - b[7])
-        .map((p) => [p[0], p[1], p[2], p[3], p[8], p[5], p[9]]),
+        .sort((a, b) => a[index] - b[index])
+        .map((p) => [p[0], p[1], p[2], p[3], p[index+1], p[5], p[index+2]]),
     }));
+    const versions = { full: byRank(7), prior: byRank(10), blend: data };
+    const priorWinners = new Map(versions.prior.map(m => [m.id, m.players?.[0]]));
+    const flipped = new Set(data.filter(m => m.players?.some(p => p[7] === 1 && p[10] !== 1)).map(m => m.id));
     const el = (id) => document.getElementById(id),
       fmt = (n) => n.toLocaleString("en-US"),
       pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "—");
@@ -353,7 +360,7 @@
     function render() {
       const val = (id) => el(id).value,
         query = val("search").trim().toLowerCase();
-      const pool = (val("weight") === "full" ? full : data).filter(
+      const pool = versions[val("weight")].filter(
         (m) =>
           (!val("maps") || val("maps") === m.map) &&
           (!val("era") || m.official === (val("era") === "yes")),
@@ -421,21 +428,28 @@
         ]);
         r.cells[4].className = tone(x.v - x.w);
       }
+      const revision = val("mode") === "revision";
+      el("left").textContent = revision ? "Previous 100%" : "Original NN";
+      el("right").textContent = revision ? "Revised 100%" : "Selected preview";
+      const ledger = revision ? versions.full.filter(m => flipped.has(m.id)
+        && (!val("maps") || val("maps") === m.map)
+        && (!val("era") || m.official === (val("era") === "yes"))
+        && (!val("quality") || m.strict)) : val("mode") === "all" ? scored : changes;
       const list =
         val("mode") === "excluded"
           ? pool.filter((m) => m.reason)
-          : (val("mode") === "all" ? scored : changes).filter((m) =>
+          : ledger.filter((m) =>
               m.players.some((p) => p[0].toLowerCase().includes(query)),
             );
       el("count").textContent = fmt(list.length) + " matches";
       for (const m of list) {
         const best = m.players?.[0],
-          old = m.players?.find((p) => p[2] === 1);
+          old = revision ? priorWinners.get(m.id) : m.players?.find((p) => p[2] === 1);
         const r = row("games", [
           "",
           m.date,
           m.map,
-          old ? old[0] + " · " + old[3] : m.reason,
+          old ? old[0] + " · " + old[revision ? 4 : 3] : m.reason,
           best ? best[0] + " · " + best[4] : "—",
           m.reason ? "—" : m.strict ? "Class" : "Side fallback",
         ]);

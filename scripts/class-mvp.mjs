@@ -165,6 +165,8 @@ for (const game of games) {
       item.reason = "compared";
       item.changed = scored[0].p.rank !== 1;
       const full = previewScores(game, players, benchmarks, true);
+      const prior = previewScores(game, players, benchmarks, true, false);
+      item.revisedWinner = prior[0].p !== full[0].p;
       item.fullChanged = full[0].p.rank !== 1;
       item.rows = scored.map(({ p, combat, score, details }, i) => ({
         key: p.player_key,
@@ -173,6 +175,8 @@ for (const game of games) {
         previewRank: i + 1,
         fullRank: full.findIndex((r) => r.p === p) + 1,
         fullScore: full.find((r) => r.p === p).score,
+        priorRank: prior.findIndex((r) => r.p === p) + 1,
+        priorScore: prior.find((r) => r.p === p).score,
         before: p.final_score,
         after: score,
         oldCombat: p.components.combat,
@@ -198,6 +202,7 @@ const summary = {
   counts,
   changed: compared.filter((m) => m.changed).length,
   fullChanged: compared.filter((m) => m.fullChanged).length,
+  revisedWinners: compared.filter((m) => m.revisedWinner).length,
   fullOfficialChanged: compared.filter((m) => m.official && m.fullChanged)
     .length,
   fullStrictChanged: strict.filter((m) => m.fullChanged).length,
