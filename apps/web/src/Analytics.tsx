@@ -324,7 +324,7 @@ function RecordBoard({ metric, group, rows, roster }: {
 }
 
 const defensiveClasses = new Set(["soldier", "demoman", "engineer", "hwguy"]);
-const flagRecords = new Set(["caps", "flag_time", "touches", "initial_touches"]);
+const hiddenDefenseRecords = new Set(["caps", "flag_time", "touches", "initial_touches", "conc_jumps"]);
 
 function Records({ a, per }: { a: Report; per: boolean }) {
   const [roundClass, setRoundClass] = useState("");
@@ -380,7 +380,7 @@ function Records({ a, per }: { a: Report; per: boolean }) {
       )}
       <div className={s.recordGrid}>
         {Object.entries(groups[group])
-          .filter(([metric]) => group !== "Round" || !defensiveClasses.has(roundClass) || !flagRecords.has(metric))
+          .filter(([metric]) => group !== "Round" || !defensiveClasses.has(roundClass) || !hiddenDefenseRecords.has(metric))
           .map(([metric, rows]) => (
             <RecordBoard key={metric} metric={metric} group={group} rows={rows} roster={roster} />
           ))}
